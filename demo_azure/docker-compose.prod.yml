@@ -1,0 +1,36 @@
+# Demo pública en un servidor (por ejemplo, una máquina virtual de Azure).
+# Uso: copiar deploy/produccion.env.ejemplo a .env, rellenarlo y ejecutar
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Se combina con docker-compose.yml: solo cambia lo que hace falta para estar en internet.
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+
+  database:
+    environment:
+      DATABASE_URL: postgres://turbine:${POSTGRES_PASSWORD}@postgres:5432/turbine_billing
+      DEMO_PUBLICA: "1"
+      DEMO_REINICIO_DIARIO: ${DEMO_REINICIO_DIARIO:-04:00}
+
+  # Caddy: HTTPS automático (Let's Encrypt) delante de nginx. Es lo único que se abre a internet.
+  caddy:
+    image: caddy:2-alpine
+    container_name: turbine-caddy
+    environment:
+      DOMINIO: ${DOMINIO:?Define DOMINIO en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - nginx
+    networks: [turbine-net]
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

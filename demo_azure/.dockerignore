@@ -1,0 +1,12 @@
+CONTEXTO
+.git
+.gitignore
+node_modules
+**/node_modules
+frontend/package*.json
+frontend/input.css
+frontend/tailwind.config.ts
+frontend/output.css
+*.log
+.env
+.env.*

@@ -1,0 +1,17 @@
+{
+  "type": "module",
+  "main": "database/index.js",
+  "scripts": {
+    "start": "node database/index.js",
+    "seed": "node database/seed.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.1.0",
+    "fastify": "^5.6.2",
+    "pg": "^8.16.3",
+    "pdfkit": "^0.17.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.6"
+  }
+}
