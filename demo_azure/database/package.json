@@ -3,7 +3,8 @@
   "main": "database/index.js",
   "scripts": {
     "start": "node database/index.js",
-    "seed": "node database/seed.js"
+    "seed": "node database/seed.js",
+    "test": "node --test --test-concurrency=1 \"database/tests/*.test.js\""
   },
   "dependencies": {
     "@fastify/cors": "^11.1.0",

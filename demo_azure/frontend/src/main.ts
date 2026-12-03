@@ -23,6 +23,21 @@ const headers = (): Record<string,string> => {
   return result;
 };
 
+// Seguridad (XSS): la interfaz construye mucho HTML con plantillas de texto, así que todo texto que llega de la API
+// se escapa aquí, en un único punto, antes de usarse. Un cliente llamado <img onerror=...> se ve como texto y no se ejecuta.
+const ENTIDADES: Record<string,string> = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function escaparHtml(valor: unknown): any {
+  if (typeof valor === 'string') return valor.replace(/[&<>"']/g, c => ENTIDADES[c]);
+  if (Array.isArray(valor)) return valor.map(escaparHtml);
+  if (valor && typeof valor === 'object') return Object.fromEntries(Object.entries(valor as Record<string,unknown>).map(([k,v]) => [k, escaparHtml(v)]));
+  return valor;
+}
+// Para los pocos sitios que usan textContent (no interpretan HTML): se deshace el escape para no ver &amp; en pantalla.
+function textoPlano(valor: unknown): string {
+  const t = document.createElement('textarea'); t.innerHTML = String(valor ?? ''); return t.value;
+}
+
 async function api(path: string, options: RequestInit = {}) {
   const response = await fetch(path, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
   if (response.status === 401 && !path.startsWith('/api/auth/login')) {
@@ -33,7 +48,7 @@ async function api(path: string, options: RequestInit = {}) {
     const body = await response.json().catch(() => ({ error: 'Error de comunicación' })) as JsonRecord;
     throw new Error(body.error || 'Error de comunicación');
   }
-  return response.headers.get('content-type')?.includes('json') ? response.json() : response;
+  return response.headers.get('content-type')?.includes('json') ? escaparHtml(await response.json()) : response;
 }
 
 // Abre o descarga un recurso de la API enviando la sesión (PDF en pestaña nueva, CSV como descarga).
@@ -624,8 +639,8 @@ async function loadConfig() {
     modal.querySelector('.audit-meta-user')!.textContent=entry.usuario_nombre||'Sistema';
     modal.querySelector('.audit-meta-action')!.textContent=entry.accion;
     modal.querySelector('.audit-meta-entity')!.textContent=entry.entidad_afectada;
-    modal.querySelector('.audit-old')!.textContent=entry.valor_anterior?JSON.stringify(entry.valor_anterior,null,2):'Sin valor anterior';
-    modal.querySelector('.audit-new')!.textContent=entry.valor_nuevo?JSON.stringify(entry.valor_nuevo,null,2):'Sin valor nuevo';
+    modal.querySelector('.audit-old')!.textContent=entry.valor_anterior?textoPlano(JSON.stringify(entry.valor_anterior,null,2)):'Sin valor anterior';
+    modal.querySelector('.audit-new')!.textContent=entry.valor_nuevo?textoPlano(JSON.stringify(entry.valor_nuevo,null,2)):'Sin valor nuevo';
     modal.querySelector('[data-close]')?.addEventListener('click',()=>modal.hidden=true);
   }));
   bindAuditDetails();
@@ -704,13 +719,13 @@ function applySession(user: JsonRecord){
   const roleSelect=document.querySelector('#roleSelect') as HTMLSelectElement;
   roleSelect.value=String(user.rol);
   const button=document.querySelector('#identityButton') as HTMLButtonElement;
-  button.textContent=`${user.nombre} · ${user.rol}`;
+  button.textContent=`${textoPlano(user.nombre)} · ${user.rol}`;
   const sidebar=document.querySelector('#sidebarLogin strong');
-  if(sidebar) sidebar.textContent=String(user.nombre);
+  if(sidebar) sidebar.textContent=textoPlano(user.nombre);
   const sidebarSmall=document.querySelector('#sidebarLogin small');
   if(sidebarSmall) sidebarSmall.textContent='Cambiar de cuenta';
   const avatar=document.querySelector('#sidebarLogin .account-avatar');
-  if(avatar) avatar.textContent=String(user.nombre).charAt(0);
+  if(avatar) avatar.textContent=textoPlano(user.nombre).charAt(0);
   updateRoleNavigation();
   if(user.rol==='operativo') activateTab('clients');
 }

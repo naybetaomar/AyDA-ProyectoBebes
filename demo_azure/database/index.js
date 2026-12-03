@@ -97,6 +97,10 @@ fastify.setErrorHandler((error, request, reply) => {
   if (error.code && /^(23|P0)/.test(error.code)) {
     return reply.status(409).send({ error: `La base de datos rechazó la operación: ${error.message}` });
   }
+  // 22xxx: datos no válidos para la base de datos (texto demasiado largo, fecha imposible, número desbordado, carácter nulo…).
+  if (error.code && /^22/.test(error.code)) {
+    return reply.status(422).send({ error: `Dato no válido: ${error.message}` });
+  }
   reply.status(error.statusCode || 500).send({ error: error.message || 'Error interno del sistema' });
 });
 
@@ -900,7 +904,7 @@ fastify.post('/api/invoices/:id/pay', async (request) => {
   const id = Number(request.params.id);
   await requireInvoiceAccess(request, id);
   const key = String(request.headers['idempotency-key'] || request.body?.idempotency_key || `pay-${id}-${Date.now()}`).slice(0, 100);
-  const result = await enTransaccion(pool, async (db) => {
+  const cobrar = () => enTransaccion(pool, async (db) => {
     const payment = await registrarCobro(db, id, { importe: Number(request.body?.amount), idExterno: key, usuarioId: userId(request) });
     if (!payment.duplicado) {
       await audit(userId(request), payment.exceso > 0 ? 'REGISTRAR_COBRO_EXCESIVO' : 'REGISTRAR_COBRO', 'factura', null,
@@ -908,6 +912,13 @@ fastify.post('/api/invoices/:id/pay', async (request) => {
     }
     return payment;
   });
+  let result;
+  try { result = await cobrar(); }
+  catch (error) {
+    // Dos peticiones con la misma clave a la vez: la segunda choca con uq_movimiento_externo -> es un duplicado.
+    if (error.code === '23505' && /uq_movimiento_externo/.test(error.constraint || error.message)) result = { duplicado: true };
+    else throw error;
+  }
   if (result.duplicado) return { ok: true, duplicate: true };
   return { ok: true, duplicate: false, estado: result.exceso > 0 ? 'cobro_excesivo' : result.estado, estado_cobro: result.estado, amount: result.aplicado + result.exceso, aplicado: result.aplicado, exceso: result.exceso };
 });
@@ -1008,8 +1019,10 @@ fastify.post('/api/reconciliation/:movementId/apply', async (request) => {
   if (!invoiceId || !(amount > 0)) throw { statusCode: 422, message: 'Factura e importe son obligatorios' };
   return await enTransaccion(pool, async (db) => {
     if ((await db.query('SELECT id FROM conciliacion WHERE movimiento_cobro_id=$1 AND factura_id=$2 AND fecha_deshecho IS NULL', [movementId, invoiceId])).rows.length) return { ok: true, duplicate: true };
+    await db.query('SELECT id FROM movimiento_cobro WHERE id=$1 FOR UPDATE', [movementId]);
+    await db.query('SELECT id FROM factura WHERE id=$1 FOR UPDATE', [invoiceId]);
     const movement = (await db.query(`SELECT mc.*, mc.importe - COALESCE((SELECT SUM(importe_aplicado) FROM conciliacion WHERE movimiento_cobro_id=mc.id AND fecha_deshecho IS NULL),0) AS libre
-      FROM movimiento_cobro mc WHERE mc.id=$1 FOR UPDATE`, [movementId])).rows[0];
+      FROM movimiento_cobro mc WHERE mc.id=$1`, [movementId])).rows[0];
     const invoice = (await db.query(`SELECT f.*, ${SALDO_SQL('f')} AS saldo FROM factura f WHERE f.id=$1`, [invoiceId])).rows[0];
     if (!movement || !invoice) throw { statusCode: 404, message: 'Movimiento o factura no encontrada' };
     if (!invoice.estado_cobro || ['ANULADA', 'INCOBRABLE'].includes(invoice.estado_cobro)) throw { statusCode: 409, message: 'La factura no admite cobros' };

@@ -1,0 +1,335 @@
+// Pruebas unitarias de las reglas de negocio (dominio.js) y de las restricciones del script de la E2.
+// Cada prueba trabaja dentro de una transacción que se deshace al final: no se arrastran datos entre pruebas.
+import { test, before, after, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { baseDeDatosNueva, esquemaE2, borrarBaseDeDatos } from './entorno.js';
+import {
+  crearBorrador, emitirFactura, registrarCobro, recalcularCobro, solicitarAprobacion, leerConfiguracion,
+  guardarConfiguracion, asignarCliente, cerrarAsignacion, generarRecurrentes, enviarFactura, pdfVerificado, sha256
+} from '../dominio.js';
+
+let pool;
+const hoy = () => new Date().toISOString().slice(0, 10);
+const desplazar = (dias) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
+
+before(async () => {
+  process.env.PDF_DIR = await fs.mkdtemp(path.join(os.tmpdir(), 'turbine-unit-'));
+  pool = await esquemaE2(await baseDeDatosNueva('unitarias'));
+});
+after(async () => {
+  await pool.end();
+  await borrarBaseDeDatos('unitarias');
+  await fs.rm(process.env.PDF_DIR, { recursive: true, force: true });
+});
+
+// Ejecuta la prueba en una transacción que siempre se deshace.
+async function enAislado(prueba) {
+  const db = await pool.connect();
+  try { await db.query('BEGIN'); await prueba(db); } finally { await db.query('ROLLBACK'); db.release(); }
+}
+
+async function clienteDePrueba(db, { pais = 'ES', moneda = 'EUR' } = {}) {
+  const sufijo = Math.random().toString(36).slice(2, 8);
+  return (await db.query(`INSERT INTO cliente(razon_social,identificador_fiscal,pais,moneda,direccion)
+    VALUES ($1,$2,$3,$4,'Calle Prueba 1') RETURNING *`, [`Prueba ${sufijo} SL`, `B${sufijo}`, pais, moneda])).rows[0];
+}
+async function facturaEmitida(db, importe = 100, opciones = {}) {
+  const cliente = await clienteDePrueba(db);
+  const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', cantidad: 1, precio: importe, porcentaje: 21 }] });
+  return emitirFactura(db, b.id, 2, opciones);
+}
+
+describe('Importes de las facturas', () => {
+  test('base, impuestos y total cuadran (ck_factura_total) con 500 combinaciones aleatorias', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    const porcentajes = [0, 4, 10, 21];
+    for (let i = 0; i < 500; i++) {
+      const lineas = Array.from({ length: 1 + (i % 4) }, () => ({
+        concepto: 'L', cantidad: Math.ceil(Math.random() * 50), precio: Math.round(Math.random() * 100000) / 100,
+        porcentaje: porcentajes[Math.floor(Math.random() * 4)]
+      }));
+      const descuento = [0, 5, 12.5, 33][i % 4];
+      const f = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas, descuento });
+      assert.equal(Number(f.total).toFixed(2), (Number(f.base_imponible) + Number(f.impuestos)).toFixed(2));
+      assert.ok(Number(f.total) >= 0);
+    }
+  }));
+
+  test('importes conocidos: 2 × 100,555 € al 21 % y 50 € al 10 %', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    const f = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [
+      { concepto: 'A', cantidad: 2, precio: 100.555, porcentaje: 21 }, { concepto: 'B', cantidad: 1, precio: 50, porcentaje: 10 }] });
+    // 100,555 se redondea a 100,56 € (céntimos) -> 201,12 de base; 42,24 + 5,00 de impuestos
+    assert.equal(f.base_imponible, '251.12');
+    assert.equal(f.impuestos, '47.24');
+    assert.equal(f.total, '298.36');
+  }));
+
+  test('un impuesto sin configurar se rechaza', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    await assert.rejects(crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', precio: 10, porcentaje: 7 }] }), /impuesto/);
+  }));
+
+  test('cantidad cero o negativa se rechaza', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    await assert.rejects(crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', cantidad: 0, precio: 10 }] }), /cantidad/);
+    await assert.rejects(crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', cantidad: -2, precio: 10 }] }), /cantidad/);
+  }));
+
+  test('el motivo solo se guarda en rectificativas (ck_factura_rectificativa)', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    const f = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, motivo: 'no debe guardarse', lineas: [{ concepto: 'X', precio: 10 }] });
+    assert.equal(f.motivo, null);
+  }));
+});
+
+describe('Emisión', () => {
+  test('numera de forma correlativa y sin huecos dentro de la serie', () => enAislado(async (db) => {
+    const numeros = [];
+    for (let i = 0; i < 10; i++) numeros.push((await facturaEmitida(db)).numero_factura);
+    const secuencia = numeros.map((n) => Number(n.split('-')[2]));
+    for (let i = 1; i < secuencia.length; i++) assert.equal(secuencia[i], secuencia[i - 1] + 1);
+    assert.match(numeros[0], /^TB-\d{4}-\d{5}$/);
+  }));
+
+  test('fija serie, periodo, vencimiento, PDF y hash en el mismo momento', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    assert.equal(f.estado_documental, 'EMITIDA');
+    assert.equal(f.estado_cobro, 'PENDIENTE');
+    assert.equal(f.estado_envio, 'SIN_ENVIAR');
+    assert.ok(f.serie_facturacion_id && f.periodo_contable_id && f.ruta_pdf);
+    assert.equal(f.hash_pdf, sha256(await fs.readFile(f.ruta_pdf)));
+    assert.equal(f.fecha_vencimiento, desplazar(30));
+  }));
+
+  test('no emite dos veces la misma factura', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await assert.rejects(emitirFactura(db, f.id, 2), /ya está emitida/);
+  }));
+
+  test('no emite en un periodo contable cerrado', () => enAislado(async (db) => {
+    await db.query(`INSERT INTO periodo_contable(tipo,inicio,fin,estado) VALUES ('MES', date_trunc('month', now())::date,
+      (date_trunc('month', now()) + INTERVAL '1 month -1 day')::date, 'CERRADO')`);
+    const cliente = await clienteDePrueba(db);
+    const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', precio: 10 }] });
+    await assert.rejects(emitirFactura(db, b.id, 2), /cerrado/);
+  }));
+
+  test('un cliente sin dirección no se puede facturar', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    await db.query(`UPDATE cliente SET direccion='' WHERE id=$1`, [cliente.id]);
+    const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', precio: 10 }] });
+    await assert.rejects(emitirFactura(db, b.id, 2), /datos fiscales/);
+  }));
+
+  test('el PDF borrado se reproduce idéntico y uno manipulado no pasa la verificación', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await fs.rm(f.ruta_pdf);
+    const { hashCalculado } = await pdfVerificado(db, f);
+    assert.equal(hashCalculado, f.hash_pdf);
+    await fs.writeFile(f.ruta_pdf, 'manipulado');
+    assert.notEqual((await pdfVerificado(db, f)).hashCalculado, f.hash_pdf);
+  }));
+
+  test('una rectificativa va a la serie TR, no tiene cobro y deja la original RECTIFICADA', () => enAislado(async (db) => {
+    const original = await facturaEmitida(db, 1000);
+    const r = await crearBorrador(db, { clienteId: original.cliente_id, usuarioId: 2, tipo: 'RECTIFICATIVA', motivo: 'Ajuste',
+      facturaRectificadaId: original.id, lineas: [{ concepto: 'R', precio: -210, porcentaje: 0 }] });
+    const emitida = await emitirFactura(db, r.id, 2);
+    assert.match(emitida.numero_factura, /^TR-/);
+    assert.equal(emitida.estado_cobro, null);
+    assert.equal((await db.query('SELECT estado_documental FROM factura WHERE id=$1', [original.id])).rows[0].estado_documental, 'RECTIFICADA');
+  }));
+});
+
+describe('Restricciones del script (triggers)', () => {
+  test('una factura emitida no se puede modificar', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await assert.rejects(db.query('UPDATE factura SET total=1, base_imponible=1, impuestos=0 WHERE id=$1', [f.id]), /no se puede modificar/);
+  }));
+  test('pero sí sus estados de cobro y envío', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await db.query(`UPDATE factura SET estado_cobro='VENCIDA', estado_envio='ENVIADA' WHERE id=$1`, [f.id]);
+  }));
+  test('una emitida no vuelve a borrador', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await assert.rejects(db.query(`UPDATE factura SET estado_documental='BORRADOR' WHERE id=$1`, [f.id]), /Transición no permitida/);
+  }));
+  test('solo se borran borradores', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await assert.rejects(db.query('DELETE FROM factura WHERE id=$1', [f.id]), /solo se borran borradores/);
+  }));
+  test('las líneas de una emitida no se tocan', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await assert.rejects(db.query('UPDATE linea_factura SET precio_unitario=0 WHERE factura_id=$1', [f.id]), /no es un borrador/);
+  }));
+  test('la auditoría no se modifica, no se borra y no se vacía', () => enAislado(async (db) => {
+    await db.query('SAVEPOINT a');
+    await assert.rejects(db.query(`UPDATE registro_auditoria SET accion='X'`), /no se modifica/);
+    await db.query('ROLLBACK TO SAVEPOINT a');
+    await assert.rejects(db.query('DELETE FROM registro_auditoria'), /no se modifica/);
+    await db.query('ROLLBACK TO SAVEPOINT a');
+    await assert.rejects(db.query('TRUNCATE registro_auditoria'), /no se modifica/);
+  }));
+  test('una solicitud no la puede aprobar quien la pidió (cuatro ojos)', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 3, lineas: [{ concepto: 'X', precio: 9000 }] });
+    const s = await solicitarAprobacion(db, b, 'FACTURA_SOBRE_UMBRAL', null, 3);
+    await assert.rejects(db.query(`UPDATE solicitud_excepcion SET estado='APROBADA', aprobador_id=3, fecha_resolucion=now() WHERE id=$1`, [s.id]), /ck_solicitud_cuatro_ojos/);
+  }));
+});
+
+describe('Cobros', () => {
+  test('cobro total -> PAGADA', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    const r = await registrarCobro(db, f.id, { importe: 121, idExterno: 'u1', usuarioId: 2 });
+    assert.equal(r.estado, 'PAGADA');
+    assert.equal(r.exceso, 0);
+  }));
+  test('cobros parciales acumulan hasta PAGADA', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    assert.equal((await registrarCobro(db, f.id, { importe: 21, idExterno: 'p1', usuarioId: 2 })).estado, 'PARCIALMENTE_CONCILIADA');
+    assert.equal((await registrarCobro(db, f.id, { importe: 100, idExterno: 'p2', usuarioId: 2 })).estado, 'PAGADA');
+  }));
+  test('el mismo movimiento dos veces no cobra dos veces (idempotencia)', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    await registrarCobro(db, f.id, { importe: 50, idExterno: 'dup', usuarioId: 2 });
+    const segundo = await registrarCobro(db, f.id, { importe: 50, idExterno: 'dup', usuarioId: 2 });
+    assert.equal(segundo.duplicado, true);
+    assert.equal(Number((await db.query('SELECT SUM(importe_aplicado) s FROM conciliacion WHERE factura_id=$1', [f.id])).rows[0].s), 50);
+  }));
+  test('cobro excesivo: aplica el saldo y deja el resto en revisión (A-28)', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    const r = await registrarCobro(db, f.id, { importe: 200, idExterno: 'ex', usuarioId: 2 });
+    assert.equal(r.aplicado, 121);
+    assert.equal(r.exceso, 79);
+    const fila = (await db.query('SELECT cobro_excesivo, estado_cobro FROM factura WHERE id=$1', [f.id])).rows[0];
+    assert.deepEqual(fila, { cobro_excesivo: true, estado_cobro: 'PAGADA' });
+    assert.equal((await db.query(`SELECT en_revision FROM movimiento_cobro WHERE id_externo='ex'`)).rows[0].en_revision, true);
+  }));
+  test('no se cobra un borrador ni una factura sin saldo', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 2, lineas: [{ concepto: 'X', precio: 10 }] });
+    await assert.rejects(registrarCobro(db, b.id, { importe: 10, idExterno: 'b', usuarioId: 2 }), /emitida/);
+    const f = await facturaEmitida(db, 100);
+    await registrarCobro(db, f.id, { importe: 121, idExterno: 'todo', usuarioId: 2 });
+    await assert.rejects(registrarCobro(db, f.id, { importe: 0, idExterno: 'nada', usuarioId: 2 }), /saldo/);
+  }));
+  test('una factura vencida sin cobros pasa a VENCIDA', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100, { fechaEmision: desplazar(-45) });
+    assert.equal(await recalcularCobro(db, f.id, 2), 'VENCIDA');
+  }));
+  test('deshacer una conciliación devuelve el saldo', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    await registrarCobro(db, f.id, { importe: 121, idExterno: 'des', usuarioId: 2 });
+    await db.query(`UPDATE conciliacion SET fecha_deshecho=now(), motivo_deshacer='x', deshecho_por_id=2 WHERE factura_id=$1`, [f.id]);
+    assert.equal(await recalcularCobro(db, f.id, 2), 'PENDIENTE');
+  }));
+});
+
+describe('Configuración con vigencias', () => {
+  test('cambiar un valor conserva el anterior como historial', () => enAislado(async (db) => {
+    assert.equal(await leerConfiguracion(db, 'umbral_aprobacion'), '5000');
+    await guardarConfiguracion(db, 'umbral_aprobacion', '7000', 1);
+    assert.equal(await leerConfiguracion(db, 'umbral_aprobacion'), '7000');
+    const filas = (await db.query(`SELECT valor, fecha_vigencia_hasta FROM entrada_configuracion WHERE clave='umbral_aprobacion' ORDER BY fecha_vigencia_desde`)).rows;
+    assert.equal(filas.length, 2);
+    assert.equal(filas[0].valor, '5000');
+    assert.equal(filas[0].fecha_vigencia_hasta, hoy());
+  }));
+  test('dos cambios el mismo día no crean tramos vacíos', () => enAislado(async (db) => {
+    await guardarConfiguracion(db, 'plazo_pago_dias', '45', 1);
+    await guardarConfiguracion(db, 'plazo_pago_dias', '60', 1);
+    assert.equal(await leerConfiguracion(db, 'plazo_pago_dias'), '60');
+    assert.equal(Number((await db.query(`SELECT count(*) n FROM entrada_configuracion WHERE clave='plazo_pago_dias'`)).rows[0].n), 2);
+  }));
+  test('una clave inexistente se rechaza', () => enAislado(async (db) => {
+    await assert.rejects(guardarConfiguracion(db, 'no_existe', '1', 1), /no existe/);
+  }));
+});
+
+describe('Asignaciones', () => {
+  test('un cliente tiene un único responsable a la vez', () => enAislado(async (db) => {
+    const c = await clienteDePrueba(db);
+    await asignarCliente(db, c.id, 3, 2);
+    await asignarCliente(db, c.id, 4, 2);
+    const vigentes = (await db.query('SELECT usuario_id FROM asignacion_cliente WHERE cliente_id=$1 AND hasta IS NULL', [c.id])).rows;
+    assert.deepEqual(vigentes.map((v) => Number(v.usuario_id)), [4]);
+  }));
+  test('el script impide dos responsables solapados aunque se salte la lógica', () => enAislado(async (db) => {
+    const c = await clienteDePrueba(db);
+    await asignarCliente(db, c.id, 3, 2);
+    await assert.rejects(db.query(`INSERT INTO asignacion_cliente(usuario_id,cliente_id,desde) VALUES (4,$1,CURRENT_DATE)`, [c.id]), /ex_asignacion_solape/);
+  }));
+  test('cerrar una asignación de hoy la elimina (no deja rangos vacíos)', () => enAislado(async (db) => {
+    const c = await clienteDePrueba(db);
+    await asignarCliente(db, c.id, 3, 2);
+    const a = (await db.query('SELECT id FROM asignacion_cliente WHERE cliente_id=$1', [c.id])).rows[0];
+    await cerrarAsignacion(db, a.id);
+    assert.equal((await db.query('SELECT count(*)::int n FROM asignacion_cliente WHERE cliente_id=$1', [c.id])).rows[0].n, 0);
+  }));
+});
+
+describe('Facturación recurrente', () => {
+  async function relacionConRecurrencia(db, inicio, { excepcion = false } = {}) {
+    const c = await clienteDePrueba(db);
+    const r = (await db.query(`INSERT INTO relacion_comercial(cliente_id,rango_tarifa_id,fecha_inicio,condiciones_pago)
+      VALUES ($1,(SELECT id FROM rango_tarifa ORDER BY facturacion_desde LIMIT 1),$2,'30 días') RETURNING id`, [c.id, inicio])).rows[0];
+    const cr = (await db.query(`INSERT INTO configuracion_recurrente(relacion_comercial_id,excepcion_sin_prorrateo,fecha_activacion)
+      VALUES ($1,$2,$3) RETURNING id`, [r.id, excepcion, inicio])).rows[0];
+    return { cliente: c, configuracionId: cr.id };
+  }
+  const mesSiguiente = () => { const d = new Date(); d.setUTCMonth(d.getUTCMonth() + 1, 1); return d.toISOString().slice(0, 7); };
+
+  test('el mes completo factura la tarifa del rango y no se duplica', () => enAislado(async (db) => {
+    const { configuracionId } = await relacionConRecurrencia(db, '2026-01-01');
+    const periodo = mesSiguiente();
+    const primera = await generarRecurrentes(db, periodo, 2);
+    assert.ok(primera.creadas >= 1);
+    const f = (await db.query('SELECT * FROM factura WHERE configuracion_recurrente_id=$1', [configuracionId])).rows[0];
+    assert.equal(f.base_imponible, '250.00');
+    assert.equal(f.prorrateada, false);
+    await generarRecurrentes(db, periodo, 2);
+    assert.equal((await db.query('SELECT count(*)::int n FROM factura WHERE configuracion_recurrente_id=$1', [configuracionId])).rows[0].n, 1);
+  }));
+  test('el primer mes se prorratea por días', () => enAislado(async (db) => {
+    const periodo = mesSiguiente();
+    const { configuracionId } = await relacionConRecurrencia(db, `${periodo}-16`);
+    await generarRecurrentes(db, periodo, 2);
+    const f = (await db.query('SELECT * FROM factura WHERE configuracion_recurrente_id=$1', [configuracionId])).rows[0];
+    const dias = new Date(Date.UTC(Number(periodo.slice(0, 4)), Number(periodo.slice(5, 7)), 0)).getUTCDate();
+    assert.equal(f.prorrateada, true);
+    assert.equal(Number(f.base_imponible), Math.round(250 * (dias - 15) / dias * 100) / 100);
+  }));
+  test('con excepción sin prorrateo, el primer mes parcial no se factura', () => enAislado(async (db) => {
+    const periodo = mesSiguiente();
+    const { configuracionId } = await relacionConRecurrencia(db, `${periodo}-16`, { excepcion: true });
+    await generarRecurrentes(db, periodo, 2);
+    assert.equal((await db.query('SELECT count(*)::int n FROM factura WHERE configuracion_recurrente_id=$1', [configuracionId])).rows[0].n, 0);
+  }));
+  test('un mes entero en pausa no se factura', () => enAislado(async (db) => {
+    const { configuracionId } = await relacionConRecurrencia(db, '2026-01-01');
+    await db.query(`INSERT INTO periodo_pausa(configuracion_recurrente_id,desde) VALUES ($1,'2026-01-01')`, [configuracionId]);
+    await generarRecurrentes(db, mesSiguiente(), 2);
+    assert.equal((await db.query('SELECT count(*)::int n FROM factura WHERE configuracion_recurrente_id=$1', [configuracionId])).rows[0].n, 0);
+  }));
+});
+
+describe('Envíos', () => {
+  test('sin contacto de facturación no se envía', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await assert.rejects(enviarFactura(db, f.id, 2), /contacto de facturación/);
+  }));
+  test('un envío fallido marca FALLO_ENVIO y guarda el motivo', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db);
+    await db.query(`INSERT INTO contacto(cliente_id,nombre,email,telefono,idioma,canal_preferido,es_contacto_facturacion)
+      VALUES ($1,'C','c@x.example','','es','EMAIL',true)`, [f.cliente_id]);
+    const m = await enviarFactura(db, f.id, 2, { fallo: true });
+    assert.equal(m.estado_entrega, 'FALLIDO');
+    assert.ok(m.motivo_fallo);
+    assert.equal((await db.query('SELECT estado_envio FROM factura WHERE id=$1', [f.id])).rows[0].estado_envio, 'FALLO_ENVIO');
+  }));
+});

@@ -292,10 +292,12 @@ export async function recalcularCobro(db, facturaId, usuarioId, motivo = null) {
 // Registra un movimiento de cobro y lo concilia con la factura. Idempotente por (origen, id_externo).
 // Si el importe supera el saldo, solo se aplica el saldo y el resto queda sin aplicar (cobro excesivo, A-28).
 export async function registrarCobro(db, facturaId, { importe, idExterno, usuarioId, origen = 'PASARELA', fecha = null, referencia = null }) {
+  // Primero se bloquea la factura y DESPUÉS se calcula el saldo: si el saldo se calculara en la misma consulta del bloqueo,
+  // un pago que estuviera esperando usaría una foto anterior a los pagos que acaban de entrar (lo detectaron las pruebas de concurrencia).
+  if (!(await db.query('SELECT id FROM factura WHERE id=$1 FOR UPDATE', [facturaId])).rows.length) throw fallo(404, 'Factura no encontrada');
   const repetido = (await db.query('SELECT id FROM movimiento_cobro WHERE origen=$1 AND id_externo=$2', [origen, idExterno])).rows[0];
   if (repetido) return { duplicado: true, movimientoId: repetido.id };
-  const f = (await db.query(`SELECT f.*, ${SALDO_SQL('f')} AS saldo FROM factura f WHERE f.id=$1 FOR UPDATE`, [facturaId])).rows[0];
-  if (!f) throw fallo(404, 'Factura no encontrada');
+  const f = (await db.query(`SELECT f.*, ${SALDO_SQL('f')} AS saldo FROM factura f WHERE f.id=$1`, [facturaId])).rows[0];
   if (!['EMITIDA', 'RECTIFICADA'].includes(f.estado_documental) || !f.estado_cobro) throw fallo(409, 'Solo se puede cobrar una factura emitida');
   if (['ANULADA', 'INCOBRABLE'].includes(f.estado_cobro)) throw fallo(409, 'La factura está dada de baja contablemente');
   const recibido = aCentimos(importe > 0 ? importe : f.saldo);
