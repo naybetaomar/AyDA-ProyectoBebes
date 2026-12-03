@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turbine Billing</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="/favicon.svg" type="image/x-icon" sizes="any">
+  <link rel="shortcut icon" href="/favicon.svg" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">TB</span><div><strong>Turbine</strong><small>Billing</small></div></div>
+    <nav id="tabs" class="tabs" aria-label="Secciones">
+      <button data-tab="dashboard" class="active">Dashboard</button>
+      <button data-tab="clients">Clientes</button>
+      <button data-tab="invoices">Facturas</button>
+      <button data-tab="incidents">Incidencias</button>
+      <button data-tab="users">Usuarios</button>
+      <button data-tab="approvals">Aprobaciones</button>
+      <button data-tab="messages">Mensajes</button>
+      <button data-tab="reconciliation">Cobros</button>
+      <button data-tab="config">Configuración</button>
+    </nav>
+    <div class="sidebar-account"><button id="sidebarLogin" type="button"><span class="account-avatar">A</span><span><strong>Acceso demo</strong><small>Iniciar sesión</small></span></button></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div><p class="eyebrow">Gestión interna</p><h1 id="pageTitle">Dashboard</h1></div>
+      <div class="global-search"><input id="globalSearch" type="search" placeholder="Buscar clientes o facturas"><button id="searchButton" class="secondary">Buscar</button><select id="savedSearchSelect" aria-label="Búsquedas guardadas"><option value="">Guardadas</option></select><button id="saveSearchButton" class="secondary" type="button">Guardar</button></div>
+      <button id="identityButton" class="secondary">Cambiar identidad</button>
+      <select id="roleSelect" hidden aria-hidden="true"><option value="operativo">Operativo</option><option value="administrador">Administrador</option><option value="superadministrador" selected>Superadministrador</option></select>
+    </header>
+    <section id="dashboard" class="view active"></section>
+    <section id="clients" class="view"></section>
+    <section id="invoices" class="view"></section>
+    <section id="incidents" class="view"></section>
+    <section id="users" class="view"></section>
+    <section id="approvals" class="view"></section>
+    <section id="messages" class="view"></section>
+    <section id="reconciliation" class="view"></section>
+    <section id="config" class="view"></section>
+  </main>
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+## Guía rápida
+
+    Como gran parte del código de la demo ha sido generado con IA y no es 100 % fiable, NO recomiendo lanzar el proyecto en un entorno «personal». Es mejor montarse una máquina virtual con VirtualBox o VMware.
+
+    Esta demo es una reconversión de otro proyecto que tenía con temática de juego online, así que, si veis cosas raras dentro del código que no tienen que ver con el proyecto, ignoradlas. En principio, no tenemos por qué enseñar código fuente en los pósteres.
+
+	No está completo, pero teniendo en cuenta el poco tiempo que tenemos puede ser una base para llegar a la presentación con algo que llame la atención y marque la diferencia con la competencia
+
+
+## Levantar el proyecto depende de tener
+
+
+VIDEO DEMO (pasar adelante partes de instalación): [VIDEO DEMO](_assets/demo.mp4)
+
+
+- Debian 12 o compatible. (No lo he probado en Windows pero también debería funcionar)
+- Docker
+- Docker Compose
+- Node.js 22
+- Make
+- Git
+
+El siguiente script instala esos programas automaticamente. Por supuesto tiene que tener permisos de ejecución
+`./install-and-run.sh`
+
+Una vez instalados los programas necesarios la aplicación se levanta con un `make build` y se "siembra" con más de datos ficticios con `make seed`
+
+Si haceís modificaciones en el código será necesario ir haciendo `make rebuild`. Si veís que algo  modificado en el estilo no se refleja en la web al refrescar es que no se a compilado correctamente y hay que revisar los logs
+
+Si no teneis reglas de cortafuegos raras la web se debería ver en `http://localhost:8080/`
+
+Al final os debe quedar cada contenedor correctamente montado
+
+![](_assets/8.png)
+
+## Contenedores / Servicios
+- ✔ Network demo_turbine-net : La red que comunica los contenedores
+- ✔ Container turbine-postgres : La base de datos para persistencia
+- ✔ Container turbine-api : Simula la API
+- ✔ Container turbine-gateway : Es la entrada a la web, que gestiona las llamadas del Frontend
+- ✔ Container turbine-nginx : Servidor web
+
+
+### Makefile
+
+| Target | Comando | ¿Qué hace? |
+| --- | --- | --- |
+| `all` | `make` | Ejecuta `build` y después `up`. |
+| `build` | `docker compose build` | Construye las imágenes Docker. |
+| `up` | `docker compose up -d` | Levanta los contenedores en segundo plano. |
+| `down` | `docker compose down` | Detiene y elimina los contenedores y redes. |
+| `re` | `down up` | Reinicia los contenedores. |
+| `rebuild` | `down build up` | Detiene, reconstruye las imágenes y levanta los contenedores. |
+| `clean` | `docker compose down -v` | Elimina contenedores, redes y volúmenes. |
+| `status` | `docker compose ps -a` | Muestra el estado de todos los contenedores. |
+| `seed` | `docker compose exec -T database npm run seed` | Ejecuta el script seed dentro del servicio database para rellenarlo con algunos datos ficticios. |
+
+## Comentarios
+
+- La generación de PDF debería funcionar, aunque el formato de la factura es muy básico.
+
+![](_assets/7.png)
+
+- Hay muchas funcionalidades que están «simuladas», es decir, solo aparece un mensaje indicando que se ha realizado la acción.
+
+![](_assets/6.png)
+
+- Para evitar tener que estar introduciendo contraseñas y usuarios de cara a una presentación más rápida, se puede cambiar el tipo de ROL con el selector (arriba a la derecha).
+
+![](_assets/5.png)
+
+- La interfaz es bastante mejorable. El profe habló de algo llamado Figma.
+El diseño responsive también es bastante mejorable. Podéis probar distintos comportamientos con las herramientas del navegador para ver cómo se adapta a la pantalla.
+
+![](_assets/4.png)
+
+### Base de datos
+
+Una vez rellenada con datos falsos, si queréis echar un ojo al contenido de las tablas, podéis usar: `docker compose exec postgres psql -U turbine -d turbine_billing`
+
+![](_assets/3.png)
+
+Después, podéis ver las tablas públicas disponibles con: `\dt public.*`
+
+![](_assets/2.png)
+
+Y podeís ir haciendo consultas o lo que queraís
+
+`SELECT * FROM cliente LIMIT 10;`
+
+![](_assets/1.png)
+
+Estuve mirando la forma de subirlo online, pero es mucho lío. Al menos en los servicios gratuitos de publicación de webs dinámicas que he visto, no dejan montar el servidor como un servicio. Por lo tanto, hay que configurar un montón de variables de entorno. Lo mismo ocurre con la base de datos contenerizada.
+
+Por no hablar de que cualquier modificación que no esté automatizada lleva un tiempo del que no disponemos.
+
+De todas formas, sería un riesgo montarlo así, ya que los servicios Free suelen tener limitaciones de tráfico y demás que podrían darse en el momento de la presentación... o incluso podría fallar Internet.

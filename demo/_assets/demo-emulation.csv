@@ -1,0 +1,31 @@
+razon_social;identificador_fiscal;pais;moneda;direccion;contacto_nombre;email;telefono;estado_cliente;asignado_a;escenario;importe
+Atlántica Energía SL;B50000001;ES;EUR;Av. del Puerto 14, Valencia;Ana Martín;ana@atlantica.example;+34 600 000 001;activo;3;pagada;1250
+Norte Labs GmbH;DE50000002;DE;EUR;Berlinstraße 22, Berlín;Marta Weber;billing@nortelabs.example;+49 30 000002;activo;4;vencida;2800
+Iberia Industrial SA;A50000003;ES;EUR;Parque Tecnológico 8, Sevilla;Javier Soto;facturas@iberia.example;+34 600 000 003;activo;3;parcial;4200
+Blue Horizon Ltd;GB50000004;GB;GBP;Kingston Road 4, Londres;Emma Lewis;accounts@bluehorizon.example;+44 20 7946 0958;activo;5;pendiente;3600
+Solara Sistemas SL;B50000005;ES;EUR;Ronda Norte 21, Madrid;Carlos Gil;cobros@solara.example;+34 600 000 005;activo;3;vencida;5900
+Nordic Cloud Oy;FI50000006;FI;EUR;Helsinki Hub 9, Helsinki;Sanna Korhonen;billing@nordic.example;+358 000000006;activo;4;pagada;2100
+Atlas Construcción SA;A50000007;ES;EUR;Calle Mayor 88, Bilbao;Laura Díez;facturas@atlas.example;+34 600 000 007;activo;5;pendiente;1750
+Greenfield Health Ltd;GB50000008;GB;GBP;Oxford Street 31, Londres;Olivia Hart;finance@greenfield.example;+44 20 7946 0959;activo;3;vencida;7400
+Mediterra Logistics SL;B50000009;ES;EUR;Polígono Sur 3, Málaga;Pedro Ramos;admin@mediterra.example;+34 600 000 009;activo;4;borrador;980
+Futura Media GmbH;DE50000010;DE;EUR;Mediaallee 12, Hamburgo;Lukas Klein;billing@futura.example;+49 40 000010;activo;5;pendiente_aprobacion;6200
+Hispalix Software SL;B50000011;ES;EUR;Torre Sevilla 5, Sevilla;Raúl Cano;rrhh@hispalix.example;+34 600 000 011;activo;3;pagada;1550
+Canal Norte SAS;FR50000012;FR;EUR;Rue Victor Hugo 18, Lyon;Chloé Martin;compta@canalnorte.example;+33 000000012;activo;4;vencida;3100
+Kappa Robotics Lda;PT50000013;PT;EUR;Avenida da Liberdade 44, Lisboa;Inês Rocha;finance@kappa.example;+351 000000013;activo;5;cobro_excesivo;2500
+Pangea Consulting SL;B50000014;ES;EUR;Gran Vía 101, Madrid;Mónica Vidal;gestion@pangea.example;+34 600 000 014;activo;3;parcial;3300
+Alba Manufacturing SA;A50000015;ES;EUR;Zona Industrial 7, Zaragoza;Sergio Alba;facturacion@alba.example;+34 600 000 015;activo;4;pendiente;4600
+Vertex Retail GmbH;DE50000016;DE;EUR;Kaufstraße 33, Stuttgart;Anna Vogel;accounts@vertex.example;+49 711 000016;activo;5;pagada;890
+Mares Alimentación SL;B50000017;ES;EUR;Camino del Puerto 55, Cádiz;Carmen Ruiz;cobros@mares.example;+34 600 000 017;activo;3;vencida;5200
+Aurora Tourism Ltd;GB50000018;GB;GBP;Ocean Avenue 8, Brighton;James Cole;finance@aurora.example;+44 20 7946 0960;activo;4;pendiente;2700
+Quorum Capital SAS;FR50000019;FR;EUR;Boulevard Haussmann 17, París;Nicolas Bernard;factures@quorum.example;+33 000000019;activo;5;pendiente_aprobacion;7800
+Delta Waterworks SL;B50000020;ES;EUR;Av. del Agua 12, Murcia;Elena Pardo;administracion@delta.example;+34 600 000 020;activo;3;borrador;640
+Orion Aerospace GmbH;DE50000021;DE;EUR;Raumfahrtweg 24, München;Thomas Meyer;treasury@orion.example;+49 89 000021;activo;4;pagada;9800
+Praxis Clínica SA;A50000022;ES;EUR;Salud 19, Valencia;Beatriz León;gestion@praxis.example;+34 600 000 022;activo;5;vencida;2200
+Horizon Training Ltd;GB50000023;GB;GBP;Learning Lane 5, Leeds;George Baker;billing@horizon.example;+44 113 000023;activo;3;pendiente;1450
+Terra Foods Lda;PT50000024;PT;EUR;Rua do Mercado 90, Porto;Rita Sousa;contabilidade@terra.example;+351 000000024;activo;4;parcial;1950
+Sideral Metal SL;B50000025;ES;EUR;Polígono Oeste 4, Oviedo;Alberto Pérez;facturas@sideral.example;+34 600 000 025;activo;5;vencida;6800
+Cobalt Cyber GmbH;DE50000026;DE;EUR;Cyberpark 2, Berlín;Felix Wagner;finance@cobalt.example;+49 30 000026;activo;3;pendiente_aprobacion;9500
+Bosque Arquitectura SAS;FR50000027;FR;EUR;Rue des Jardins 33, Toulouse;Camille Roux;factures@bosque.example;+33 000000027;activo;4;borrador;1200
+Arenal Telecom SL;B50000028;ES;EUR;Edificio Arenal 6, Palma;Nuria Martí;administracion@arenal.example;+34 600 000 028;activo;5;pagada;3400
+Mercurio Freight Ltd;GB50000029;GB;GBP;Dock Road 70, Liverpool;Daniel Smith;accounts@mercurio.example;+44 151 000029;activo;3;cobro_excesivo;4100
+Vértice Educación SL;B50000030;ES;EUR;Campus 14, Granada;Sofía Torres;facturacion@vertice.example;+34 600 000 030;activo;4;parcial;1150

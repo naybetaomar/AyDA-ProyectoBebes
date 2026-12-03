@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: turbine-postgres
+    environment:
+      POSTGRES_DB: turbine_billing
+      POSTGRES_USER: turbine
+      POSTGRES_PASSWORD: turbine
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U turbine -d turbine_billing"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [turbine-net]
+
+  database:
+    build:
+      context: .
+      dockerfile: database/Dockerfile
+      network: host
+    container_name: turbine-api
+    environment:
+      DATABASE_URL: postgres://turbine:turbine@postgres:5432/turbine_billing
+      PDF_DIR: /app/pdfs
+      PORT: 3003
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [turbine-net]
+    volumes:
+      - pdf-data:/app/pdfs
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: turbine-gateway
+    environment:
+      PORT: 3000
+    depends_on:
+      - database
+    networks: [turbine-net]
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: turbine-nginx
+    ports:
+      - "8080:80"
+    depends_on:
+      - gateway
+    networks: [turbine-net]
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  pdf-data:
+
+networks:
+  turbine-net:
+    driver: bridge
