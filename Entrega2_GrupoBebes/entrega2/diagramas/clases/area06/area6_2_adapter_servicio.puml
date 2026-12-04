@@ -18,6 +18,7 @@ class ServicioCobros {
   + actualizarVencimientos(fecha : Date) : void
   + comprobarImpagos(fecha : Date) : void
   + consultarSaldo(cliente : Cliente) : ResumenSaldo
+  + consultarCobrosPeriodo(desde : Date, hasta : Date) : ResumenCobro [0..*]
 }
 
 interface ReceptorNotificacionesPago {
@@ -38,11 +39,25 @@ class ClienteStripe <<externo>>
 class ApiBanco <<externo>>
 
 class ServicioAprobaciones <<referencia área 4>>
+class ServicioFacturacion <<referencia área 3>> {
+  + registrarEstadoCobro(factura : Factura, estado : EstadoCobro, motivo : String [0..1]) : void
+  + marcarCobroExcesivo(factura : Factura, excesivo : Boolean) : void
+}
+class ReceptorWebhooks <<componente>> {
+  + webhook(contenido : String) : void
+}
+class ContextoSeguridad <<referencia área 9>>
 
 class MovimientoCobro
 class Conciliacion
 class BajaContable
 class ResumenSaldo <<DTO>>
+class ResumenCobro <<DTO>> {
+  - fecha : Date
+  - importeAplicado : Decimal
+  - moneda : String
+  - numeroFactura : String
+}
 
 ReceptorNotificacionesPago <|.. AdaptadorStripe
 ProveedorExtractos <|.. AdaptadorBanco
@@ -57,7 +72,11 @@ ServicioCobros ..> MovimientoCobro : usa >
 ServicioCobros ..> Conciliacion : usa >
 ServicioCobros ..> BajaContable : <<create>>
 ServicioCobros ..> ResumenSaldo : <<create>>
+ServicioCobros ..> ResumenCobro : <<create>>
 ServicioCobros ..> ServicioAprobaciones : solicita aprobación >
+ServicioCobros ..> ServicioFacturacion : estado de cobro y\ncobro excesivo >
+ReceptorWebhooks ..> ContextoSeguridad : deja la\nIdentidadSistema >
+ReceptorWebhooks ..> ServicioCobros : registrarNotificacion()\n(a través de ProxyCobros) >
 
 note top of ReceptorNotificacionesPago
   **Dos interfaces pequeñas** (Target del Adapter) en lugar de una:
@@ -86,8 +105,9 @@ note left of ServicioCobros
   lo da el ContextoSeguridad; el servicio lo pasa a
   aplicarA() y deshacer() del dominio.
   **Orquesta, no concilia**: comprueba las reglas, llama a
-  MovimientoCobro.aplicarA() y actualiza estadoCobro y
-  cobroExcesivo de la factura (A-28).
+  MovimientoCobro.aplicarA() y pide a ServicioFacturacion
+  que actualice estadoCobro y cobroExcesivo (A-28):
+  la factura solo la modifica el área 3.
   Evento repetido → se ignora (CU-34 FE-1); nunca
   «pagada» por acción masiva (RB-23).
 end note
@@ -113,5 +133,12 @@ note bottom of ServicioCobros
   para cancelar o reanudar recordatorios (RB-37).
   Emite «impago sobre el límite» (comprobarImpagos) → lo
   escucha el área 7, que crea la alerta sin repetirla.
+end note
+note bottom of ReceptorWebhooks
+  **Entrada de la pasarela** (vista 1 de la arquitectura).
+  No hay usuario: deja la IdentidadSistema en el
+  ContextoSeguridad y entra por ProxyCobros (CU-34),
+  como el planificador. La idempotencia no depende de él:
+  la garantiza {único: origen + idExterno}.
 end note
 @enduml

@@ -8,10 +8,11 @@ skinparam sequenceArrowColor #A80036
 skinparam sequenceLifeLineBorderColor #A80036
 
 actor "__: Pasarela de pagos (Stripe)__" as ST
-participant "__: Receptor de webhooks__" as WH
+participant "__: ReceptorWebhooks__" as WH
 participant "__: ProxyCobros__" as PX
 participant "__: ServicioCobros__" as SC
 participant "__: AdaptadorStripe__" as AD
+participant "__: ServicioFacturacion__" as SF
 participant "__f : Factura__" as F
 participant "__: ServicioRecordatorios__" as SR
 
@@ -61,7 +62,12 @@ else evento nuevo
     return conciliacion
     autonumber resume
     opt m.importe > saldo pendiente
-      SC -> F ++ : marcarCobroExcesivo(excesivo = true)
+      SC -> SF ++ : marcarCobroExcesivo(factura = f, excesivo = true)
+      SF -> F ++ : marcarCobroExcesivo(excesivo = true)
+      autonumber stop
+      return
+      autonumber resume
+      SF ->o] : guardar f en BD
       autonumber stop
       return
       autonumber resume
@@ -80,11 +86,15 @@ else evento nuevo
   autonumber resume
   deactivate SC
   opt el estado de cobro cambia (PAGADA si el saldo es 0; PARCIALMENTE_CONCILIADA si queda saldo)
-    SC -> F ++ : registrarEstadoCobro(estado : EstadoCobro, motivo : String)
+    SC -> SF ++ : registrarEstadoCobro(factura = f, estado : EstadoCobro, motivo : String)
+    SF -> F ++ : registrarEstadoCobro(estado : EstadoCobro, motivo : String)
     autonumber stop
     return
     autonumber resume
-    SC ->o] : guardar factura e historial en BD
+    SF ->o] : guardar f e historial en BD
+    autonumber stop
+    return
+    autonumber resume
     SC -[#2E7D32]->> SR ++ : «estado de cobro cambiado»(f, estado)
     SR -> SR : alCambiarEstadoCobro(factura : Factura, estado : EstadoCobro)
     note right of SR

@@ -26,7 +26,7 @@ class ContextoSeguridad {
 
 interface IServicioFacturacion {
   + emitirPuntual(datos : DatosFactura) : Factura
-  + generarRecurrentes(fecha : Date) : FacturaRecurrente [0..*]
+  + generarRecurrentes(fecha : Date) : ResultadoGeneracion
   + emitirRectificativa(datos : DatosFactura) : FacturaRectificativa
   + consultarFacturas(cliente : Cliente) : ResumenFactura [0..*]
   + marcarEnDisputa(factura : Factura, motivo : String, fechaRevision : Date) : void

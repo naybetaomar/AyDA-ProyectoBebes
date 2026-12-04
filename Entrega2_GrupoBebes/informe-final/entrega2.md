@@ -13,7 +13,7 @@
 | Loraine Meijer Arboleda |
 | Cristóbal Jesús Subires Macías | 
 
-**Fecha:** 27/11/2026
+**Fecha:** 27/11/2026 · revisada el 04/12/2026 tras el feedback (apartado 9)
 
 **Repositorio:** https://github.com/naybetaomar/AyDA-ProyectoBebes.git
 
@@ -115,7 +115,7 @@ El script `diagramas/modelo_datos/script.sql` crea las 64 tablas con sus restric
 
 Esta versión recoge el modelo de las **11 áreas**. Todas están en `script.sql`.
 
-Fuentes: figuras 1 a 11 (apartado «Diagramas E-R») y el script `script.sql` del repositorio (PostgreSQL 16). Cada diagrama dibuja las tablas de su área y, en gris, las de otras áreas a las que apunta. Notación: entidad–relación física (patas de gallo) con tablas, PK, FK, tipos y cardinalidades; `*` indica NOT NULL.
+Fuentes: figuras 1 a 11 (apartado «Diagramas E-R»), la figura 12 (vista general, apartado «Relaciones entre áreas») y el script `script.sql` del repositorio (PostgreSQL 16). Cada diagrama dibuja las tablas de su área y, en gris, las de otras áreas a las que apunta. Notación: entidad–relación física (patas de gallo) con tablas, PK, FK, tipos y cardinalidades; `*` indica NOT NULL.
 
 Tablas del área 1: `cliente`, `contacto`, `consentimiento_canal`, `documento`, `etiqueta`, `cliente_etiqueta`, `categoria_factura` y `factura_categoria`.
 Tablas del área 2: `relacion_comercial`, `pausa`, `rango_tarifa` y `revision_anual_plan`.
@@ -154,6 +154,57 @@ Las tablas van en el script en orden de dependencia: las de las áreas 1 y 4 que
 ![Figura 10. E-R área 10: Configuración y sistema](../entrega2/diagramas/modelo_datos/er_area10.png)
 
 ![Figura 11. E-R área 11: API externa](../entrega2/diagramas/modelo_datos/er_area11.png)
+
+## Relaciones entre áreas
+
+Esta vista resume en un solo sitio las claves foráneas que cruzan de un área a otra, para no tener que reconstruirlas recorriendo los once diagramas. La figura 12 las dibuja área a área, y la tabla se ha obtenido del propio `script.sql` (todas sus claves foráneas, clasificadas por el área de cada tabla).
+
+![Figura 12. Relaciones entre áreas: claves foráneas que cruzan de un área a otra](../entrega2/diagramas/modelo_datos/er_0_relaciones_entre_areas.png)
+
+| Desde (área) | Clave foránea | Hacia (área) | Al borrar el destino | Para qué |
+|---|---|---|---|---|
+| 1 Clientes | `documento.factura_id`, `factura_categoria.factura_id` | 3 Facturas | Cascada | Adjuntos y categoría de una factura. Viven en el área 1 para que `factura` no dependa de ella |
+| 2 Relación comercial | `relacion_comercial.cliente_id` | 1 Clientes | Restringido | Relación comercial de un cliente |
+| 3 Facturas | `factura.cliente_id` | 1 Clientes | Restringido | Cliente facturado |
+| 3 Facturas | `configuracion_recurrente.relacion_comercial_id` | 2 Relación comercial | Restringido | La recurrencia nace de una relación comercial |
+| 3 Facturas | `factura.periodo_contable_id` | 4 Cierre contable | Restringido | Periodo en el que se emite (al emitir) |
+| 4 Aprobaciones | `solicitud_excepcion.factura_id` / `.configuracion_recurrente_id` | 3 Facturas | Cascada / restringido | Lo que se aprueba: una factura o una configuración (exactamente una) |
+| 5 Envío | `mensaje.factura_id` | 3 Facturas | Restringido | Factura enviada o recordada |
+| 5 Envío | `mensaje.contacto_id` | 1 Clientes | Restringido | Destinatario del mensaje |
+| 6 Cobros | `conciliacion.factura_id`, `baja_contable.factura_id` | 3 Facturas | Restringido | A qué factura se aplica un cobro o una baja |
+| 6 Cobros | `baja_contable.solicitud_excepcion_id` | 4 Aprobaciones | Restringido | Toda baja está aprobada mediante una solicitud |
+| 7 Notificaciones | `notificacion.cliente_id`, `incidencia.cliente_id`, `comentario.cliente_id`, `tarea.cliente_id` | 1 Clientes | Restringido | Sobre qué cliente se avisa, se abre la incidencia o se comenta |
+| 7 Notificaciones | `notificacion.factura_id`, `incidencia.factura_id` / `comentario.factura_id` | 3 Facturas | A nulo / cascada | Si se borra un borrador, el aviso y la incidencia se conservan sin factura; sus comentarios se borran con él |
+| 8 Informes | `paquete_contable.periodo_contable_id` | 4 Cierre contable | Restringido | Paquete de un periodo cerrado (RB-19) |
+| 9 Seguridad | `asignacion_cliente.cliente_id` | 1 Clientes | Restringido | Cartera del Usuario operativo (RB-15) |
+| 9 Seguridad | `descarga_fichero.documento_id` / `.exportacion_masiva_id` | 1 Clientes / 8 Informes | Restringido | Qué fichero se descargó (exactamente uno) |
+| 11 API | `solicitud_externa.cliente_id` | 1 Clientes | Restringido | Cliente sobre el que pide la baja |
+| 11 API | `solicitud_externa.tarea_id` | 7 Notificaciones | Restringido | Tarea de revisión creada al validar la solicitud |
+| 2, 3, 4, 6, 7, 8, 10 | `…realizado_por_id`, `aprobador_id`, `solicitante_id`, `responsable_id`, `autor_id`, `generado_por_id`… | 9 Usuarios | Restringido | **Quién** hizo, aprobó o es responsable. Nulo = Sistema |
+| Todas | `creado_por`, `modificado_por` | 9 Usuarios | Restringido | Trazabilidad (NFR-03). No se dibujan |
+
+Dos lecturas de la tabla:
+
+- **El área 3 (`factura`) es el centro.** De ella dependen las áreas 1, 4, 5, 6 y 7, y ella solo apunta a las áreas 1, 2 y 4 (además de a los usuarios). Por eso las tablas que relacionan otra área con una factura viven en esa otra área (`factura_categoria`, `conciliacion`, `mensaje`…) y no al revés.
+- **Pares de áreas con claves en los dos sentidos:** 1 ↔ 3, 3 ↔ 4 y 8 ↔ 9. En los tres casos son relaciones distintas, no la misma relación vista desde los dos lados: el cliente de una factura y los adjuntos o la categoría de una factura (1 ↔ 3); el periodo en que se emite una factura y la factura que se aprueba (3 ↔ 4); quién genera un paquete o una exportación y qué exportación se descargó (8 ↔ 9).
+
+### Ejemplo: de un cobro a su factura
+
+```
+MOVIMIENTO_COBRO (área 6) 1 ──< CONCILIACION (área 6) >── 1 FACTURA (área 3)
+   conciliacion.movimiento_cobro_id → movimiento_cobro.id
+   conciliacion.factura_id          → factura.id
+```
+
+`movimiento_cobro` **no tiene clave hacia `factura`**: la relación es muchos a muchos (un pago puede cubrir varias facturas y una factura puede pagarse en varios movimientos) y la tabla intermedia `conciliacion` guarda lo propio de cada aplicación: el importe aplicado, quién y cuándo, y si se deshizo. Las reglas que evitan registrar dos veces lo mismo, y dónde se verifican:
+
+| Regla | Dónde se verifica | Por qué ahí | Comprobado en la demo |
+|---|---|---|---|
+| Un mismo evento externo (webhook o extracto) no se registra dos veces | **Base de datos:** `UNIQUE (origen, id_externo)` en `movimiento_cobro`. **Aplicación:** `ServicioCobros.registrarNotificacion()` lo busca antes y, si ya existe, lo ignora (CU-34 FE-1) | Es una restricción de una sola tabla | Sí: 25 pagos simultáneos con la misma clave dejan un solo movimiento |
+| Un movimiento no se concilia dos veces con la misma factura mientras no se deshaga | **Base de datos:** índice único parcial `(movimiento_cobro_id, factura_id) WHERE fecha_deshecho IS NULL` | Una sola tabla; el índice parcial permite volver a conciliar tras deshacer | Sí |
+| Lo aplicado a una factura no supera su saldo pendiente | **Aplicación:** `ServicioCobros`, dentro de una transacción que bloquea la factura antes de calcular el saldo | **Excede una restricción de columna:** el saldo depende de otras filas y otras tablas (conciliaciones vigentes, abonos y baja contable) | Sí: 20 pagos simultáneos nunca aplican más que el total |
+| Lo aplicado de un movimiento no supera su importe; la moneda del movimiento es la de la factura (FR-84) | **Aplicación:** `ServicioCobros.conciliarManualmente()` | Suma de varias filas y comparación entre dos tablas | Sí (conciliación manual) |
+| El sobrante no se aplica: queda en el movimiento, en revisión, y la factura se marca (A-28) | **Aplicación:** `ServicioCobros`; **base de datos:** `CHECK` de `en_revision` con motivo | Depende del saldo | Sí |
 
 ## Justificación del modelo
 
@@ -426,6 +477,91 @@ La excepción documentada es el área 9: el proxy de permisos y la auditoría so
 
 Los patrones de comportamiento (Observer para los eventos, State para los estados de la factura, Command para las tareas del planificador y Strategy para los formatos de exportación) se dejan para la Entrega 3. En la Entrega 2 los estados son enumerados con métodos.
 
+## Contratos entre áreas
+
+Este apartado reúne en un solo sitio qué ofrece cada área a las demás, para revisar los contratos de forma conjunta y no área por área.
+
+**Regla.** Entre áreas hay tres formas de relacionarse, y solo tres:
+
+1. **Llamar al servicio de otra área** para cualquier cosa que **cambie** sus datos o use su lógica. Es una dependencia en un solo sentido (vista 2 de la arquitectura, apartado 6: flechas continuas).
+2. **Leer un objeto del dominio compartido** que se ha recibido de su servicio o como argumento, con una consulta sin efectos (por ejemplo, `Cliente.contactoFacturacion()`). Nunca se modifica.
+3. **Avisar con un evento** cuando la otra área tiene que reaccionar (flechas verdes de la vista 2, apartado 6). El mecanismo (Observer) se formaliza en la Entrega 3.
+
+### Qué ofrece cada servicio a otras áreas
+
+| Servicio (área) | Operaciones para otras áreas | Quién las usa |
+|---|---|---|
+| `ServicioClientes` (1) | Ninguna de escritura. Las demás áreas leen `Cliente` y `Contacto` (forma 2) | Área 5 (CU-27: contacto de facturación y consentimiento) |
+| `ServicioRelacionComercial` (2) | `calcularEstadoCliente()`, `comprobarBaja()` | Área 1 (ficha, CU-02); área 11 (CU-58) |
+| `ServicioFacturacion` (3) | `consultarFacturas()`, `registrarFacturasMigradas()` | Área 1 (CU-02, CU-06); área 11 (CU-57) |
+| | `crearConfiguracionRecurrente()`, `actualizarImporteRecurrente()`, `pausarFacturacionRecurrente()`, `reanudarFacturacionRecurrente()`, `finalizarFacturacionRecurrente()`, `consultarFacturacionAnual()` | Área 2 (CU-10 a CU-13) |
+| | `registrarEstadoEnvio()`, `marcarEnDisputa()`, `quitarDisputa()` | Área 5 (CU-27, CU-28, CU-31) |
+| | `registrarEstadoCobro()`, `marcarCobroExcesivo()` | Área 6 (CU-19, CU-34, CU-35, vencimientos) |
+| | `consultarFacturasPeriodo()` | Área 8 (cifras, informes y paquete contable) |
+| | `generarRecurrentes()` → `ResultadoGeneracion` | Área 10 (CU-17) |
+| `ServicioAprobaciones` (4) | `solicitar()`, `solicitarExcepcionProrrateo()` | Área 3 (CU-15 FA-3); área 6 (bajas, CU-36); interfaz (CU-22) |
+| `ServicioRecordatorios` (5) | `procesarVencimientos()` | Área 10 (planificador) |
+| `ServicioCobros` (6) | `estaVencida()` | Área 5 (recordatorios) |
+| | `consultarSaldo()` | Área 11 (CU-57); la propia tarea de impagos |
+| | `consultarCobrosPeriodo()` | Área 8 (cifras, informes y paquete contable) |
+| | `actualizarVencimientos()`, `comprobarImpagos()` | Área 10 (tarea diaria) |
+| `ServicioNotificaciones` (7) | `crearTarea()` | Área 1 (acción masiva, CU-07); área 2 (reactivación); área 11 (CU-58) |
+| `ServicioUsuarios` (9) | `reasignarCliente()` | Área 1 (acción masiva REASIGNAR) |
+| Transversales (9 y 10) | `ContextoSeguridad.solicitanteActual()` / `establecer()`; `ConfiguracionGlobal.obtenerValor()`; `CalendarioLaboral.siguienteDiaLaborable()` | Todas las áreas que lo necesitan |
+| `GestorDocumentos` (infraestructura) | `guardar()`, `generarPdf()`, `obtenerPdf()` | Áreas 1, 3 y 5 |
+
+Cuando la llamada viene de fuera (interfaz, API, pasarela o planificador), entra por el proxy de cada servicio (`ProxyFacturacion`, `ProxyCobros`…), que ofrece la misma interfaz. Entre servicios, la llamada va directa al servicio de la otra área, salvo cuando la operación depende de los permisos del usuario: la reasignación de clientes de la acción masiva (área 1 → área 9) pasa por el proxy para que se compruebe el permiso.
+
+### Eventos entre áreas
+
+| Evento | Lo emite | Lo escuchan | Operación que reacciona |
+|---|---|---|---|
+| «abono emitido» | Área 3 | Área 6 | `ServicioCobros.recalcularEstadoCobro()` de la original |
+| «solicitud creada» | Área 4 | Área 7 | `ManejadorSolicitudesResueltas` avisa a los aprobadores |
+| «solicitud resuelta» | Área 4 | Áreas 3, 6 y 7 | `ServicioFacturacion.alResolverSolicitud()`, `ServicioCobros.registrarBajaAprobada()`, aviso al solicitante |
+| «estado de cobro cambiado» | Área 6 | Área 5 | `ServicioRecordatorios.alCambiarEstadoCobro()` |
+| «impago sobre el límite» | Área 6 | Área 7 | `ManejadorAlertasCobro` crea la alerta |
+| «fallos de envío» | Área 5 | Área 7 | `ManejadorAlertasEnvio` crea la alerta o la incidencia |
+
+### Lecturas directas del dominio compartido
+
+Son las únicas que hacen las secuencias sobre clases de otra área sin pasar por su servicio, y todas son consultas sin efectos (forma 2):
+
+- `ServicioEnvio` (5) → `Cliente.contactoFacturacion()` y `Contacto.tieneConsentimiento()` (1), en CU-27.
+- `ServicioAprobaciones` (4) → `ConfiguracionRecurrente.calcularPrimeraCuota()` (3), en CU-22: lee el importe que se dejaría de facturar; si se aprueba, la excepción la aplica el área 3.
+- `ServicioCobros` (6) → `FacturaRectificativa.esAbono()` (3), al recibir «abono emitido».
+
+### Comprobación de nombres y parámetros
+
+La coherencia entre secuencias y clases se ha comprobado de forma **automática**. Un script recorre los 21 diagramas de secuencia y, para cada mensaje dirigido a un participante (208 mensajes con forma de operación), busca la clase del participante en los diagramas de clases (incluidas sus superclases e interfaces, y para un proxy, la interfaz de su servicio). Después comprueba que la operación existe y que el número y el tipo de los argumentos son compatibles con la firma (los parámetros opcionales del final se pueden omitir). También comprueba que cada interfaz de proxy coincide con su servicio, y que las operaciones que un área dibuja de otra (`<<referencia área N>>`) existen en el área dueña. El script es `trabajo_interno/revision_contratos.py`.
+
+**Resultado:** todos los nombres y parámetros coincidían salvo un participante sin clase. La revisión conjunta sí encontró cuatro problemas de contrato, ya corregidos:
+
+| Problema | Corrección |
+|---|---|
+| El receptor de webhooks de CU-34 no existía en los diagramas de clases | Nueva clase `ReceptorWebhooks` en el área 6 (`area6_2`), con `webhook()` |
+| El área 6 modificaba la factura directamente (`Factura.registrarEstadoCobro()` en CU-19, CU-34, CU-35 y vencimientos), mientras que el área 5 lo hacía a través de `ServicioFacturacion` y la arquitectura decía «ServicioCobros → ServicioFacturacion» | `ServicioFacturacion.registrarEstadoCobro()` y `marcarCobroExcesivo()`. Las cinco secuencias pasan por el servicio, que aplica el cambio y guarda el historial |
+| El área 8 «pedía datos» a las áreas 3 y 6 sin ninguna operación con nombre, y `GeneradorPaqueteContable` recibía entidades `Factura` y `MovimientoCobro` | `ServicioFacturacion.consultarFacturasPeriodo()` y `ServicioCobros.consultarCobrosPeriodo()`, que devuelven DTO (`ResumenFactura`, nuevo `ResumenCobro`) |
+| `generarRecurrentes()` devolvía solo las facturas: un fallo en una configuración no llegaba a la `EjecucionProceso` | Devuelve `ResultadoGeneracion` (facturas y fallos). La tarea anota cada fallo con `registrarFallo()` (CU-17) |
+
+### Clases del dominio y mecanismos técnicos
+
+Para no mezclar el modelo del negocio con la forma de coordinarlo, cada área separa sus diagramas: el **diagrama 1** contiene el modelo del dominio (entidades con atributos y reglas) y los siguientes contienen los servicios y los patrones. En estos, las clases del dominio aparecen solo como referencia, sin atributos.
+
+| Área | Dominio (tienen tabla) | Mecanismos técnicos y patrones | DTO |
+|---|---|---|---|
+| 1 | `Cliente`, `Contacto`, `ConsentimientoCanal`, `Documento`, `Etiqueta`, `CategoriaFactura` | `ServicioClientes`; `GestorDocumentos` (infraestructura) | `DatosCliente`, `DatosContacto`, `FichaCliente`, `ResultadoImportacion`… |
+| 2 | `RelacionComercial`, `Pausa`, `RangoTarifa`, `RevisionAnualPlan` | `ServicioRelacionComercial` | — |
+| 3 | `Factura` y subclases, `LineaFactura`, `HistorialEstadoFactura`, `ConfiguracionRecurrente`, `TramoImporte`, `PeriodoPausa`, `SerieFacturacion`, `EntidadEmisora`, `Impuesto`, `ConceptoCatalogo` | `ServicioFacturacion`; `GeneradorFactura` y subclases (Factory Method) | `DatosFactura`, `ResumenFactura`, `ResultadoMigracion`, `ResultadoGeneracion` |
+| 4 | `SolicitudExcepcion`, `PeriodoContable`, `ReaperturaPeriodo` | `ServicioAprobaciones` | — |
+| 5 | `Mensaje`, `PlantillaComunicacion`, `ReglaRecordatorio` | `ServicioEnvio`, `ServicioRecordatorios`; `CanalEnvio`, `AdaptadorCorreo`, `AdaptadorWhatsApp` (Adapter) | — |
+| 6 | `MovimientoCobro`, `Conciliacion`, `BajaContable` | `ServicioCobros`; `ReceptorNotificacionesPago`, `ProveedorExtractos`, `AdaptadorStripe`, `AdaptadorBanco` (Adapter); `ReceptorWebhooks` | `ResumenSaldo`, `ResumenCobro` |
+| 7 | `Notificacion`, `PreferenciaNotificacion`, `Incidencia`, `Comentario`, `Tarea` | `ServicioNotificaciones`; `EscuchadorEventosDominio` y manejadores (eventos) | `ResumenNotificaciones` |
+| 8 | `ObjetivoFacturacion`, `PaqueteContable`, `TipoCambio`, `ExportacionMasiva`, `InformeProgramado` | `ServicioInformes`, `GeneradorPaqueteContable` | `ResumenFinancieroDTO` |
+| 9 | `Usuario`, `Sesion`, `TokenRecuperacion`, `AsignacionCliente`, `Delegacion`, `RegistroAuditoria`, `DescargaFichero`, `CopiaSeguridad`, `RestauracionCopia` | `ServicioAcceso`, `ServicioUsuarios`, `ServicioCopias`; `ProxyPermisos` y un proxy por servicio con su interfaz (Proxy); `ControlAcceso`, `ContextoSeguridad`, `IdentidadSistema` | — |
+| 10 | `ConfiguracionGlobal`, `EntradaConfiguracion`, `TareaProgramada`, `EjecucionProceso`, `DetalleFallo`, `ErrorTecnico`, `CalendarioLaboral`, `FechaFestiva` | `Planificador`, `TareaAutomatica` | `ResultadoActualizacion`, `ResultadoValidacion` |
+| 11 | `ConsumidorAPI`, `LlamadaAPI`, `SolicitudExterna` | `FachadaAPI` (Facade) | `DatosConsultaCliente` |
+
 ## Área 1: Clientes y contactos
 
 **Diagramas**
@@ -435,9 +571,9 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area1_1_modelo_clientes` | `Cliente`, `Contacto`, `ConsentimientoCanal`, `Documento`, `Etiqueta`, `CategoriaFactura` y los enumerados `EstadoCliente` y `Canal` |
 | `area1_2_servicio_clientes` | `ServicioClientes` y los DTO del área (`DatosCliente`, `FichaCliente`…) |
 
-![Figura 12. Área 1: modelo de clientes y contactos](../entrega2/diagramas/clases/area01/area1_1_modelo_clientes.png)
+![Figura 13. Área 1: modelo de clientes y contactos](../entrega2/diagramas/clases/area01/area1_1_modelo_clientes.png)
 
-![Figura 13. Área 1: servicio de clientes](../entrega2/diagramas/clases/area01/area1_2_servicio_clientes.png)
+![Figura 14. Área 1: servicio de clientes](../entrega2/diagramas/clases/area01/area1_2_servicio_clientes.png)
 
 **Decisiones**
 
@@ -468,9 +604,9 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area2_1_relacion_comercial` | `RelacionComercial`, `Pausa`, `RangoTarifa`, `RevisionAnualPlan` y `EstadoRevision` |
 | `area2_2_servicio_relacion_comercial` | `ServicioRelacionComercial` y las operaciones del área 3 que usa |
 
-![Figura 14. Área 2: relación comercial, tarifas y pausas](../entrega2/diagramas/clases/area02/area2_1_relacion_comercial.png)
+![Figura 15. Área 2: relación comercial, tarifas y pausas](../entrega2/diagramas/clases/area02/area2_1_relacion_comercial.png)
 
-![Figura 15. Área 2: servicio de relación comercial](../entrega2/diagramas/clases/area02/area2_2_servicio_relacion_comercial.png)
+![Figura 16. Área 2: servicio de relación comercial](../entrega2/diagramas/clases/area02/area2_2_servicio_relacion_comercial.png)
 
 **Decisiones**
 
@@ -501,18 +637,18 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area3_2_factory_method` | `ServicioFacturacion`, los generadores (Factory Method) y `DatosFactura` |
 | `area3_3_relaciones_otras_areas` | `Cliente`, `RelacionComercial`, `PeriodoContable`, `SolicitudExcepcion`, `Conciliacion` y `Usuario` como referencias |
 
-![Figura 16. Área 3: modelo de facturación](../entrega2/diagramas/clases/area03/area3_1_modelo_facturacion.png)
+![Figura 17. Área 3: modelo de facturación](../entrega2/diagramas/clases/area03/area3_1_modelo_facturacion.png)
 
-![Figura 17. Área 3: servicio y patrón Factory Method](../entrega2/diagramas/clases/area03/area3_2_factory_method.png)
+![Figura 18. Área 3: servicio y patrón Factory Method](../entrega2/diagramas/clases/area03/area3_2_factory_method.png)
 
-![Figura 18. Área 3: relaciones con otras áreas](../entrega2/diagramas/clases/area03/area3_3_relaciones_otras_areas.png)
+![Figura 19. Área 3: relaciones con otras áreas](../entrega2/diagramas/clases/area03/area3_3_relaciones_otras_areas.png)
 
 **Decisiones**
 
 - **Herencia por tipo de factura.** `Factura` es abstracta, con `FacturaPuntual`, `FacturaRecurrente` y `FacturaRectificativa`. Cada subclase añade lo suyo: el periodo y el prorrateo en la recurrente, y el motivo y `esAbono()` en la rectificativa.
 - **Tres estados independientes.** `estadoDocumental` (borrador, pendiente de aprobación, emitida, rectificada), `estadoCobro` y `estadoEnvio`. Los dos últimos son nulos hasta que la factura se emite (A-23). Cada cambio de cualquiera de los tres queda en `HistorialEstadoFactura` (FR-09).
 - **Identificador y número legal separados.** `id` existe desde el borrador. `numeroFactura` se asigna en `emitir()` desde la serie y no cambia (RB-01).
-- **Los estados de cobro y envío los cambian otras áreas con métodos propios de `Factura`.** El área 6 usa `registrarEstadoCobro()` y `marcarCobroExcesivo()`; el área 5 usa `registrarEstadoEnvio()`, `marcarEnDisputa()` y `quitarDisputa()`. `Factura` no sabe nada de esas áreas.
+- **Los estados de cobro y envío los deciden otras áreas, pero los aplica el área 3.** El área 6 llama a `ServicioFacturacion.registrarEstadoCobro()` y `marcarCobroExcesivo()`; el área 5, a `registrarEstadoEnvio()`, `marcarEnDisputa()` y `quitarDisputa()`. El servicio aplica el cambio con los métodos de `Factura` del mismo nombre y guarda el historial: una factura solo la modifica su área, y `Factura` no sabe nada de las demás.
 - **La rectificativa no modifica la original.** `FacturaRectificativa.emitir()` emite y después marca la original como rectificada (RB-11). Si es un abono (total negativo), emite el evento «abono emitido» y el área 6 recalcula el cobro de la original (A-27).
 - **El impuesto se copia en la línea.** `LineaFactura.porcentajeImpuesto` guarda el porcentaje vigente al crear la línea, para que un cambio de impuesto no altere lo ya facturado (RB-06).
 - **`ServicioFacturacion` pide la serie y el periodo, no `Factura`.** Así el área 3 no depende del área 4.
@@ -540,9 +676,9 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area4_1_modelo_aprobaciones` | `SolicitudExcepcion`, `PeriodoContable`, `ReaperturaPeriodo` y sus enumerados |
 | `area4_2_servicio_aprobaciones` | `ServicioAprobaciones` |
 
-![Figura 19. Área 4: modelo de aprobaciones y periodos contables](../entrega2/diagramas/clases/area04/area4_1_modelo_aprobaciones.png)
+![Figura 20. Área 4: modelo de aprobaciones y periodos contables](../entrega2/diagramas/clases/area04/area4_1_modelo_aprobaciones.png)
 
-![Figura 20. Área 4: servicio de aprobaciones](../entrega2/diagramas/clases/area04/area4_2_servicio_aprobaciones.png)
+![Figura 21. Área 4: servicio de aprobaciones](../entrega2/diagramas/clases/area04/area4_2_servicio_aprobaciones.png)
 
 **Decisiones**
 
@@ -571,9 +707,9 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area5_1_modelo_comunicaciones` | `PlantillaComunicacion`, `ReglaRecordatorio`, `Mensaje` y sus enumerados |
 | `area5_2_servicios_adapter` | `ServicioEnvio`, `ServicioRecordatorios` y el patrón Adapter de los canales |
 
-![Figura 21. Área 5: modelo de comunicaciones](../entrega2/diagramas/clases/area05/area5_1_modelo_comunicaciones.png)
+![Figura 22. Área 5: modelo de comunicaciones](../entrega2/diagramas/clases/area05/area5_1_modelo_comunicaciones.png)
 
-![Figura 22. Área 5: servicios y patrón Adapter](../entrega2/diagramas/clases/area05/area5_2_servicios_adapter.png)
+![Figura 23. Área 5: servicios y patrón Adapter](../entrega2/diagramas/clases/area05/area5_2_servicios_adapter.png)
 
 **Decisiones**
 
@@ -604,11 +740,11 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area6_2_adapter_servicio` | `ServicioCobros` y los adaptadores de la pasarela (Stripe) y del banco |
 | `area6_3_relaciones_otras_areas` | `Factura`, `FacturaRectificativa`, `Cliente`, `Usuario` y `SolicitudExcepcion` como referencias |
 
-![Figura 23. Área 6: modelo de cobros](../entrega2/diagramas/clases/area06/area6_1_modelo_cobros.png)
+![Figura 24. Área 6: modelo de cobros](../entrega2/diagramas/clases/area06/area6_1_modelo_cobros.png)
 
-![Figura 24. Área 6: servicio y patrón Adapter](../entrega2/diagramas/clases/area06/area6_2_adapter_servicio.png)
+![Figura 25. Área 6: servicio y patrón Adapter](../entrega2/diagramas/clases/area06/area6_2_adapter_servicio.png)
 
-![Figura 25. Área 6: relaciones con otras áreas](../entrega2/diagramas/clases/area06/area6_3_relaciones_otras_areas.png)
+![Figura 26. Área 6: relaciones con otras áreas](../entrega2/diagramas/clases/area06/area6_3_relaciones_otras_areas.png)
 
 **Decisiones**
 
@@ -644,11 +780,11 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area7_2_patrones_notificaciones` | `ServicioNotificaciones` y los manejadores de eventos |
 | `area7_3_relaciones_notificaciones` | `Usuario`, `Cliente` y `Factura` como referencias |
 
-![Figura 26. Área 7: modelo de notificaciones y colaboración](../entrega2/diagramas/clases/area07/area7_1_modelo_notificaciones.png)
+![Figura 27. Área 7: modelo de notificaciones y colaboración](../entrega2/diagramas/clases/area07/area7_1_modelo_notificaciones.png)
 
-![Figura 27. Área 7: servicio y patrones](../entrega2/diagramas/clases/area07/area7_2_patrones_notificaciones.png)
+![Figura 28. Área 7: servicio y patrones](../entrega2/diagramas/clases/area07/area7_2_patrones_notificaciones.png)
 
-![Figura 28. Área 7: relaciones con otras áreas](../entrega2/diagramas/clases/area07/area7_3_relaciones_notificaciones.png)
+![Figura 29. Área 7: relaciones con otras áreas](../entrega2/diagramas/clases/area07/area7_3_relaciones_notificaciones.png)
 
 **Decisiones**
 
@@ -678,11 +814,11 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area8_2_patrones_informes` | `ServicioInformes`, `GeneradorPaqueteContable` y `ResumenFinancieroDTO` |
 | `area8_3_relaciones_informes` | `PeriodoContable` y `Usuario` como referencias |
 
-![Figura 29. Área 8: modelo de informes y contabilidad](../entrega2/diagramas/clases/area08/area8_1_modelo_informes.png)
+![Figura 30. Área 8: modelo de informes y contabilidad](../entrega2/diagramas/clases/area08/area8_1_modelo_informes.png)
 
-![Figura 30. Área 8: servicio y patrones](../entrega2/diagramas/clases/area08/area8_2_patrones_informes.png)
+![Figura 31. Área 8: servicio y patrones](../entrega2/diagramas/clases/area08/area8_2_patrones_informes.png)
 
-![Figura 31. Área 8: relaciones con otras áreas](../entrega2/diagramas/clases/area08/area8_3_relaciones_informes.png)
+![Figura 32. Área 8: relaciones con otras áreas](../entrega2/diagramas/clases/area08/area8_3_relaciones_informes.png)
 
 **Decisiones**
 
@@ -713,13 +849,13 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area9_3_relaciones_otras_areas` | `Cliente`, `Documento` y `ExportacionMasiva` como referencias |
 | `area9_4_acceso_y_copias` | `ServicioAcceso` y `ServicioCopias` |
 
-![Figura 32. Área 9: usuarios y auditoría](../entrega2/diagramas/clases/area09/area9_1_modelo_usuarios_y_auditoria.png)
+![Figura 33. Área 9: usuarios y auditoría](../entrega2/diagramas/clases/area09/area9_1_modelo_usuarios_y_auditoria.png)
 
-![Figura 33. Área 9: patrón Proxy de permisos](../entrega2/diagramas/clases/area09/area9_2_patron_proxy_permisos.png)
+![Figura 34. Área 9: patrón Proxy de permisos](../entrega2/diagramas/clases/area09/area9_2_patron_proxy_permisos.png)
 
-![Figura 34. Área 9: relaciones con otras áreas](../entrega2/diagramas/clases/area09/area9_3_relaciones_otras_areas.png)
+![Figura 35. Área 9: relaciones con otras áreas](../entrega2/diagramas/clases/area09/area9_3_relaciones_otras_areas.png)
 
-![Figura 35. Área 9: acceso y copias de seguridad](../entrega2/diagramas/clases/area09/area9_4_acceso_y_copias.png)
+![Figura 36. Área 9: acceso y copias de seguridad](../entrega2/diagramas/clases/area09/area9_4_acceso_y_copias.png)
 
 **Decisiones**
 
@@ -751,11 +887,11 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 | `area10_2_planificador` | `Planificador`, `TareaAutomatica`, `TareaProgramada`, `EjecucionProceso`, `DetalleFallo` y `ErrorTecnico` |
 | `area10_3_calendario` | `CalendarioLaboral` y `FechaFestiva` |
 
-![Figura 36. Área 10: configuración global](../entrega2/diagramas/clases/area10/area10_1_configuracion.png)
+![Figura 37. Área 10: configuración global](../entrega2/diagramas/clases/area10/area10_1_configuracion.png)
 
-![Figura 37. Área 10: planificador de tareas](../entrega2/diagramas/clases/area10/area10_2_planificador.png)
+![Figura 38. Área 10: planificador de tareas](../entrega2/diagramas/clases/area10/area10_2_planificador.png)
 
-![Figura 38. Área 10: calendario laboral](../entrega2/diagramas/clases/area10/area10_3_calendario.png)
+![Figura 39. Área 10: calendario laboral](../entrega2/diagramas/clases/area10/area10_3_calendario.png)
 
 **Decisiones**
 
@@ -784,7 +920,7 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 |---|---|
 | `area11_api_externa` | `FachadaAPI`, `ConsumidorAPI`, `LlamadaAPI`, `SolicitudExterna`, `DatosConsultaCliente` y sus enumerados |
 
-![Figura 39. Área 11: API externa](../entrega2/diagramas/clases/area11/area11_api_externa.png)
+![Figura 40. Área 11: API externa](../entrega2/diagramas/clases/area11/area11_api_externa.png)
 
 **Decisiones**
 
@@ -815,7 +951,7 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 
 El detalle está en el apartado 3.
 
-**Con las secuencias y la arquitectura.** Las clases que aparecen en los diagramas de secuencia existen en algún diagrama de clases, con los mismos nombres de operación. Por ejemplo, las secuencias de CU-19 usan `ServicioFacturacion.emitirRectificativa()`, `FacturaRectificativa.emitir()`, `Factura.marcarRectificada()` y `Factura.registrarEstadoCobro()`. Los servicios de cada área son los componentes de la capa de servicios de la arquitectura (el apartado 6).
+**Con las secuencias y la arquitectura.** Las clases que aparecen en los diagramas de secuencia existen en algún diagrama de clases, con los mismos nombres de operación. Por ejemplo, las secuencias de CU-19 usan `ServicioFacturacion.emitirRectificativa()`, `FacturaRectificativa.emitir()`, `Factura.marcarRectificada()` y `ServicioFacturacion.registrarEstadoCobro()`. La comprobación se ha automatizado (apartado «Contratos entre áreas»). Los servicios de cada área son los componentes de la capa de servicios de la arquitectura (el apartado 6).
 
 ## Alternativas descartadas
 
@@ -887,9 +1023,9 @@ Todos los diagramas siguen las mismas reglas:
 - La serie y el periodo los pide el servicio, no `Factura`, para que el área 3 no dependa del área 4.
 - FE-1 (doble clic): la petición repetida se detecta y solo se emite una factura (FR-87). Se indica en una nota en lugar de en un diagrama aparte.
 
-![Figura 40. CU-15, flujo principal: emisión directa](../entrega2/diagramas/secuencias/cu15/cu15_1_emitir_factura.png)
+![Figura 41. CU-15, flujo principal: emisión directa](../entrega2/diagramas/secuencias/cu15/cu15_1_emitir_factura.png)
 
-![Figura 41. CU-15 FA-3: supera el umbral y pasa a aprobación (CU-22)](../entrega2/diagramas/secuencias/cu15/cu15_2_emitir_requiere_aprobacion.png)
+![Figura 42. CU-15 FA-3: supera el umbral y pasa a aprobación (CU-22)](../entrega2/diagramas/secuencias/cu15/cu15_2_emitir_requiere_aprobacion.png)
 
 ## CU-19: Emitir factura rectificativa
 
@@ -901,8 +1037,8 @@ Si la rectificativa es un **abono** (total negativo, `esAbono()`), emite el even
 
 **Diagrama 2. El área 6 recalcula el cobro.** `ServicioCobros` (área 6) recibe «abono emitido» y recalcula el saldo de la original:
 
-- **Saldo 0 o negativo:** si la original no estaba pagada, pasa a pagada con `registrarEstadoCobro()`. El área 6 emite «estado de cobro cambiado» y `ServicioRecordatorios.alCambiarEstadoCobro()` (área 5) cancela los recordatorios pendientes de esa factura (A-27, RB-37).
-- **Saldo negativo:** el abono supera el saldo pendiente. Lo habitual es que se corrija una factura ya cobrada, pero también pasa si se abona más de lo que se debía. La diferencia queda a favor del cliente y la original se marca con `marcarCobroExcesivo()`. Qué se hace con ese dinero (devolución o saldo a favor) depende de Q-12, que sigue abierta.
+- **Saldo 0 o negativo:** si la original no estaba pagada, `ServicioCobros` pide a `ServicioFacturacion.registrarEstadoCobro()` que la pase a pagada. El área 6 emite «estado de cobro cambiado» y `ServicioRecordatorios.alCambiarEstadoCobro()` (área 5) cancela los recordatorios pendientes de esa factura (A-27, RB-37).
+- **Saldo negativo:** el abono supera el saldo pendiente. Lo habitual es que se corrija una factura ya cobrada, pero también pasa si se abona más de lo que se debía. La diferencia queda a favor del cliente y la original se marca con `ServicioFacturacion.marcarCobroExcesivo()`. Qué se hace con ese dinero (devolución o saldo a favor) depende de Q-12, que sigue abierta.
 
 **Decisiones**
 
@@ -911,9 +1047,9 @@ Si la rectificativa es un **abono** (total negativo, `esAbono()`), emite el even
 - FA-1 (sobre el umbral) sigue el mismo camino que el diagrama 2 de CU-15 y no se repite.
 - POST-2 (el saldo del cliente refleja la corrección) no necesita ningún paso: el saldo del cliente no se guarda, se calcula al consultarlo (CU-33) y ya incluye el abono.
 
-![Figura 42. CU-19 (1): emisión de la rectificativa](../entrega2/diagramas/secuencias/cu19/cu19_1_emitir_rectificativa.png)
+![Figura 43. CU-19 (1): emisión de la rectificativa](../entrega2/diagramas/secuencias/cu19/cu19_1_emitir_rectificativa.png)
 
-![Figura 43. CU-19 (2): el abono recalcula el cobro de la original (A-27)](../entrega2/diagramas/secuencias/cu19/cu19_2_abono_recalculo_cobro.png)
+![Figura 44. CU-19 (2): el abono recalcula el cobro de la original (A-27)](../entrega2/diagramas/secuencias/cu19/cu19_2_abono_recalculo_cobro.png)
 
 ## Tarea diaria: vencimientos y alertas de impago
 
@@ -921,7 +1057,7 @@ Si la rectificativa es un **abono** (total negativo, `esAbono()`), emite el even
 
 El planificador lanza `ejecutar(ACTUALIZACION_VENCIMIENTOS)`: crea la `EjecucionProceso` y se la pasa a la `TareaAutomatica` de ese tipo, que llama al servicio del área 6 por su proxy y anota lo procesado. La tarea se divide en dos diagramas, uno por paso, dentro de la misma ejecución: el diagrama 1 la crea y el diagrama 2 la finaliza.
 
-1. **Vencimientos (diagrama 1).** `ServicioCobros.actualizarVencimientos()` pasa a VENCIDA las facturas pendientes sin ningún cobro cuyo vencimiento ha pasado, con `registrarEstadoCobro()`. Es la transición «Pendiente → Vencida (Sistema)» de la Entrega 1.
+1. **Vencimientos (diagrama 1).** `ServicioCobros.actualizarVencimientos()` pasa a VENCIDA las facturas pendientes sin ningún cobro cuyo vencimiento ha pasado, con `ServicioFacturacion.registrarEstadoCobro()`. Es la transición «Pendiente → Vencida (Sistema)» de la Entrega 1.
 2. **Límites de impago (diagrama 2).** `ServicioCobros.comprobarImpagos()` lee los dos límites de `ConfiguracionGlobal`:
    - Revisa **todas** las facturas con saldo y el vencimiento pasado (`estaVencida()`), no solo las que acaban de vencer. Las que vencieron hace días siguen envejeciendo, y son ellas las que cruzan el límite de días (UR-92).
    - Comprueba la deuda de cada cliente afectado con `consultarSaldo()` (UR-93).
@@ -933,9 +1069,9 @@ El planificador lanza `ejecutar(ACTUALIZACION_VENCIMIENTOS)`: crea la `Ejecucion
 - **UR-93 puede llegar con hasta un día de retraso.** La deuda también crece al emitir una factura (área 3), pero solo se comprueba en esta tarea. Comprobarlo también al emitir obligaría al área 3 a conocer los límites de cobro. Se acepta para la primera versión.
 - **Detecta el área 6 y avisa el área 7.** El área 6 es la que conoce el saldo y el vencimiento; el área 7 solo crea la alerta.
 
-![Figura 44. Tarea diaria del planificador (1): facturas que pasan a vencidas](../entrega2/diagramas/secuencias/tarea_1_vencimientos.png)
+![Figura 45. Tarea diaria del planificador (1): facturas que pasan a vencidas](../entrega2/diagramas/secuencias/tarea_1_vencimientos.png)
 
-![Figura 45. Tarea diaria del planificador (2): alertas de impago](../entrega2/diagramas/secuencias/tarea_2_impagos.png)
+![Figura 46. Tarea diaria del planificador (2): alertas de impago](../entrega2/diagramas/secuencias/tarea_2_impagos.png)
 
 ## CU-17: Generar facturas recurrentes
 
@@ -944,21 +1080,21 @@ El planificador lanza `ejecutar(ACTUALIZACION_VENCIMIENTOS)`: crea la `Ejecucion
 - comprueba con `seFactura()` que no está en pausa ni dada de baja;
 - toma el importe del tramo vigente (`importeVigente()`);
 - crea la factura con el `GeneradorRecurrente` (Factory Method), que aplica el prorrateo el primer mes si el alta fue después del día 1;
-- la emite como en CU-15 (serie, número y PDF) y la guarda.
+- la emite como en CU-15 (serie, número y PDF) y la guarda junto con el avance de la serie.
 
-Al final, la tarea anota en la ejecución las facturas generadas y el planificador la finaliza.
+Cada configuración se guarda en **su propia transacción**. Si una falla (por ejemplo, el cliente no tiene datos fiscales completos), solo se deshace esa: no consume número de la serie y las demás se generan igual. `generarRecurrentes()` devuelve un `ResultadoGeneracion` con las facturas y los fallos. Al final, la tarea anota en la ejecución lo procesado y cada fallo (`registrarFallo()`), y el planificador la finaliza. El Administrador ve los fallos en el estado del sistema (CU-56).
 
 **Diagrama 2. Recuperación tras una caída.** Si el sistema se cae a mitad de la generación, al volver a arrancar el planificador encuentra la ejecución que quedó en curso, le registra el fallo y la finaliza. Después lanza una ejecución nueva, y `generarRecurrentes()` solo encuentra las configuraciones que se quedaron sin factura.
 
 **Decisiones**
 
-- **Sin duplicados.** La búsqueda excluye las configuraciones que ya tienen factura del mes, y además la base de datos impide guardar dos facturas del mismo mes para la misma configuración (FR-100). Repetir la generación es seguro.
+- **Sin duplicados.** La búsqueda excluye las configuraciones que ya tienen factura del mes, y además la base de datos impide guardar dos facturas del mismo mes para la misma configuración (`{único: configuración + periodoInicio}`, FR-100). Si aun así choca (dos ejecuciones a la vez), esa configuración se trata como un fallo más y no se duplica. Repetir la generación es seguro.
 - **Excepción sin prorrateo (FA-1).** Si se aprobó la excepción de CU-22, la configuración ya tiene aplicado `aplicarExcepcionSinProrrateo()` y el generador no prorratea. Se indica en una nota.
 - El resultado de cada ejecución lo ve el Administrador en el estado del sistema (CU-56).
 
-![Figura 46. CU-17 (1): generación mensual por el planificador](../entrega2/diagramas/secuencias/cu17/cu17_1_generar_recurrentes.png)
+![Figura 47. CU-17 (1): generación mensual por el planificador](../entrega2/diagramas/secuencias/cu17/cu17_1_generar_recurrentes.png)
 
-![Figura 47. CU-17 (2): recuperación tras una caída](../entrega2/diagramas/secuencias/cu17/cu17_2_recuperacion_tras_caida.png)
+![Figura 48. CU-17 (2): recuperación tras una caída](../entrega2/diagramas/secuencias/cu17/cu17_2_recuperacion_tras_caida.png)
 
 ## CU-27 y CU-28: Enviar factura y gestionar el fallo
 
@@ -980,9 +1116,9 @@ Al final, la tarea anota en la ejecución las facturas generadas y el planificad
 - **Detecta el área 5 y avisa el área 7.** El área 5 no sabe nada de alertas ni de incidencias; solo emite el evento.
 - Corregir el contacto es otro caso de uso (CU-03) y aparece como referencia.
 
-![Figura 48. CU-27: envío de una factura; el fallo avisa al área 7](../entrega2/diagramas/secuencias/cu27/cu27_enviar_factura.png)
+![Figura 49. CU-27: envío de una factura; el fallo avisa al área 7](../entrega2/diagramas/secuencias/cu27/cu27_enviar_factura.png)
 
-![Figura 49. CU-28: consultar el fallo, corregir el contacto y reintentar](../entrega2/diagramas/secuencias/cu28/cu28_gestionar_fallo_envio.png)
+![Figura 50. CU-28: consultar el fallo, corregir el contacto y reintentar](../entrega2/diagramas/secuencias/cu28/cu28_gestionar_fallo_envio.png)
 
 ## CU-48: Acceder al sistema
 
@@ -992,17 +1128,26 @@ La persona escribe su email y su credencial, y la interfaz llama a `ServicioAcce
 - **Diagrama 2. Credencial incorrecta.** Si el email no existe, solo registra el fallo. Si existe, suma un intento fallido (`registrarIntentoFallido()`); al quinto seguido, la cuenta queda bloqueada 15 minutos (A-07).
 - **Diagrama 3. Cuenta bloqueada.** No comprueba la credencial ni suma intentos. Registra el intento y responde hasta cuándo dura el bloqueo.
 
+| Condición (en este orden) | Respuesta | Efecto en los intentos | Auditoría | Diagrama |
+|---|---|---|---|---|
+| El email no existe | «Credenciales incorrectas» | Ninguno (no hay usuario) | `LOGIN_FALLIDO`, sin usuario | 2 |
+| Existe y `estaBloqueado(ahora)` | «Cuenta bloqueada hasta…» | Ninguno: no se comprueba la credencial | `LOGIN_BLOQUEADO` | 3 |
+| Existe, no bloqueado, credencial incorrecta | «Credenciales incorrectas» (la misma que sin email) | +1; al 5.º seguido, `bloqueadoHasta = ahora + 15 min` (A-07) | `LOGIN_FALLIDO` | 2 |
+| Existe, no bloqueado, credencial correcta | Acceso concedido y sesión | Vuelven a 0 | `LOGIN` | 1 |
+
+El bloqueo se levanta solo al pasar `bloqueadoHasta`, sin intervención. Una sesión abierta caduca a los 30 minutos sin actividad (A-06): `validarSesion()` la rechaza en la siguiente petición.
+
 **Decisiones**
 
 - **El mismo error si el email no existe y si la credencial no coincide,** para no revelar qué emails están dados de alta.
 - **`ServicioAcceso` registra él mismo en la auditoría,** porque el inicio de sesión no pasa por el proxy.
 - **La caducidad de la sesión** (30 minutos sin actividad, A-06) la comprueba `validarSesion()` en cada petición. No hace falta una tarea programada.
 
-![Figura 50. CU-48 (1): acceso correcto](../entrega2/diagramas/secuencias/cu48/cu48_1_acceso_correcto.png)
+![Figura 51. CU-48 (1): acceso correcto](../entrega2/diagramas/secuencias/cu48/cu48_1_acceso_correcto.png)
 
-![Figura 51. CU-48 (2): credencial incorrecta](../entrega2/diagramas/secuencias/cu48/cu48_2_credencial_incorrecta.png)
+![Figura 52. CU-48 (2): credencial incorrecta](../entrega2/diagramas/secuencias/cu48/cu48_2_credencial_incorrecta.png)
 
-![Figura 52. CU-48 (3): cuenta bloqueada](../entrega2/diagramas/secuencias/cu48/cu48_3_cuenta_bloqueada.png)
+![Figura 53. CU-48 (3): cuenta bloqueada](../entrega2/diagramas/secuencias/cu48/cu48_3_cuenta_bloqueada.png)
 
 ## CU-22 y CU-23: Proponer una excepción y resolverla
 
@@ -1025,36 +1170,37 @@ Si puede aprobar, `s.aprobar()` guarda el aprobador, el comentario y la fecha (p
 - **El umbral lo lee el servicio, no la interfaz.** La interfaz no accede a `ConfiguracionGlobal`: todo pasa por el proxy.
 - **Las comprobaciones de FE-1 y FA-1 se repiten al rechazar.** Se indica en una nota del diagrama 2 en lugar de dibujarlas otra vez.
 
-![Figura 58. CU-22: proponer una excepción de prorrateo](../entrega2/diagramas/secuencias/cu22/cu22_proponer_excepcion_prorrateo.png)
+![Figura 54. CU-22: proponer una excepción de prorrateo](../entrega2/diagramas/secuencias/cu22/cu22_proponer_excepcion_prorrateo.png)
 
-![Figura 59. CU-23 (1): aprobar; autoaprobación y umbral como alternativas](../entrega2/diagramas/secuencias/cu23/cu23_1_aprobar_solicitud.png)
+![Figura 55. CU-23 (1): aprobar; autoaprobación y umbral como alternativas](../entrega2/diagramas/secuencias/cu23/cu23_1_aprobar_solicitud.png)
 
-![Figura 60. CU-23 (2): rechazar; la factura vuelve a borrador](../entrega2/diagramas/secuencias/cu23/cu23_2_rechazar_solicitud.png)
+![Figura 56. CU-23 (2): rechazar; la factura vuelve a borrador](../entrega2/diagramas/secuencias/cu23/cu23_2_rechazar_solicitud.png)
 
 ## CU-34 y CU-35: Registrar el cobro de la pasarela y conciliar
 
-**CU-34. Cobro notificado por la pasarela.** No hay usuario ni sesión. El receptor de webhooks (vista 1 de la arquitectura) recibe el aviso de la pasarela, deja la `IdentidadSistema` en el `ContextoSeguridad` y entra por `ProxyCobros`, igual que el planificador. `ServicioCobros.registrarNotificacion()` solo conoce la interfaz `ReceptorNotificacionesPago`. `AdaptadorStripe` traduce el aviso de Stripe a un `MovimientoCobro` (patrón Adapter). El servicio busca en la base de datos un movimiento con el mismo origen e identificador externo:
+**CU-34. Cobro notificado por la pasarela.** No hay usuario ni sesión. El receptor de webhooks (`ReceptorWebhooks`, vista 1 de la arquitectura) recibe el aviso de la pasarela, deja la `IdentidadSistema` en el `ContextoSeguridad` y entra por `ProxyCobros`, igual que el planificador. `ServicioCobros.registrarNotificacion()` solo conoce la interfaz `ReceptorNotificacionesPago`. `AdaptadorStripe` traduce el aviso de Stripe a un `MovimientoCobro` (patrón Adapter). El servicio busca en la base de datos un movimiento con el mismo origen e identificador externo:
 
 - **Ya existe (FE-1):** el evento se ignora y no se contabiliza dos veces. La base de datos lo garantiza con `{único: origen + idExterno}`.
-- **Es nuevo:** se guarda (POST-1) y se intenta `conciliarAutomaticamente()`. Si la referencia identifica una sola factura, `m.aplicarA()` crea la `Conciliacion` por el importe que cabe en el saldo; si el cobro lo supera, la factura se marca con `marcarCobroExcesivo()` y el excedente queda en el movimiento (A-28, Q-12). Si la referencia falta o es ambigua, el movimiento queda en revisión para CU-35.
+- **Es nuevo:** se guarda (POST-1) y se intenta `conciliarAutomaticamente()`. Si la referencia identifica una sola factura, `m.aplicarA()` crea la `Conciliacion` por el importe que cabe en el saldo; si el cobro lo supera, `ServicioFacturacion.marcarCobroExcesivo()` marca la factura y el excedente queda en el movimiento (A-28, Q-12). Si la referencia falta o es ambigua, el movimiento queda en revisión para CU-35.
 
 **CU-35 (1). Conciliación manual.** El Administrador (PRE-3) abre la bandeja con `consultarBandejaConciliacion()`: movimientos pendientes, parciales o en revisión. Asocia un movimiento con una factura y un importe; `conciliarManualmente()` toma el usuario del `ContextoSeguridad`, comprueba el importe y la moneda, y `m.aplicarA()` crea la `Conciliacion` con quien la hizo. Si el importe es menor que el saldo, el pago queda parcial (FA-2).
 
 **CU-35 (2). Deshacer (FA-1).** `c.deshacer()` guarda la fecha y el motivo; la fila no se borra, así queda la traza. El importe vuelve a estar sin aplicar y el movimiento reaparece en la bandeja.
 
-En los tres casos, si el estado de cobro de la factura cambia, `recalcularEstadoCobro()` lo registra con su historial y emite «estado de cobro cambiado». `ServicioRecordatorios` (área 5) cancela los recordatorios si la factura queda pagada, o los mantiene sobre el saldo (RB-37).
+En los tres casos, si el estado de cobro de la factura cambia, `recalcularEstadoCobro()` pide a `ServicioFacturacion.registrarEstadoCobro()` que lo aplique y guarde el historial, y emite «estado de cobro cambiado». `ServicioRecordatorios` (área 5) cancela los recordatorios si la factura queda pagada, o los mantiene sobre el saldo (RB-37).
 
 **Decisiones**
 
 - **La pasarela también pasa por el proxy,** con la `IdentidadSistema` como solicitante: así la notificación queda en la auditoría como «Sistema» y la única entrada sin proxy sigue siendo el inicio de sesión (CU-48). La conciliación automática queda sin `realizadoPor`.
 - **Conciliar solo crea la `Conciliacion`.** Lo aplicado y lo sin aplicar del movimiento, y el saldo de la factura, son derivados: deshacer no tiene que recalcular nada guardado.
-- **Una conciliación por movimiento y factura** mientras no se deshaga (FR-87).
+- **Una conciliación por movimiento y factura** mientras no se deshaga (FR-87): un segundo intento de conciliar lo mismo lo rechaza el índice único parcial de `conciliacion`.
+- **El área 6 no modifica la factura.** Decide el estado de cobro, pero lo aplica el área 3, igual que el estado de envío en CU-27.
 
-![Figura 53. CU-34: la pasarela notifica un pago; evento repetido](../entrega2/diagramas/secuencias/cu34/cu34_registrar_cobro_pasarela.png)
+![Figura 57. CU-34: la pasarela notifica un pago; evento repetido](../entrega2/diagramas/secuencias/cu34/cu34_registrar_cobro_pasarela.png)
 
-![Figura 54. CU-35 (1): bandeja y conciliación manual](../entrega2/diagramas/secuencias/cu35/cu35_1_conciliar_manualmente.png)
+![Figura 58. CU-35 (1): bandeja y conciliación manual](../entrega2/diagramas/secuencias/cu35/cu35_1_conciliar_manualmente.png)
 
-![Figura 55. CU-35 (2): deshacer una conciliación](../entrega2/diagramas/secuencias/cu35/cu35_2_deshacer_conciliacion.png)
+![Figura 59. CU-35 (2): deshacer una conciliación](../entrega2/diagramas/secuencias/cu35/cu35_2_deshacer_conciliacion.png)
 
 ## CU-57 y CU-58: La API externa
 
@@ -1072,6 +1218,7 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 
 - **Hay motivo (FE-1):** `s.rechazar(motivo)` y responde `RECHAZADA`.
 - **No hay motivo:** el área 7 crea una tarea de revisión (`crearTarea()`), `s.validar(t)` la enlaza y responde `CORRECTA`. La baja la hace después una persona (CU-12 FA-1).
+- **Reintento:** antes de crear nada, la fachada busca una `SolicitudExterna` validada de baja del mismo consumidor y cliente cuya tarea siga sin completar. Si existe, responde `CORRECTA` con esa misma solicitud y solo registra la `LlamadaAPI`: un sistema externo que repite la petición porque no recibió la respuesta no genera una segunda tarea (FR-87).
 
 **Decisiones**
 
@@ -1079,9 +1226,37 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 - **La API no da de baja a nadie.** Solo valida la petición y deja una tarea; la decisión sigue siendo de una persona.
 - **Las mismas reglas que la interfaz.** La API no duplica validaciones: llama a las operaciones de cada área por su proxy.
 
-![Figura 56. CU-57: consultar datos por la API; límite y credencial inválida](../entrega2/diagramas/secuencias/cu57/cu57_consultar_datos_api.png)
+![Figura 60. CU-57: consultar datos por la API; límite y credencial inválida](../entrega2/diagramas/secuencias/cu57/cu57_consultar_datos_api.png)
 
-![Figura 57. CU-58: solicitar una baja por la API; solicitud inválida](../entrega2/diagramas/secuencias/cu58/cu58_enviar_solicitud_api.png)
+![Figura 61. CU-58: solicitar una baja por la API; solicitud inválida](../entrega2/diagramas/secuencias/cu58/cu58_enviar_solicitud_api.png)
+
+## Variantes de un mismo caso de uso
+
+Cuando un caso de uso tiene varios diagramas, todos parten de la misma situación y se separan en un único punto de decisión. Lo que hay antes de ese punto es igual en todos.
+
+| Diagramas | Situación de partida común | Punto en que se separan | Variantes |
+|---|---|---|---|
+| CU-15 (1, 2) | Usuario operativo con el cliente en su cartera; factura en borrador | Comprobación del umbral (`requiereAprobacion(umbral)`) | 1: no lo supera → se emite. 2: lo supera → pendiente de aprobación y `solicitar()` al área 4 |
+| CU-17 (1, 2) | Planificador; `TareaProgramada` de facturación recurrente | Al arrancar, ¿hay una `EjecucionProceso` EN_CURSO del mismo tipo? | 1: no → generación normal. 2: sí → se cierra con fallo y se relanza; la búsqueda solo encuentra lo pendiente |
+| CU-19 (1, 2) | Factura original emitida | No es una alternativa: el 2 continúa al 1 cuando la rectificativa es un abono | 1: emitir la rectificativa. 2: el área 6 escucha «abono emitido» y recalcula el cobro |
+| CU-23 (1, 2) | Solicitud PENDIENTE; aprobador distinto del solicitante | Decisión del aprobador | 1: aprobar. 2: rechazar (la factura vuelve a borrador) |
+| CU-35 (1, 2) | Administrador en la bandeja de conciliación | Acción elegida | 1: conciliar un movimiento con una factura. 2: deshacer una conciliación vigente |
+| CU-48 (1, 2, 3) | Persona sin sesión que envía email y credencial | Búsqueda del usuario, `estaBloqueado()` y credencial, en ese orden (tabla de CU-48) | 1: acceso. 2: credencial incorrecta o email inexistente. 3: cuenta bloqueada |
+
+## Repetir sin duplicar (idempotencia)
+
+Varias operaciones pueden llegar dos veces: un doble clic, un reintento de la pasarela, una tarea que se relanza tras una caída o un sistema externo que no recibió la respuesta. La tabla dice qué mensaje o nota de cada secuencia lo muestra y qué lo garantiza.
+
+| Situación | Dónde se ve | Qué lo garantiza |
+|---|---|---|
+| Doble clic al emitir (CU-15 FE-1) | Nota final de `cu15_1` | `emitir()` solo actúa sobre un borrador: la segunda petición encuentra la factura ya emitida y no toma otro número (FR-87) |
+| Generación recurrente repetida o relanzada (CU-17) | Búsqueda de `cu17_1` («sin factura ese mes») y nota de la transacción; `cu17_2` | La búsqueda excluye lo ya facturado; `{único: configuración + periodoInicio}`; una transacción por configuración (FR-100, NFR-15) |
+| Reintento de un envío fallido (CU-28) | Nota final de `cu28` | `reintentarEnvio()` usa el mismo `Mensaje`: solo suma un intento; la factura no se duplica |
+| Aviso de la pasarela repetido (CU-34 FE-1) | `alt` «ya existe» de `cu34` | `{único: origen + idExterno}` en `MovimientoCobro` (FR-25, FR-87) |
+| Conciliar dos veces lo mismo (CU-35) | Nota tras guardar la conciliación en `cu35_1` | Índice único parcial `(movimiento, factura)` mientras no se deshaga (FR-87) |
+| Reintento de la API al pedir una baja (CU-58) | `alt` «ya existe s0» de `cu58` | Búsqueda de una solicitud validada del mismo consumidor y cliente con la tarea abierta |
+
+Qué de todo esto está además comprobado con pruebas automáticas se recoge en el apartado 6, «Escenarios de calidad verificables».
 
 ## Trazabilidad
 
@@ -1090,8 +1265,8 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 | `cu15_1_emitir_factura` | CU-15 (flujo principal, FE-1 en nota) | `InterfazWeb`; `ProxyFacturacion` (RB-15, auditoría); `ServicioFacturacion` (orquesta); `GeneradorPuntual` (crea); `FacturaPuntual`, `LineaFactura`, `HistorialEstadoFactura`; `ConfiguracionGlobal` (umbral); `SerieFacturacion` (número, RB-01); `GestorDocumentos` (PDF) |
 | `cu15_2_emitir_requiere_aprobacion` | CU-15 FA-3, CU-22 | Los anteriores y `ServicioAprobaciones` (área 4), que crea la `SolicitudExcepcion` |
 | `cu19_1_emitir_rectificativa` | CU-19 (flujo principal, FE-1 y FA-1 en nota) | `ProxyFacturacion` (RB-21); `ServicioFacturacion`; `GeneradorRectificativa`; `FacturaRectificativa`; la factura original (`marcarRectificada()`); `GestorDocumentos` (PDF) |
-| `cu19_2_abono_recalculo_cobro` | CU-19 (abono), A-27, RB-37 | `ServicioCobros` (área 6: escucha el abono, `calcularSaldoPendiente()`); la factura original (`registrarEstadoCobro()`, `marcarCobroExcesivo()`); `ServicioRecordatorios` (área 5, `alCambiarEstadoCobro()`) |
-| `cu17_1_generar_recurrentes` | CU-17 (flujo principal; FA-1 en nota) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyFacturacion` (identidad de sistema); `ServicioFacturacion` (`generarRecurrentes()`, `emitir()`); `ConfiguracionRecurrente` (`seFactura()`, `importeVigente()`); `GeneradorRecurrente`; `FacturaRecurrente` (`aplicarProrrateo()`) |
+| `cu19_2_abono_recalculo_cobro` | CU-19 (abono), A-27, RB-37 | `ServicioCobros` (área 6: escucha el abono, `calcularSaldoPendiente()`); `ServicioFacturacion` (área 3: `registrarEstadoCobro()`, `marcarCobroExcesivo()`) y la factura original; `ServicioRecordatorios` (área 5, `alCambiarEstadoCobro()`) |
+| `cu17_1_generar_recurrentes` | CU-17 (flujo principal; FA-1 en nota) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyFacturacion` (identidad de sistema); `ServicioFacturacion` (`generarRecurrentes()`, `emitir()`); `ConfiguracionRecurrente` (`seFactura()`, `importeVigente()`); `GeneradorRecurrente`; `FacturaRecurrente` (`aplicarProrrateo()`); `ResultadoGeneracion` (facturas y fallos por configuración) |
 | `cu17_2_recuperacion_tras_caida` | CU-17 (recuperación), FR-100, CU-56 | `Planificador` y `EjecucionProceso` (`registrarFallo()`, `finalizar()`); `TareaAutomatica`; `ProxyFacturacion`; `ServicioFacturacion` |
 | `cu27_enviar_factura` | CU-27, RB-28, FR-09 | `ProxyEnvio`; `ServicioEnvio` (`enviarFactura()`); `Cliente` (`contactoFacturacion()`) y `Contacto` (`tieneConsentimiento()`) (área 1); `PlantillaComunicacion` (`generarTexto()`); `GestorDocumentos` (PDF); `Mensaje`; `AdaptadorCorreo` y `ServicioCorreoSimulado` (Adapter); `ServicioFacturacion` y `Factura` (`registrarEstadoEnvio()`) |
 | `cu28_gestionar_fallo_envio` | CU-28 (FE-1 en nota), CU-03 (referencia), FR-80 | `ProxyEnvio`; `ServicioEnvio` (`consultarMensajes()`, `reintentarEnvio()`); `Mensaje` (`registrarIntento()`, `marcarEnviado()`, `marcarFallido()`); `AdaptadorCorreo`; `ServicioFacturacion` |
@@ -1101,18 +1276,19 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 | `cu22_proponer_excepcion_prorrateo` | CU-22 (flujo principal; FE-1 en nota), RB-25 | `ProxyAprobaciones` (RB-15); `ServicioAprobaciones` (`solicitarExcepcionProrrateo()`); `ContextoSeguridad` (`solicitanteActual()`); `ConfiguracionRecurrente` (`calcularPrimeraCuota()`); `SolicitudExcepcion`; `ManejadorSolicitudesResueltas` y `ServicioNotificaciones` (área 7) |
 | `cu23_1_aprobar_solicitud` | CU-23 (flujo principal, FE-1, FA-1), FR-74, RB-04 | `ProxyAprobaciones`; `ServicioAprobaciones` (`listarPendientes()`, `aprobar()`); `ContextoSeguridad`; `ConfiguracionGlobal` (umbral); `SolicitudExcepcion` (`aprobar()`); `ServicioFacturacion` (`alResolverSolicitud()`); `ConfiguracionRecurrente` (`aplicarExcepcionSinProrrateo()`); `ManejadorSolicitudesResueltas` |
 | `cu23_2_rechazar_solicitud` | CU-23 FA-2, POST-2, CU-37 | `ProxyAprobaciones`; `ServicioAprobaciones` (`rechazar()`); `SolicitudExcepcion` (`rechazar()`); `ServicioFacturacion` (`alResolverSolicitud()`); `Factura` (`volverABorrador()`); `HistorialEstadoFactura`; `ManejadorSolicitudesResueltas` y `ServicioNotificaciones` (área 7) |
-| `cu34_registrar_cobro_pasarela` | CU-34 (flujo principal, FE-1), A-28, NFR-27 | Receptor de webhooks; `ProxyCobros` (identidad de sistema); `ServicioCobros` (`registrarNotificacion()`, `conciliarAutomaticamente()`, `calcularSaldoPendiente()`, `recalcularEstadoCobro()`); `AdaptadorStripe` (`traducirNotificacion()`, Adapter); `MovimientoCobro` (`aplicarA()`, `marcarEnRevision()`); `Conciliacion`; `Factura` (`marcarCobroExcesivo()`, `registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
-| `cu35_1_conciliar_manualmente` | CU-35 (flujo principal, FE-1, FA-2), FR-87, RB-37 | `ProxyCobros`; `ServicioCobros` (`consultarBandejaConciliacion()`, `conciliarManualmente()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `MovimientoCobro` (`aplicarA()`); `Conciliacion`; `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
-| `cu35_2_deshacer_conciliacion` | CU-35 FA-1, RB-37 | `ProxyCobros`; `ServicioCobros` (`deshacerConciliacion()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `Conciliacion` (`deshacer()`); `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
+| `cu34_registrar_cobro_pasarela` | CU-34 (flujo principal, FE-1), A-28, NFR-27 | `ReceptorWebhooks`; `ProxyCobros` (identidad de sistema); `ServicioCobros` (`registrarNotificacion()`, `conciliarAutomaticamente()`, `calcularSaldoPendiente()`, `recalcularEstadoCobro()`); `AdaptadorStripe` (`traducirNotificacion()`, Adapter); `MovimientoCobro` (`aplicarA()`, `marcarEnRevision()`); `Conciliacion`; `ServicioFacturacion` y `Factura` (`marcarCobroExcesivo()`, `registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
+| `cu35_1_conciliar_manualmente` | CU-35 (flujo principal, FE-1, FA-2), FR-87, RB-37 | `ProxyCobros`; `ServicioCobros` (`consultarBandejaConciliacion()`, `conciliarManualmente()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `MovimientoCobro` (`aplicarA()`); `Conciliacion`; `ServicioFacturacion` y `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
+| `cu35_2_deshacer_conciliacion` | CU-35 FA-1, RB-37 | `ProxyCobros`; `ServicioCobros` (`deshacerConciliacion()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `Conciliacion` (`deshacer()`); `ServicioFacturacion` y `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
 | `cu57_consultar_datos_api` | CU-57 (flujo principal, FE-1, FE-2), POST-1, NFR-50 | `FachadaAPI` (Facade, `consultarDatos()`); `ConsumidorAPI` (`autenticar()`, `haAlcanzadoLimite()`); `LlamadaAPI`; `ContextoSeguridad` (`IdentidadSistema`); `ProxyFacturacion` y `ServicioFacturacion` (`consultarFacturas()`); `ProxyCobros` y `ServicioCobros` (`consultarSaldo()`); `DatosConsultaCliente` |
-| `cu58_enviar_solicitud_api` | CU-58 (flujo principal, FE-1), CU-12 FA-1, RB-31 | `FachadaAPI` (`enviarSolicitud()`); `ConsumidorAPI`; `LlamadaAPI`; `ContextoSeguridad`; `ProxyRelacionComercial` y `ServicioRelacionComercial` (`comprobarBaja()`); `SolicitudExterna` (`rechazar()`, `validar()`); `ProxyNotificaciones` y `ServicioNotificaciones` (`crearTarea()`); `Tarea` |
-| `tarea_1_vencimientos` | Transición «Pendiente → Vencida», CU-56 (fallo de la tarea) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyCobros` (identidad de sistema); `ServicioCobros` (`actualizarVencimientos()`); `Factura` (`registrarEstadoCobro()`) |
+| `cu58_enviar_solicitud_api` | CU-58 (flujo principal, FE-1, reintento), CU-12 FA-1, RB-31, FR-87 | `FachadaAPI` (`enviarSolicitud()`, sin duplicar ante reintentos); `ConsumidorAPI`; `LlamadaAPI`; `ContextoSeguridad`; `ProxyRelacionComercial` y `ServicioRelacionComercial` (`comprobarBaja()`); `SolicitudExterna` (`rechazar()`, `validar()`); `ProxyNotificaciones` y `ServicioNotificaciones` (`crearTarea()`); `Tarea` |
+| `tarea_1_vencimientos` | Transición «Pendiente → Vencida», CU-56 (fallo de la tarea) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyCobros` (identidad de sistema); `ServicioCobros` (`actualizarVencimientos()`); `ServicioFacturacion` y `Factura` (`registrarEstadoCobro()`) |
 | `tarea_2_impagos` | UR-92, UR-93, CU-37 (alerta) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyCobros`; `ServicioCobros` (`comprobarImpagos()`, `estaVencida()`, `consultarSaldo()`); `ConfiguracionGlobal` (límites); `ManejadorAlertasCobro` y `ServicioNotificaciones` (área 7) |
 
 ## Consistencia
 
 - **Con el diagrama de clases.** Los participantes y operaciones del dominio y de los servicios existen en los diagramas de clases con el mismo nombre y los mismos parámetros. `InterfazWeb` es un componente de la arquitectura, no una clase. Cada servicio tiene su proxy (`ProxyFacturacion`, `ProxyAprobaciones`, `ProxyEnvio`, `ProxyCobros`…), que implementa la misma interfaz que el servicio; el diagrama de clases del área 9 dibuja dos como ejemplo y nombra el resto. `GestorDocumentos` es infraestructura, con sus operaciones (`guardar()`, `generarPdf()`, `obtenerPdf()`) declaradas en los diagramas de las áreas 1 y 5. `comprobarCredencial()` (CU-48) es una operación privada de `ServicioAcceso`.
 - **Con la arquitectura.** Los participantes siguen las capas de la vista 1: la interfaz y la API entran por el proxy de permisos, el proxy llama al servicio del área, y el servicio usa el dominio, la configuración, el gestor de documentos y la persistencia. Los avisos en verde son los mismos que las flechas verdes de la vista 2.
+- **Comprobación automática.** Un script (`trabajo_interno/revision_contratos.py`) recorre los mensajes de todas las secuencias y comprueba que cada operación existe en la clase del participante con el mismo número y tipo de argumentos. El resultado y las correcciones están en el apartado 4, «Contratos entre áreas».
 - **Diferencia de nivel de abstracción.** Las secuencias no muestran el mecanismo de los eventos (Observer, Entrega 3) ni las clases de persistencia: el acceso a la base de datos se resume en un mensaje.
 
 # 6. Arquitectura y componentes
@@ -1133,11 +1309,11 @@ Estilo general: arquitectura en capas (presentación, seguridad, servicios de ap
 
 Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la 8). Las áreas 9, 10 y 11 son transversales.
 
-![Figura 61. Arquitectura lógica en capas (vista principal)](../entrega2/diagramas/arquitectura/arquitectura_1_general.png)
+![Figura 62. Arquitectura lógica en capas (vista principal)](../entrega2/diagramas/arquitectura/arquitectura_1_general.png)
 
-![Figura 62. Dependencias entre los servicios de las áreas y eventos](../entrega2/diagramas/arquitectura/arquitectura_2_servicios.png)
+![Figura 63. Dependencias entre los servicios de las áreas y eventos](../entrega2/diagramas/arquitectura/arquitectura_2_servicios.png)
 
-![Figura 63. Despliegue (complementaria)](../entrega2/diagramas/arquitectura/arquitectura_3_despliegue.png)
+![Figura 64. Despliegue (complementaria)](../entrega2/diagramas/arquitectura/arquitectura_3_despliegue.png)
 
 ## Responsabilidades
 
@@ -1145,7 +1321,7 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 |---|---|---|
 | Interfaz web | Entrada y presentación de datos de los usuarios internos (Usuario operativo, Administrador, Superadministrador) | ProxyPermisos; ServicioAcceso (inicio de sesión) |
 | FachadaAPI (área 11) | Punto de entrada de los sistemas externos (CU-57, CU-58). Sus credenciales son distintas de las de la interfaz (NFR-50) | ProxyPermisos |
-| Receptor de webhooks | Recibe la notificación de pago de la pasarela | ProxyPermisos (con identidad de sistema) |
+| Receptor de webhooks (`ReceptorWebhooks`, área 6) | Recibe la notificación de pago de la pasarela | ProxyPermisos (con identidad de sistema) |
 | ServicioAcceso (área 9) | Inicio de sesión, sesiones y recuperación de contraseña (CU-48). No pasa por el proxy, porque todavía no hay solicitante. En cada petición valida la sesión y deja el usuario en el `ContextoSeguridad` | Interfaz web; Auditoría |
 | ProxyPermisos (área 9) | Único punto de entrada a los servicios: comprueba rol y cartera asignada (RB-15) y registra la acción. Hay un proxy por servicio, con la misma interfaz que el servicio real | Auditoría; servicios de aplicación |
 | Auditoría (`RegistroAuditoria`) | Conserva quién hizo qué y cuándo (NFR-03); nulo = acción del Sistema | ProxyPermisos |
@@ -1156,7 +1332,7 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 | ServicioEnvio / Recordatorios (área 5) | Envío de facturas y recordatorios de pago | ServicioFacturacion, ServicioClientes, ServicioCobros (¿vencida?); GestorDocumentos; adaptadores de correo y WhatsApp; ConfiguracionGlobal (calendario) |
 | ServicioCobros (área 6) | Registro de cobros, conciliación, saldo pendiente y bajas contables | ServicioFacturacion (estado de cobro); ServicioAprobaciones (bajas); adaptadores de Stripe y banco; avisa a ServicioEnvio y ServicioNotificaciones |
 | ServicioNotificaciones (área 7) | Notificaciones, alertas, tareas e incidencias | Recibe avisos de las áreas 4, 5 y 6 |
-| ServicioInformes (área 8) | Dashboard, informes y exportaciones | Lee cifras de ServicioFacturacion y ServicioCobros; GestorDocumentos (exportaciones) |
+| ServicioInformes (área 8) | Dashboard, informes y exportaciones | Lee cifras de ServicioFacturacion (`consultarFacturasPeriodo()`) y ServicioCobros (`consultarCobrosPeriodo()`), en DTO; GestorDocumentos (exportaciones) |
 | Dominio (compartido) | Entidades del modelo (diagramas de clases) | Usado por los servicios y por el acceso a datos |
 | Acceso a datos | Lectura y escritura de las entidades en la base de datos | PostgreSQL; Dominio |
 | PostgreSQL | Persistencia (esquema del E-R) | Acceso a datos |
@@ -1201,7 +1377,58 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 | Seguridad | Proxy único; credenciales de API separadas de las de usuario (NFR-50) |
 | Mantenibilidad | Capas, adaptadores y dependencias de lógica en un solo sentido (NFR-27) |
 | Disponibilidad | Recuperación tras una caída sin duplicar tareas (FR-100); copias probadas (NFR-11) |
+| Integridad ante repeticiones | Las operaciones que pueden llegar dos veces no duplican efectos (FR-87, NFR-15) |
 | Rendimiento | Tareas largas en segundo plano (FR-86); tareas habituales en menos de un minuto (NFR-40) |
+
+## Escenarios de calidad verificables
+
+La tabla anterior dice **cómo** se consigue cada atributo. Esta concreta **cuándo se cumple**: cada escenario tiene un estímulo, la respuesta esperada y una medida que se puede observar, y dice qué componente es responsable.
+
+La columna **Estado** distingue dos niveles:
+
+- **Diseñado:** está en los modelos (secuencias, clases, E-R o restricciones del script), pero no se ha ejecutado.
+- **Comprobado:** además hay una prueba automática que lo ejecuta sobre la demo (`demo_azure`, con el mismo script SQL de esta entrega) y pasa. Se indica el nombre de la prueba (fichero `database/tests/…`). Las 73 pruebas pasan.
+
+### Disponibilidad y recuperación
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-01 | El servidor se cae a mitad de la facturación recurrente → al arrancar, la ejecución pendiente se cierra con fallo y se relanza | 0 facturas duplicadas; todas las configuraciones activas del mes con una factura; la ejecución con el fallo queda visible en CU-56 | Planificador (`cu17_2`): busca la `EjecucionProceso` EN_CURSO, `registrarFallo()`, `finalizar()` y relanza | Diseñado. La demo no puede simular la caída: ejecuta cada generación dentro de una transacción |
+| EC-02 | Una cuota no se puede generar (datos fiscales incompletos) → se deshace solo esa y el resto sigue | Las demás configuraciones se facturan; esa no consume número de serie; el fallo queda anotado en la ejecución | `ServicioFacturacion` (una transacción por configuración) → `ResultadoGeneracion.fallos` → `registrarFallo()` (`cu17_1`) | **Comprobado:** *si una cuota falla, se deshace solo esa, se anota el fallo y las demás se generan* (`unitarias`) |
+| EC-03 | Se repite la generación del mismo mes → no se crea nada nuevo | 0 facturas nuevas en la segunda ejecución | Búsqueda «sin factura del mes» + `{único: configuración + periodoInicio}` (FR-100) | **Comprobado:** *el mes completo factura la tarifa del rango y no se duplica* (`unitarias`) |
+| EC-04 | La copia de seguridad se restaura en un entorno aparte → los datos coinciden | Restauración completa sin errores; registro en `RestauracionCopia` | `ServicioCopias`, almacenamiento separado (NFR-11, CU-53, CU-59) | Diseñado. En la demo la copia y la restauración son simuladas |
+| EC-05 | Se intenta arrancar un segundo planificador → no ejecuta tareas | Cada tarea se ejecuta una sola vez por periodo | Despliegue de una sola instancia; para escalar, bloqueo en BD | Diseñado (decisión de despliegue) |
+
+### Repetir sin duplicar (idempotencia)
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-06 | La pasarela envía el mismo aviso de pago varias veces, incluso a la vez → se contabiliza una vez | 1 `MovimientoCobro` y 1 cobro aplicado con 25 avisos iguales simultáneos (en la demo, 25 registros de cobro con el mismo identificador externo, porque la pasarela es simulada) | `ServicioCobros` (`cu34`): búsqueda + `{único: origen + idExterno}`; el choque en la BD se trata como duplicado | **Comprobado:** *25 pagos simultáneos con la misma clave de idempotencia cobran una sola vez* (`locas`); *el mismo movimiento dos veces no cobra dos veces* (`unitarias`) |
+| EC-07 | Doble clic (o 10 peticiones a la vez) al emitir una factura → una sola emisión | 1 número de serie asignado; ningún hueco en la serie | `emitir()` solo desde borrador, con la factura bloqueada (CU-15 FE-1, FR-87) | **Comprobado:** *10 emisiones simultáneas de la misma factura le dan un solo número*; *20 emisiones simultáneas dan números correlativos, únicos y sin huecos* (`locas`) |
+| EC-08 | 20 cobros distintos llegan a la vez para la misma factura → nunca se aplica más que el total | Suma aplicada ≤ total de la factura; el resto queda sin aplicar | `ServicioCobros`: bloquea la factura antes de calcular el saldo | **Comprobado:** *20 pagos simultáneos distintos nunca aplican más que el total de la factura* (`locas`) |
+| EC-09 | Se intenta conciliar dos veces el mismo movimiento con la misma factura → se rechaza el segundo | 1 conciliación vigente | Índice único parcial de `conciliacion` (`cu35_1`) | Diseñado. El índice está en el script que usa la demo, sin prueba específica |
+| EC-10 | Se reintenta un envío fallido → no se duplica la factura | El mismo `Mensaje` con un intento más; la numeración no cambia | `ServicioEnvio.reintentarEnvio()` (`cu28`) | Diseñado. La demo crea un mensaje nuevo en cada envío |
+| EC-11 | Un sistema externo repite una solicitud de baja → no se crea otra tarea | 1 `SolicitudExterna` validada y 1 tarea; 2 `LlamadaAPI` | `FachadaAPI` (`cu58`): busca una solicitud abierta del mismo consumidor y cliente | Diseñado. La demo no incluye la API externa |
+| EC-12 | Dos aprobadores resuelven la misma solicitud a la vez → solo cuenta una decisión | 1 resolución; la otra recibe un error | `ServicioAprobaciones`: solo se resuelve una solicitud PENDIENTE | **Comprobado:** *dos responsables aprobando y rechazando la misma solicitud a la vez: solo cuenta una decisión* (`locas`) |
+
+### Seguridad e integridad
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-13 | 5 credenciales incorrectas seguidas → la cuenta se bloquea 15 minutos, aunque luego se acierte, y se desbloquea sola | Respuesta «bloqueada» al 6.º intento; `bloqueadoHasta` = ahora + 15 min; las demás cuentas no se ven afectadas | `ServicioAcceso` y `Usuario.registrarIntentoFallido()` (`cu48_2`, `cu48_3`, A-07) | **Comprobado:** *fuerza bruta: 5 fallos bloquean la cuenta…*; *el bloqueo por fuerza bruta se levanta solo al pasar los 15 minutos* (`locas`) |
+| EC-14 | Una sesión pasa 30 minutos sin actividad → la siguiente petición se rechaza | Válida a los 29 min (y se renueva); rechazada a los 31 min | `ServicioAcceso.validarSesion()` en cada petición (A-06) | **Comprobado:** *una sesión caduca tras 30 minutos sin actividad y la actividad la renueva* (`locas`) |
+| EC-15 | Error de inicio de sesión con un email que no existe → la misma respuesta que con una credencial incorrecta | Respuestas idénticas | `ServicioAcceso` (`cu48_2`) | **Comprobado:** *los errores de inicio de sesión no revelan qué correos existen* (`locas`) |
+| EC-16 | Un rol sin permiso o un usuario fuera de su cartera llama a una operación → se deniega y queda registrado | 403 en todas las rutas protegidas para cada rol no autorizado; el intento en la auditoría | `ProxyPermisos` (RB-15) y `RegistroAuditoria` | **Comprobado:** *cada ruta protegida rechaza a los roles no autorizados con 403*; *los accesos denegados quedan en la auditoría*; *un operativo no ve clientes ni facturas fuera de su cartera* (`permisos`) |
+| EC-17 | Alguien intenta modificar una factura emitida o la auditoría, incluso saltándose la aplicación → la base de datos lo impide | 0 filas cambiadas | Restricciones y disparadores del script (RB-07, NFR-03) | **Comprobado:** *una factura emitida no se puede modificar*; *la auditoría no se modifica, no se borra y no se vacía* (`unitarias`) |
+| EC-18 | El mismo usuario intenta aprobar su propia solicitud → se rechaza | 0 aprobaciones | `SolicitudExcepcion.aprobar()` y restricción del script (cuatro ojos) | **Comprobado:** *una solicitud no la puede aprobar quien la pidió* (`unitarias`) |
+
+### Rendimiento
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-19 | Un usuario emite una factura, crea un cliente o consulta un saldo → responde enseguida | < 1 minuto (NFR-40) | Servicios síncronos; lo largo va al planificador (FR-86) | Medido en la demo (local, a mano, no es una prueba automática): emitir, mediana 15 ms y máximo 56 ms; crear borrador 9 ms; saldo 4 ms; crear cliente 5 ms |
+
+**Lo que queda solo diseñado** (EC-01, EC-04, EC-05, EC-09, EC-10 y EC-11) depende de piezas que la demo no tiene (la API externa, el reenvío con el mismo mensaje, copias reales, varias instancias) o de una caída real del servidor. Son los candidatos a prueba en la Entrega 3.
 
 ## Trazabilidad
 
@@ -1217,7 +1444,7 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 | CU-15 FA-3, CU-22, CU-23 Aprobaciones | ServicioFacturacion solicita a ServicioAprobaciones, que avisa con «solicitud creada» a ServicioNotificaciones (los aprobadores); al resolverse, «solicitud resuelta» llega a ServicioFacturacion y ServicioNotificaciones (CU-37) |
 | CU-17 Facturación recurrente, CU-29 Recordatorios | Planificador → ProxyPermisos (identidad de sistema) → ServicioFacturacion / ServicioEnvio |
 | CU-27, CU-28 Envío de factura y fallo de envío | ServicioEnvio → ServicioFacturacion y ServicioClientes → adaptadores de correo y WhatsApp; el fallo se avisa a ServicioNotificaciones |
-| CU-34 Cobro notificado por la pasarela | Stripe → Receptor de webhooks → ProxyPermisos → ServicioCobros → AdaptadorStripe → Acceso a datos (FR-25, FR-87) |
+| CU-34 Cobro notificado por la pasarela | Stripe → Receptor de webhooks → ProxyPermisos → ServicioCobros → AdaptadorStripe → Acceso a datos; el estado de cobro lo aplica ServicioFacturacion (FR-25, FR-87) |
 | CU-35, CU-36 Conciliación y baja contable | ServicioCobros → ServicioFacturacion (estado de cobro); la baja pide su aprobación a ServicioAprobaciones |
 | CU-43 Exportar informes | ServicioInformes → ServicioFacturacion / ServicioCobros → GestorDocumentos (FR-95) |
 | CU-48 Acceso al sistema | Interfaz web → ServicioAcceso (sin proxy) → Sesion, ContextoSeguridad y Auditoría |
@@ -1386,3 +1613,46 @@ Herramientas utilizadas: repositorio Git con la estructura de la plantilla del p
 - **Q-13:** qué pasa con la cartera y las solicitudes pendientes cuando un usuario cambia de rol.
 - **Q-10:** si la reasignación de clientes necesita la aprobación de otro administrador.
 - **Primera versión:** si CU-12 (baja de cliente) o CU-53 (copias) suben al núcleo.
+- **Escenarios de calidad solo diseñados** (apartado 6): la recuperación tras una caída, la doble conciliación, el reenvío con el mismo mensaje, el reintento de la API, las copias y la instancia única del planificador. Son los candidatos a comprobar en la Entrega 3.
+
+# 9. Cambios tras el feedback de la Entrega 2
+
+Cambios en el diseño de la Entrega 2 hechos a partir de su informe de feedback (nota 9,0), revisados el 04/12/2026. Se atienden los puntos 1, 2 y 3. El punto 4 (etiquetado Scrum) queda para la siguiente revisión.
+
+Todos los cambios están aplicados a las fuentes (`documentacion/` y `diagramas/`) y a este informe, en los apartados 3 a 6. Las cuestiones que siguen abiertas están al final. El detalle está también en `entrega2/cambios_entrega2.md`.
+
+## Punto 1: vista transversal de relaciones y dependencias entre áreas
+
+| Elemento | Cambio | Motivo | Impacto | Estado |
+|---|---|---|---|---|
+| `diagramas/modelo_datos/er_0_relaciones_entre_areas.puml` (nuevo) | Diagrama con las 11 áreas como bloques y una flecha por cada clave foránea que cruza de un área a otra, con su nombre. Las claves de «quién lo hizo» hacia el área 9 van en una nota para no tapar el resto | Feedback: el modelo se leía área por área y faltaba una vista de conjunto de los datos | Se ve de un vistazo que el área 3 (facturación) es el centro y qué áreas dependen de cuáles | Aplicado |
+| `modelo_datos.md`, apartado «Relaciones entre áreas» (nuevo) | Tabla con cada clave entre áreas (desde, columna, hacia, qué pasa al borrar, para qué) y su lectura: el área 3 como centro y los pares con claves en los dos sentidos (1 ↔ 3, 3 ↔ 4, 8 ↔ 9) | Mismo motivo | Sirve de índice para revisar el E-R de forma conjunta | Aplicado |
+| `modelo_datos.md`, ejemplo «De un cobro a su factura» | Recorrido completo de un cobro (área 6) a su factura (área 3) a través de `conciliacion`, con una tabla que dice qué regla se comprueba en la base de datos, cuál en el servicio, por qué ahí y si la demo lo comprueba | Mismo motivo: un ejemplo concreto de relación entre áreas | Explica el reparto de reglas entre BD y lógica | Aplicado |
+| `diagrama_clases.md`, apartado «Contratos entre áreas» (nuevo) | La regla de relación entre áreas (llamar al servicio para escribir, leer el dominio compartido sin modificarlo, avisar con eventos), una tabla de lo que ofrece cada servicio a otras áreas y quién lo usa, la tabla de eventos y las únicas lecturas directas de clases de otra área | Feedback: faltaba la vista transversal de **servicios**, no solo de datos | Los contratos se revisan juntos y no área por área | Aplicado |
+
+## Punto 2: contratos y nombres de operaciones entre clases y secuencias
+
+| Elemento | Cambio | Motivo | Impacto | Estado |
+|---|---|---|---|---|
+| `trabajo_interno/revision_contratos.py` (nuevo) | Script que recorre los 208 mensajes con forma de operación de las 21 secuencias y comprueba que la operación existe en la clase del participante, con el mismo número y tipo de argumentos. También compara cada interfaz de proxy con su servicio y las clases `<<referencia área N>>` con el área dueña | Feedback: revisar nombres y parámetros entre diagramas. Hacerlo a mano es poco fiable | Resultado final: 0 discrepancias. Se puede volver a ejecutar tras cada cambio | Aplicado |
+| Escritura del estado de cobro (CU-19, CU-34, CU-35, tarea de vencimientos) | `ServicioCobros` ya no llama a `Factura.registrarEstadoCobro()` ni a `marcarCobroExcesivo()`: pide el cambio a `ServicioFacturacion`, que lo aplica y guarda el historial. Nuevas operaciones en `ServicioFacturacion` (área 3) y su referencia en el área 6. Cambian 5 secuencias | El área 5 ya lo hacía así con el estado de envío, y la arquitectura decía «ServicioCobros → ServicioFacturacion». Las secuencias contradecían la regla «una factura solo la modifica su área» | Un único punto de escritura de la factura | Aplicado |
+| `ReceptorWebhooks` (área 6, nuevo) | Clase del componente que recibe el aviso de la pasarela, con `webhook()`. La secuencia de CU-34 la usa por su nombre | Era el único participante de las secuencias sin clase | La arquitectura y las clases nombran igual el receptor | Aplicado |
+| Cifras del área 8 | Nuevas `ServicioFacturacion.consultarFacturasPeriodo()` y `ServicioCobros.consultarCobrosPeriodo()`, que devuelven DTO (`ResumenFactura`, nuevo `ResumenCobro`). `GeneradorPaqueteContable` recibe esos DTO en lugar de entidades de otras áreas | El área 8 «pedía datos» a las áreas 3 y 6 sin ninguna operación con nombre | Contrato explícito, coherente con «el área 8 no lee la BD de otras áreas» | Aplicado |
+| `generarRecurrentes()` (CU-17) | Devuelve `ResultadoGeneracion` (facturas y fallos) en vez de solo las facturas. La secuencia muestra una transacción por configuración y `registrarFallo()` por cada fallo | Un fallo en una configuración no tenía cómo llegar a la `EjecucionProceso` (CU-56) | Contrato completo entre las áreas 3 y 10. También sirve al punto 3 | Aplicado |
+| `diagrama_clases.md`, «Clases del dominio y mecanismos técnicos» | Tabla por área que separa las clases del dominio (con tabla), los mecanismos técnicos y patrones, y los DTO | Feedback: distinguir el modelo del negocio de la forma de coordinarlo | — | Aplicado |
+| `diagramas_secuencia.md` | Tabla de CU-48 (condición, respuesta, efecto en los intentos y auditoría, en orden de comprobación) y tabla de las variantes de cada caso de uso con su situación de partida y su punto de decisión. Se actualizan los textos de CU-17, CU-34/35, CU-58, la tabla de trazabilidad y el apartado de consistencia | Feedback: hacer explícitas las condiciones de cada variante | — | Aplicado |
+
+## Punto 3: escenarios de calidad observables
+
+| Elemento | Cambio | Motivo | Impacto | Estado |
+|---|---|---|---|---|
+| `arquitectura.md`, «Escenarios de calidad verificables» (nuevo) | 19 escenarios (EC-01 a EC-19) de disponibilidad y recuperación, idempotencia, seguridad e integridad, y rendimiento. Cada uno tiene estímulo, respuesta, medida observable, responsable y estado: **diseñado** o **comprobado** (con el nombre de la prueba automática de la demo) | Feedback: los atributos de calidad decían cómo se logran, pero no cuándo se cumplen ni qué está verificado | 12 comprobados por pruebas que pasan; 1 medido a mano (rendimiento); 6 solo diseñados, con el motivo | Aplicado |
+| `diagramas_secuencia.md`, «Repetir sin duplicar (idempotencia)» (nuevo) | Tabla de cada situación repetible, el mensaje o nota de la secuencia que lo muestra y qué lo garantiza | Mismo motivo, desde las secuencias | — | Aplicado |
+| `cu58_enviar_solicitud_api.puml` | Si un sistema externo repite una solicitud de baja, la fachada encuentra la solicitud abierta y responde con ella sin crear otra tarea | Era la única entrada repetible sin protección frente a duplicados | EC-11 | Aplicado |
+| `cu35_1_conciliar_manualmente.puml` | Nota sobre el índice único parcial que impide conciliar dos veces lo mismo | Hacer visible en la secuencia lo que ya garantizaba el E-R | EC-09 | Aplicado |
+| Demo (`demo_azure`), pruebas nuevas | *Si una cuota falla, se deshace solo esa…* (EC-02), *una sesión caduca tras 30 minutos sin actividad…* (EC-14) y *el bloqueo por fuerza bruta se levanta solo al pasar los 15 minutos* (EC-13). Total: 73 pruebas, todas pasan | Convertir escenarios diseñados en comprobados | — | Aplicado |
+
+## Cuestiones abiertas
+
+- **Escenarios solo diseñados (EC-01, EC-04, EC-05, EC-09, EC-10, EC-11).** Para comprobarlos haría falta simular una caída del servidor, la API externa, el reenvío con el mismo mensaje y copias reales. Propuesta: añadir a la demo, en la Entrega 3, al menos la recuperación tras una caída (EC-01) y la doble conciliación (EC-09).
+- **`GestorDocumentos`** se declara igual en los diagramas de las áreas 1 y 5. Es infraestructura compartida. ¿Se mueve a un diagrama propio?

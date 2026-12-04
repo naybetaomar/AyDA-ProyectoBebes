@@ -4,7 +4,7 @@
 
 Esta versión recoge el modelo de las **11 áreas**. Todas están en `script.sql`.
 
-Fuentes: `diagramas/modelo_datos/er_area1.puml` a `er_area11.puml` y `script.sql` (PostgreSQL 16). Cada diagrama dibuja las tablas de su área y, en gris, las de otras áreas a las que apunta. Notación: entidad–relación física (patas de gallo) con tablas, PK, FK, tipos y cardinalidades; `*` indica NOT NULL.
+Fuentes: `diagramas/modelo_datos/er_0_relaciones_entre_areas.puml` (vista general), `er_area1.puml` a `er_area11.puml` y `script.sql` (PostgreSQL 16). Cada diagrama dibuja las tablas de su área y, en gris, las de otras áreas a las que apunta. Notación: entidad–relación física (patas de gallo) con tablas, PK, FK, tipos y cardinalidades; `*` indica NOT NULL.
 
 Tablas del área 1: `cliente`, `contacto`, `consentimiento_canal`, `documento`, `etiqueta`, `cliente_etiqueta`, `categoria_factura` y `factura_categoria`.
 Tablas del área 2: `relacion_comercial`, `pausa`, `rango_tarifa` y `revision_anual_plan`.
@@ -19,6 +19,55 @@ Tablas del área 10: `configuracion_global`, `entrada_configuracion`, `tarea_pro
 Tablas del área 11: `consumidor_api`, `llamada_api` y `solicitud_externa`.
 
 Las tablas van en el script en orden de dependencia: las de las áreas 1 y 4 que apuntan a `factura` (`documento`, `factura_categoria`, `solicitud_excepcion`) van después del área 3.
+
+## Relaciones entre áreas
+
+Esta vista resume en un solo sitio las claves foráneas que cruzan de un área a otra, para no tener que reconstruirlas recorriendo los once diagramas. El diagrama `diagramas/modelo_datos/er_0_relaciones_entre_areas.puml` las dibuja área a área, y la tabla se ha obtenido del propio `script.sql` (todas sus claves foráneas, clasificadas por el área de cada tabla).
+
+| Desde (área) | Clave foránea | Hacia (área) | Al borrar el destino | Para qué |
+|---|---|---|---|---|
+| 1 Clientes | `documento.factura_id`, `factura_categoria.factura_id` | 3 Facturas | Cascada | Adjuntos y categoría de una factura. Viven en el área 1 para que `factura` no dependa de ella |
+| 2 Relación comercial | `relacion_comercial.cliente_id` | 1 Clientes | Restringido | Relación comercial de un cliente |
+| 3 Facturas | `factura.cliente_id` | 1 Clientes | Restringido | Cliente facturado |
+| 3 Facturas | `configuracion_recurrente.relacion_comercial_id` | 2 Relación comercial | Restringido | La recurrencia nace de una relación comercial |
+| 3 Facturas | `factura.periodo_contable_id` | 4 Cierre contable | Restringido | Periodo en el que se emite (al emitir) |
+| 4 Aprobaciones | `solicitud_excepcion.factura_id` / `.configuracion_recurrente_id` | 3 Facturas | Cascada / restringido | Lo que se aprueba: una factura o una configuración (exactamente una) |
+| 5 Envío | `mensaje.factura_id` | 3 Facturas | Restringido | Factura enviada o recordada |
+| 5 Envío | `mensaje.contacto_id` | 1 Clientes | Restringido | Destinatario del mensaje |
+| 6 Cobros | `conciliacion.factura_id`, `baja_contable.factura_id` | 3 Facturas | Restringido | A qué factura se aplica un cobro o una baja |
+| 6 Cobros | `baja_contable.solicitud_excepcion_id` | 4 Aprobaciones | Restringido | Toda baja está aprobada mediante una solicitud |
+| 7 Notificaciones | `notificacion.cliente_id`, `incidencia.cliente_id`, `comentario.cliente_id`, `tarea.cliente_id` | 1 Clientes | Restringido | Sobre qué cliente se avisa, se abre la incidencia o se comenta |
+| 7 Notificaciones | `notificacion.factura_id`, `incidencia.factura_id` / `comentario.factura_id` | 3 Facturas | A nulo / cascada | Si se borra un borrador, el aviso y la incidencia se conservan sin factura; sus comentarios se borran con él |
+| 8 Informes | `paquete_contable.periodo_contable_id` | 4 Cierre contable | Restringido | Paquete de un periodo cerrado (RB-19) |
+| 9 Seguridad | `asignacion_cliente.cliente_id` | 1 Clientes | Restringido | Cartera del Usuario operativo (RB-15) |
+| 9 Seguridad | `descarga_fichero.documento_id` / `.exportacion_masiva_id` | 1 Clientes / 8 Informes | Restringido | Qué fichero se descargó (exactamente uno) |
+| 11 API | `solicitud_externa.cliente_id` | 1 Clientes | Restringido | Cliente sobre el que pide la baja |
+| 11 API | `solicitud_externa.tarea_id` | 7 Notificaciones | Restringido | Tarea de revisión creada al validar la solicitud |
+| 2, 3, 4, 6, 7, 8, 10 | `…realizado_por_id`, `aprobador_id`, `solicitante_id`, `responsable_id`, `autor_id`, `generado_por_id`… | 9 Usuarios | Restringido | **Quién** hizo, aprobó o es responsable. Nulo = Sistema |
+| Todas | `creado_por`, `modificado_por` | 9 Usuarios | Restringido | Trazabilidad (NFR-03). No se dibujan |
+
+Dos lecturas de la tabla:
+
+- **El área 3 (`factura`) es el centro.** De ella dependen las áreas 1, 4, 5, 6 y 7, y ella solo apunta a las áreas 1, 2 y 4 (además de a los usuarios). Por eso las tablas que relacionan otra área con una factura viven en esa otra área (`factura_categoria`, `conciliacion`, `mensaje`…) y no al revés.
+- **Pares de áreas con claves en los dos sentidos:** 1 ↔ 3, 3 ↔ 4 y 8 ↔ 9. En los tres casos son relaciones distintas, no la misma relación vista desde los dos lados: el cliente de una factura y los adjuntos o la categoría de una factura (1 ↔ 3); el periodo en que se emite una factura y la factura que se aprueba (3 ↔ 4); quién genera un paquete o una exportación y qué exportación se descargó (8 ↔ 9).
+
+### Ejemplo: de un cobro a su factura
+
+```
+MOVIMIENTO_COBRO (área 6) 1 ──< CONCILIACION (área 6) >── 1 FACTURA (área 3)
+   conciliacion.movimiento_cobro_id → movimiento_cobro.id
+   conciliacion.factura_id          → factura.id
+```
+
+`movimiento_cobro` **no tiene clave hacia `factura`**: la relación es muchos a muchos (un pago puede cubrir varias facturas y una factura puede pagarse en varios movimientos) y la tabla intermedia `conciliacion` guarda lo propio de cada aplicación: el importe aplicado, quién y cuándo, y si se deshizo. Las reglas que evitan registrar dos veces lo mismo, y dónde se verifican:
+
+| Regla | Dónde se verifica | Por qué ahí | Comprobado en la demo |
+|---|---|---|---|
+| Un mismo evento externo (webhook o extracto) no se registra dos veces | **Base de datos:** `UNIQUE (origen, id_externo)` en `movimiento_cobro`. **Aplicación:** `ServicioCobros.registrarNotificacion()` lo busca antes y, si ya existe, lo ignora (CU-34 FE-1) | Es una restricción de una sola tabla | Sí: 25 pagos simultáneos con la misma clave dejan un solo movimiento |
+| Un movimiento no se concilia dos veces con la misma factura mientras no se deshaga | **Base de datos:** índice único parcial `(movimiento_cobro_id, factura_id) WHERE fecha_deshecho IS NULL` | Una sola tabla; el índice parcial permite volver a conciliar tras deshacer | Sí |
+| Lo aplicado a una factura no supera su saldo pendiente | **Aplicación:** `ServicioCobros`, dentro de una transacción que bloquea la factura antes de calcular el saldo | **Excede una restricción de columna:** el saldo depende de otras filas y otras tablas (conciliaciones vigentes, abonos y baja contable) | Sí: 20 pagos simultáneos nunca aplican más que el total |
+| Lo aplicado de un movimiento no supera su importe; la moneda del movimiento es la de la factura (FR-84) | **Aplicación:** `ServicioCobros.conciliarManualmente()` | Suma de varias filas y comparación entre dos tablas | Sí (conciliación manual) |
+| El sobrante no se aplica: queda en el movimiento, en revisión, y la factura se marca (A-28) | **Aplicación:** `ServicioCobros`; **base de datos:** `CHECK` de `en_revision` con motivo | Depende del saldo | Sí |
 
 ## Justificación del modelo
 

@@ -25,17 +25,31 @@ class ResumenFinancieroDTO <<DTO>> {
 }
 
 class GeneradorPaqueteContable {
-    + compilarZIP(facturas : Factura [0..*], cobros : MovimientoCobro [0..*]) : String
+    + compilarZIP(facturas : ResumenFactura [0..*], cobros : ResumenCobro [0..*]) : String
     + calcularHash(ruta : String) : String
 }
 
+class ServicioFacturacion <<referencia área 3>> {
+    + consultarFacturasPeriodo(desde : Date, hasta : Date) : ResumenFactura [0..*]
+}
+class ServicioCobros <<referencia área 6>> {
+    + consultarCobrosPeriodo(desde : Date, hasta : Date) : ResumenCobro [0..*]
+}
+class ResumenFactura <<referencia área 3>>
+class ResumenCobro <<referencia área 6>>
+
 ServicioInformes .right.> ResumenFinancieroDTO : genera >
+ServicioInformes ..> ServicioFacturacion : cifras de facturación >
+ServicioInformes ..> ServicioCobros : cifras de cobro >
+GeneradorPaqueteContable ..> ResumenFactura
+GeneradorPaqueteContable ..> ResumenCobro
 ServicioInformes "1" *-- "1" GeneradorPaqueteContable : utiliza >
 
 note left of ServicioInformes
     **Servicio**
-    Punto de entrada único al Área 8 (CU-42, CU-43, CU-46). Solicita datos a ServicioFacturacion (Área 3)
-    y ServicioCobros (Área 6). Valida que PeriodoContable esté CERRADO antes de compilar el ZIP.
+    Punto de entrada único al Área 8 (CU-42, CU-43, CU-46). Pide las cifras a ServicioFacturacion
+    (consultarFacturasPeriodo(), área 3) y a ServicioCobros (consultarCobrosPeriodo(), área 6), en DTO:
+    no lee la base de datos de otras áreas ni recibe sus entidades. Valida que PeriodoContable esté CERRADO antes de compilar el ZIP.
 end note
 
 note right of GeneradorPaqueteContable

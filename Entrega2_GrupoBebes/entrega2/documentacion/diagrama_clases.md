@@ -76,6 +76,91 @@ La excepción documentada es el área 9: el proxy de permisos y la auditoría so
 
 Los patrones de comportamiento (Observer para los eventos, State para los estados de la factura, Command para las tareas del planificador y Strategy para los formatos de exportación) se dejan para la Entrega 3. En la Entrega 2 los estados son enumerados con métodos.
 
+## Contratos entre áreas
+
+Este apartado reúne en un solo sitio qué ofrece cada área a las demás, para revisar los contratos de forma conjunta y no área por área.
+
+**Regla.** Entre áreas hay tres formas de relacionarse, y solo tres:
+
+1. **Llamar al servicio de otra área** para cualquier cosa que **cambie** sus datos o use su lógica. Es una dependencia en un solo sentido (vista 2 de la arquitectura, flechas continuas).
+2. **Leer un objeto del dominio compartido** que se ha recibido de su servicio o como argumento, con una consulta sin efectos (por ejemplo, `Cliente.contactoFacturacion()`). Nunca se modifica.
+3. **Avisar con un evento** cuando la otra área tiene que reaccionar (flechas verdes de la vista 2). El mecanismo (Observer) se formaliza en la Entrega 3.
+
+### Qué ofrece cada servicio a otras áreas
+
+| Servicio (área) | Operaciones para otras áreas | Quién las usa |
+|---|---|---|
+| `ServicioClientes` (1) | Ninguna de escritura. Las demás áreas leen `Cliente` y `Contacto` (forma 2) | Área 5 (CU-27: contacto de facturación y consentimiento) |
+| `ServicioRelacionComercial` (2) | `calcularEstadoCliente()`, `comprobarBaja()` | Área 1 (ficha, CU-02); área 11 (CU-58) |
+| `ServicioFacturacion` (3) | `consultarFacturas()`, `registrarFacturasMigradas()` | Área 1 (CU-02, CU-06); área 11 (CU-57) |
+| | `crearConfiguracionRecurrente()`, `actualizarImporteRecurrente()`, `pausarFacturacionRecurrente()`, `reanudarFacturacionRecurrente()`, `finalizarFacturacionRecurrente()`, `consultarFacturacionAnual()` | Área 2 (CU-10 a CU-13) |
+| | `registrarEstadoEnvio()`, `marcarEnDisputa()`, `quitarDisputa()` | Área 5 (CU-27, CU-28, CU-31) |
+| | `registrarEstadoCobro()`, `marcarCobroExcesivo()` | Área 6 (CU-19, CU-34, CU-35, vencimientos) |
+| | `consultarFacturasPeriodo()` | Área 8 (cifras, informes y paquete contable) |
+| | `generarRecurrentes()` → `ResultadoGeneracion` | Área 10 (CU-17) |
+| `ServicioAprobaciones` (4) | `solicitar()`, `solicitarExcepcionProrrateo()` | Área 3 (CU-15 FA-3); área 6 (bajas, CU-36); interfaz (CU-22) |
+| `ServicioRecordatorios` (5) | `procesarVencimientos()` | Área 10 (planificador) |
+| `ServicioCobros` (6) | `estaVencida()` | Área 5 (recordatorios) |
+| | `consultarSaldo()` | Área 11 (CU-57); la propia tarea de impagos |
+| | `consultarCobrosPeriodo()` | Área 8 (cifras, informes y paquete contable) |
+| | `actualizarVencimientos()`, `comprobarImpagos()` | Área 10 (tarea diaria) |
+| `ServicioNotificaciones` (7) | `crearTarea()` | Área 1 (acción masiva, CU-07); área 2 (reactivación); área 11 (CU-58) |
+| `ServicioUsuarios` (9) | `reasignarCliente()` | Área 1 (acción masiva REASIGNAR) |
+| Transversales (9 y 10) | `ContextoSeguridad.solicitanteActual()` / `establecer()`; `ConfiguracionGlobal.obtenerValor()`; `CalendarioLaboral.siguienteDiaLaborable()` | Todas las áreas que lo necesitan |
+| `GestorDocumentos` (infraestructura) | `guardar()`, `generarPdf()`, `obtenerPdf()` | Áreas 1, 3 y 5 |
+
+Cuando la llamada viene de fuera (interfaz, API, pasarela o planificador), entra por el proxy de cada servicio (`ProxyFacturacion`, `ProxyCobros`…), que ofrece la misma interfaz. Entre servicios, la llamada va directa al servicio de la otra área, salvo cuando la operación depende de los permisos del usuario: la reasignación de clientes de la acción masiva (área 1 → área 9) pasa por el proxy para que se compruebe el permiso.
+
+### Eventos entre áreas
+
+| Evento | Lo emite | Lo escuchan | Operación que reacciona |
+|---|---|---|---|
+| «abono emitido» | Área 3 | Área 6 | `ServicioCobros.recalcularEstadoCobro()` de la original |
+| «solicitud creada» | Área 4 | Área 7 | `ManejadorSolicitudesResueltas` avisa a los aprobadores |
+| «solicitud resuelta» | Área 4 | Áreas 3, 6 y 7 | `ServicioFacturacion.alResolverSolicitud()`, `ServicioCobros.registrarBajaAprobada()`, aviso al solicitante |
+| «estado de cobro cambiado» | Área 6 | Área 5 | `ServicioRecordatorios.alCambiarEstadoCobro()` |
+| «impago sobre el límite» | Área 6 | Área 7 | `ManejadorAlertasCobro` crea la alerta |
+| «fallos de envío» | Área 5 | Área 7 | `ManejadorAlertasEnvio` crea la alerta o la incidencia |
+
+### Lecturas directas del dominio compartido
+
+Son las únicas que hacen las secuencias sobre clases de otra área sin pasar por su servicio, y todas son consultas sin efectos (forma 2):
+
+- `ServicioEnvio` (5) → `Cliente.contactoFacturacion()` y `Contacto.tieneConsentimiento()` (1), en CU-27.
+- `ServicioAprobaciones` (4) → `ConfiguracionRecurrente.calcularPrimeraCuota()` (3), en CU-22: lee el importe que se dejaría de facturar; si se aprueba, la excepción la aplica el área 3.
+- `ServicioCobros` (6) → `FacturaRectificativa.esAbono()` (3), al recibir «abono emitido».
+
+### Comprobación de nombres y parámetros
+
+La coherencia entre secuencias y clases se ha comprobado de forma **automática**. Un script recorre los 21 diagramas de secuencia y, para cada mensaje dirigido a un participante (208 mensajes con forma de operación), busca la clase del participante en los diagramas de clases (incluidas sus superclases e interfaces, y para un proxy, la interfaz de su servicio). Después comprueba que la operación existe y que el número y el tipo de los argumentos son compatibles con la firma (los parámetros opcionales del final se pueden omitir). También comprueba que cada interfaz de proxy coincide con su servicio, y que las operaciones que un área dibuja de otra (`<<referencia área N>>`) existen en el área dueña. El script es `trabajo_interno/revision_contratos.py`.
+
+**Resultado:** todos los nombres y parámetros coincidían salvo un participante sin clase. La revisión conjunta sí encontró cuatro problemas de contrato, ya corregidos:
+
+| Problema | Corrección |
+|---|---|
+| El receptor de webhooks de CU-34 no existía en los diagramas de clases | Nueva clase `ReceptorWebhooks` en el área 6 (`area6_2`), con `webhook()` |
+| El área 6 modificaba la factura directamente (`Factura.registrarEstadoCobro()` en CU-19, CU-34, CU-35 y vencimientos), mientras que el área 5 lo hacía a través de `ServicioFacturacion` y la arquitectura decía «ServicioCobros → ServicioFacturacion» | `ServicioFacturacion.registrarEstadoCobro()` y `marcarCobroExcesivo()`. Las cinco secuencias pasan por el servicio, que aplica el cambio y guarda el historial |
+| El área 8 «pedía datos» a las áreas 3 y 6 sin ninguna operación con nombre, y `GeneradorPaqueteContable` recibía entidades `Factura` y `MovimientoCobro` | `ServicioFacturacion.consultarFacturasPeriodo()` y `ServicioCobros.consultarCobrosPeriodo()`, que devuelven DTO (`ResumenFactura`, nuevo `ResumenCobro`) |
+| `generarRecurrentes()` devolvía solo las facturas: un fallo en una configuración no llegaba a la `EjecucionProceso` | Devuelve `ResultadoGeneracion` (facturas y fallos). La tarea anota cada fallo con `registrarFallo()` (CU-17) |
+
+### Clases del dominio y mecanismos técnicos
+
+Para no mezclar el modelo del negocio con la forma de coordinarlo, cada área separa sus diagramas: el **diagrama 1** contiene el modelo del dominio (entidades con atributos y reglas) y los siguientes contienen los servicios y los patrones. En estos, las clases del dominio aparecen solo como referencia, sin atributos.
+
+| Área | Dominio (tienen tabla) | Mecanismos técnicos y patrones | DTO |
+|---|---|---|---|
+| 1 | `Cliente`, `Contacto`, `ConsentimientoCanal`, `Documento`, `Etiqueta`, `CategoriaFactura` | `ServicioClientes`; `GestorDocumentos` (infraestructura) | `DatosCliente`, `DatosContacto`, `FichaCliente`, `ResultadoImportacion`… |
+| 2 | `RelacionComercial`, `Pausa`, `RangoTarifa`, `RevisionAnualPlan` | `ServicioRelacionComercial` | — |
+| 3 | `Factura` y subclases, `LineaFactura`, `HistorialEstadoFactura`, `ConfiguracionRecurrente`, `TramoImporte`, `PeriodoPausa`, `SerieFacturacion`, `EntidadEmisora`, `Impuesto`, `ConceptoCatalogo` | `ServicioFacturacion`; `GeneradorFactura` y subclases (Factory Method) | `DatosFactura`, `ResumenFactura`, `ResultadoMigracion`, `ResultadoGeneracion` |
+| 4 | `SolicitudExcepcion`, `PeriodoContable`, `ReaperturaPeriodo` | `ServicioAprobaciones` | — |
+| 5 | `Mensaje`, `PlantillaComunicacion`, `ReglaRecordatorio` | `ServicioEnvio`, `ServicioRecordatorios`; `CanalEnvio`, `AdaptadorCorreo`, `AdaptadorWhatsApp` (Adapter) | — |
+| 6 | `MovimientoCobro`, `Conciliacion`, `BajaContable` | `ServicioCobros`; `ReceptorNotificacionesPago`, `ProveedorExtractos`, `AdaptadorStripe`, `AdaptadorBanco` (Adapter); `ReceptorWebhooks` | `ResumenSaldo`, `ResumenCobro` |
+| 7 | `Notificacion`, `PreferenciaNotificacion`, `Incidencia`, `Comentario`, `Tarea` | `ServicioNotificaciones`; `EscuchadorEventosDominio` y manejadores (eventos) | `ResumenNotificaciones` |
+| 8 | `ObjetivoFacturacion`, `PaqueteContable`, `TipoCambio`, `ExportacionMasiva`, `InformeProgramado` | `ServicioInformes`, `GeneradorPaqueteContable` | `ResumenFinancieroDTO` |
+| 9 | `Usuario`, `Sesion`, `TokenRecuperacion`, `AsignacionCliente`, `Delegacion`, `RegistroAuditoria`, `DescargaFichero`, `CopiaSeguridad`, `RestauracionCopia` | `ServicioAcceso`, `ServicioUsuarios`, `ServicioCopias`; `ProxyPermisos` y un proxy por servicio con su interfaz (Proxy); `ControlAcceso`, `ContextoSeguridad`, `IdentidadSistema` | — |
+| 10 | `ConfiguracionGlobal`, `EntradaConfiguracion`, `TareaProgramada`, `EjecucionProceso`, `DetalleFallo`, `ErrorTecnico`, `CalendarioLaboral`, `FechaFestiva` | `Planificador`, `TareaAutomatica` | `ResultadoActualizacion`, `ResultadoValidacion` |
+| 11 | `ConsumidorAPI`, `LlamadaAPI`, `SolicitudExterna` | `FachadaAPI` (Facade) | `DatosConsultaCliente` |
+
 ## Área 1: Clientes y contactos
 
 **Diagramas**
@@ -148,7 +233,7 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 - **Herencia por tipo de factura.** `Factura` es abstracta, con `FacturaPuntual`, `FacturaRecurrente` y `FacturaRectificativa`. Cada subclase añade lo suyo: el periodo y el prorrateo en la recurrente, y el motivo y `esAbono()` en la rectificativa.
 - **Tres estados independientes.** `estadoDocumental` (borrador, pendiente de aprobación, emitida, rectificada), `estadoCobro` y `estadoEnvio`. Los dos últimos son nulos hasta que la factura se emite (A-23). Cada cambio de cualquiera de los tres queda en `HistorialEstadoFactura` (FR-09).
 - **Identificador y número legal separados.** `id` existe desde el borrador. `numeroFactura` se asigna en `emitir()` desde la serie y no cambia (RB-01).
-- **Los estados de cobro y envío los cambian otras áreas con métodos propios de `Factura`.** El área 6 usa `registrarEstadoCobro()` y `marcarCobroExcesivo()`; el área 5 usa `registrarEstadoEnvio()`, `marcarEnDisputa()` y `quitarDisputa()`. `Factura` no sabe nada de esas áreas.
+- **Los estados de cobro y envío los deciden otras áreas, pero los aplica el área 3.** El área 6 llama a `ServicioFacturacion.registrarEstadoCobro()` y `marcarCobroExcesivo()`; el área 5, a `registrarEstadoEnvio()`, `marcarEnDisputa()` y `quitarDisputa()`. El servicio aplica el cambio con los métodos de `Factura` del mismo nombre y guarda el historial: una factura solo la modifica su área, y `Factura` no sabe nada de las demás.
 - **La rectificativa no modifica la original.** `FacturaRectificativa.emitir()` emite y después marca la original como rectificada (RB-11). Si es un abono (total negativo), emite el evento «abono emitido» y el área 6 recalcula el cobro de la original (A-27).
 - **El impuesto se copia en la línea.** `LineaFactura.porcentajeImpuesto` guarda el porcentaje vigente al crear la línea, para que un cambio de impuesto no altere lo ya facturado (RB-06).
 - **`ServicioFacturacion` pide la serie y el periodo, no `Factura`.** Así el área 3 no depende del área 4.
@@ -409,7 +494,7 @@ Los patrones de comportamiento (Observer para los eventos, State para los estado
 
 El detalle está en `modelo_datos.md`.
 
-**Con las secuencias y la arquitectura.** Las clases que aparecen en los diagramas de secuencia existen en algún diagrama de clases, con los mismos nombres de operación. Por ejemplo, las secuencias de CU-19 usan `ServicioFacturacion.emitirRectificativa()`, `FacturaRectificativa.emitir()`, `Factura.marcarRectificada()` y `Factura.registrarEstadoCobro()`. Los servicios de cada área son los componentes de la capa de servicios de la arquitectura (`arquitectura.md`).
+**Con las secuencias y la arquitectura.** Las clases que aparecen en los diagramas de secuencia existen en algún diagrama de clases, con los mismos nombres de operación. Por ejemplo, las secuencias de CU-19 usan `ServicioFacturacion.emitirRectificativa()`, `FacturaRectificativa.emitir()`, `Factura.marcarRectificada()` y `ServicioFacturacion.registrarEstadoCobro()`. La comprobación se ha automatizado (apartado «Contratos entre áreas»). Los servicios de cada área son los componentes de la capa de servicios de la arquitectura (`arquitectura.md`).
 
 ## Alternativas descartadas
 

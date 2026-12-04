@@ -5,10 +5,11 @@ title Área 3 — Diagrama 2: Servicio de facturación y patrón Factory Method
 
 class ServicioFacturacion {
   + emitirPuntual(datos : DatosFactura) : Factura
-  + generarRecurrentes(fecha : Date) : FacturaRecurrente [0..*]
+  + generarRecurrentes(fecha : Date) : ResultadoGeneracion
   + emitirRectificativa(datos : DatosFactura) : FacturaRectificativa
   + emitir(factura : Factura) : void
   + consultarFacturas(cliente : Cliente) : ResumenFactura [0..*]
+  + consultarFacturasPeriodo(desde : Date, hasta : Date) : ResumenFactura [0..*]
   + consultarFacturacionAnual(cliente : Cliente, anio : Integer) : Decimal
   + crearConfiguracionRecurrente(relacion : RelacionComercial, importe : Decimal) : ConfiguracionRecurrente
   + actualizarImporteRecurrente(configuracion : ConfiguracionRecurrente, importe : Decimal, desde : Date) : void
@@ -17,6 +18,8 @@ class ServicioFacturacion {
   + finalizarFacturacionRecurrente(configuracion : ConfiguracionRecurrente, fecha : Date) : void
   + registrarFacturasMigradas(datos : DatosFactura [1..*]) : ResultadoMigracion
   + registrarEstadoEnvio(factura : Factura, estado : EstadoEnvio) : void
+  + registrarEstadoCobro(factura : Factura, estado : EstadoCobro, motivo : String [0..1]) : void
+  + marcarCobroExcesivo(factura : Factura, excesivo : Boolean) : void
   + marcarEnDisputa(factura : Factura, motivo : String, fechaRevision : Date) : void
   + quitarDisputa(factura : Factura) : void
   + alResolverSolicitud(solicitud : SolicitudExcepcion) : void
@@ -62,8 +65,14 @@ class ResultadoMigracion <<DTO>> {
   - errores : String [0..*]
 }
 
+class ResultadoGeneracion <<DTO>> {
+  - facturas : FacturaRecurrente [0..*]
+  - fallos : String [0..*]
+}
+
 ServicioFacturacion .left.> ResumenFactura : <<create>>
 ServicioFacturacion .left.> ResultadoMigracion : <<create>>
+ServicioFacturacion .left.> ResultadoGeneracion : <<create>>
 
 ' Productos (definidos en el diagrama 1)
 abstract class Factura
@@ -96,8 +105,12 @@ note right of ServicioFacturacion
   · área 1: consultarFacturas(), registrarFacturasMigradas() (CU-02, CU-06)
   · área 2: la facturación recurrente y consultarFacturacionAnual() (CU-10 a CU-13)
   · área 5: registrarEstadoEnvio(), marcarEnDisputa(), quitarDisputa()
+  · área 6: registrarEstadoCobro(), marcarCobroExcesivo() (CU-19, CU-34, CU-35,
+    vencimientos): el área 6 calcula y decide; el área 3 aplica y guarda
+  · área 8: consultarFacturasPeriodo() (cifras, informes y paquete contable)
   · área 10: generarRecurrentes() (CU-17); área 11: consultarFacturas() (CU-57)
-  Hacia fuera devuelve DTO: ResumenFactura y ResultadoMigracion.
+  Hacia fuera devuelve DTO: ResumenFactura, ResultadoMigracion
+  y ResultadoGeneracion (facturas generadas y fallos por configuración).
   **alResolverSolicitud()** escucha «solicitud resuelta» (área 4):
   aprobada → emitir(); rechazada → volverABorrador();
   prorrateo aprobado → aplicarExcepcionSinProrrateo() (CU-22).

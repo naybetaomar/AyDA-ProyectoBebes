@@ -200,9 +200,10 @@ note top of Factura
   (RB-01) y no cambia; **id** existe desde el borrador.
   **estadoCobro** y **estadoEnvio**: nulos hasta emitirse
   (A-23); estadoCobro, también en los abonos (A-27).
-  El saldo y el vencimiento los calcula el área 6, que
-  actualiza estadoCobro y cobroExcesivo con
-  registrarEstadoCobro() y marcarCobroExcesivo().
+  El saldo y el vencimiento los calcula el área 6, que pide
+  a ServicioFacturacion actualizar estadoCobro y cobroExcesivo
+  (registrarEstadoCobro() y marcarCobroExcesivo()): una factura
+  solo la modifica su área, igual que el estado de envío.
   Serie y periodo: 0..1 en borrador, 1 al emitir, con
   {serie.entidadEmisora = entidadEmisora} y, salvo en la
   rectificativa, {serie.tipo = ORDINARIA}.

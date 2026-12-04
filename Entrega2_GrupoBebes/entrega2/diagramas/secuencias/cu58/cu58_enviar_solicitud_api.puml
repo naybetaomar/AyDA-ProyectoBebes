@@ -58,62 +58,83 @@ else credencial válida y dentro del límite
   FA <--o] : cliente
   autonumber resume
 
-  ' ---------- Paso 2: validar con las mismas reglas que la interfaz ----------
-  FA -> PR ++ : comprobarBaja(cliente : Cliente, fecha = hoy)
-  PR -> PR : autorizarYRegistrar(operacion : OperacionProtegida, cliente : Cliente)
-  PR -> SR ++ : comprobarBaja(cliente : Cliente, fecha : Date)
-  SR ->o] : buscar relación comercial del cliente en BD
+  ' ---------- Idempotencia: un reintento del sistema externo no duplica la solicitud ----------
+  FA ->o] : buscar SolicitudExterna VALIDADA de BAJA del mismo consumidor y cliente con la tarea sin completar en BD
   autonumber stop
-  SR <--o] : relación
-  SR --> PR : motivo [0..1]
-  deactivate SR
-  PR --> FA : motivo
-  deactivate PR
+  FA <--o] : s0 o nada
   autonumber resume
-  note right of SR
-    Misma regla que darDeBaja()
-    en CU-12 (RB-31).
-    Nulo = se puede dar de baja.
-  end note
 
-  create participant "__s : SolicitudExterna__" as S
-  FA --> S : SolicitudExterna(tipo = BAJA, consumidor = c, cliente)
-
-  alt hay motivo: no cumple las reglas de negocio (FE-1)
-    FA -> S ++ : rechazar(motivo : String)
-    autonumber stop
-    return
-    autonumber resume
-    FA ->o] : guardar s en BD
-    FA --> L : LlamadaAPI(consumidor = c, operacion = ENVIAR_SOLICITUD, resultado = RECHAZADA)
-    FA ->o] : guardar l en BD
-    autonumber stop
-    FA --> SE : RECHAZADA
-    autonumber resume
-  else sin motivo: se crea la tarea de revisión (paso 3, CU-12 FA-1)
-    FA -> PN ++ : crearTarea(tipo = REVISION_BAJA, descripcion : String, cliente : Cliente, origen = "API")
-    PN -> PN : autorizarYRegistrar(operacion : OperacionProtegida, cliente : Cliente)
-    PN -> SN ++ : crearTarea(tipo : TipoTarea, descripcion : String, cliente : Cliente, origen : String)
-    create participant "__t : Tarea__" as T
-    SN --> T : Tarea(tipo = REVISION_BAJA, estado = PENDIENTE, responsable = nulo)
-    SN ->o] : guardar t en BD
-    autonumber stop
-    SN --> PN : t
-    deactivate SN
-    PN --> FA : t
-    deactivate PN
-    autonumber resume
-    FA -> S ++ : validar(tarea = t)
-    autonumber stop
-    return
-    autonumber resume
-    FA ->o] : guardar s en BD
+  alt ya existe s0 (el sistema externo reintenta la misma solicitud)
     FA --> L : LlamadaAPI(consumidor = c, operacion = ENVIAR_SOLICITUD, resultado = CORRECTA)
     FA ->o] : guardar l en BD
-    ' ---------- Paso 4: informar del resultado ----------
     autonumber stop
-    FA --> SE : CORRECTA
+    FA --> SE : CORRECTA (la misma solicitud s0)
     autonumber resume
+    note right of FA
+      No se crea otra SolicitudExterna ni
+      otra Tarea: se devuelve la que sigue
+      abierta. Regla de aplicación (depende
+      del estado de la tarea, no cabe en
+      una restricción de columna).
+    end note
+  else solicitud nueva
+    ' ---------- Paso 2: validar con las mismas reglas que la interfaz ----------
+    FA -> PR ++ : comprobarBaja(cliente : Cliente, fecha = hoy)
+    PR -> PR : autorizarYRegistrar(operacion : OperacionProtegida, cliente : Cliente)
+    PR -> SR ++ : comprobarBaja(cliente : Cliente, fecha : Date)
+    SR ->o] : buscar relación comercial del cliente en BD
+    autonumber stop
+    SR <--o] : relación
+    SR --> PR : motivo [0..1]
+    deactivate SR
+    PR --> FA : motivo
+    deactivate PR
+    autonumber resume
+    note right of SR
+      Misma regla que darDeBaja()
+      en CU-12 (RB-31).
+      Nulo = se puede dar de baja.
+    end note
+
+    create participant "__s : SolicitudExterna__" as S
+    FA --> S : SolicitudExterna(tipo = BAJA, consumidor = c, cliente)
+
+    alt hay motivo: no cumple las reglas de negocio (FE-1)
+      FA -> S ++ : rechazar(motivo : String)
+      autonumber stop
+      return
+      autonumber resume
+      FA ->o] : guardar s en BD
+      FA --> L : LlamadaAPI(consumidor = c, operacion = ENVIAR_SOLICITUD, resultado = RECHAZADA)
+      FA ->o] : guardar l en BD
+      autonumber stop
+      FA --> SE : RECHAZADA
+      autonumber resume
+    else sin motivo: se crea la tarea de revisión (paso 3, CU-12 FA-1)
+      FA -> PN ++ : crearTarea(tipo = REVISION_BAJA, descripcion : String, cliente : Cliente, origen = "API")
+      PN -> PN : autorizarYRegistrar(operacion : OperacionProtegida, cliente : Cliente)
+      PN -> SN ++ : crearTarea(tipo : TipoTarea, descripcion : String, cliente : Cliente, origen : String)
+      create participant "__t : Tarea__" as T
+      SN --> T : Tarea(tipo = REVISION_BAJA, estado = PENDIENTE, responsable = nulo)
+      SN ->o] : guardar t en BD
+      autonumber stop
+      SN --> PN : t
+      deactivate SN
+      PN --> FA : t
+      deactivate PN
+      autonumber resume
+      FA -> S ++ : validar(tarea = t)
+      autonumber stop
+      return
+      autonumber resume
+      FA ->o] : guardar s en BD
+      FA --> L : LlamadaAPI(consumidor = c, operacion = ENVIAR_SOLICITUD, resultado = CORRECTA)
+      FA ->o] : guardar l en BD
+      ' ---------- Paso 4: informar del resultado ----------
+      autonumber stop
+      FA --> SE : CORRECTA
+      autonumber resume
+    end
   end
 end
 deactivate FA

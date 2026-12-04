@@ -310,6 +310,19 @@ describe('Facturación recurrente', () => {
     await generarRecurrentes(db, periodo, 2);
     assert.equal((await db.query('SELECT count(*)::int n FROM factura WHERE configuracion_recurrente_id=$1', [configuracionId])).rows[0].n, 0);
   }));
+  test('si una cuota falla, se deshace solo esa, se anota el fallo y las demás se generan', () => enAislado(async (db) => {
+    const buena = await relacionConRecurrencia(db, '2026-01-01');
+    const mala = await relacionConRecurrencia(db, '2026-01-01');
+    await db.query(`UPDATE cliente SET direccion='' WHERE id=$1`, [mala.cliente.id]); // sin datos fiscales: no se puede emitir
+    const r = await generarRecurrentes(db, mesSiguiente(), 2);
+    assert.equal(r.fallos, 1);
+    assert.match(r.detalles[0].motivo, /datos fiscales/);
+    assert.equal((await db.query('SELECT count(*)::int n FROM factura WHERE configuracion_recurrente_id=$1', [buena.configuracionId])).rows[0].n, 1);
+    assert.equal((await db.query('SELECT count(*)::int n FROM factura WHERE configuracion_recurrente_id=$1', [mala.configuracionId])).rows[0].n, 0);
+    const serie = (await db.query(`SELECT siguiente_numero FROM serie_facturacion WHERE tipo='ORDINARIA'`)).rows[0].siguiente_numero;
+    const ultima = (await db.query(`SELECT max(numero_factura) n FROM factura WHERE numero_factura LIKE 'TB-%'`)).rows[0].n;
+    assert.equal(Number(ultima.split('-')[2]) + 1, Number(serie), 'la cuota fallida no debe consumir número');
+  }));
   test('un mes entero en pausa no se factura', () => enAislado(async (db) => {
     const { configuracionId } = await relacionConRecurrencia(db, '2026-01-01');
     await db.query(`INSERT INTO periodo_pausa(configuracion_recurrente_id,desde) VALUES ($1,'2026-01-01')`, [configuracionId]);

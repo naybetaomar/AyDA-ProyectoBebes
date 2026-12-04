@@ -192,6 +192,24 @@ describe('Sesiones y tokens', () => {
     assert.equal((await http.llamar(t, 'GET', '/api/clients')).status, 401);
   });
 
+  // El script guarda los instantes como TIMESTAMP en UTC: «ahora» es now() AT TIME ZONE 'UTC'.
+  test('una sesión caduca tras 30 minutos sin actividad y la actividad la renueva (A-06)', async () => {
+    const t = await http.entrar('miguel@turbine.local');
+    await q(`UPDATE sesion SET inicio = (now() AT TIME ZONE 'UTC') - interval '1 hour', ultima_actividad = (now() AT TIME ZONE 'UTC') - interval '29 minutes' WHERE usuario_id=(SELECT id FROM usuario WHERE email='miguel@turbine.local') AND cerrada_en IS NULL`);
+    assert.equal((await http.llamar(t, 'GET', '/api/clients')).status, 200, 'a los 29 min aún vale, y se renueva');
+    await q(`UPDATE sesion SET inicio = (now() AT TIME ZONE 'UTC') - interval '1 hour', ultima_actividad = (now() AT TIME ZONE 'UTC') - interval '31 minutes' WHERE usuario_id=(SELECT id FROM usuario WHERE email='miguel@turbine.local') AND cerrada_en IS NULL`);
+    assert.equal((await http.llamar(t, 'GET', '/api/clients')).status, 401, 'a los 31 min ya no');
+  });
+
+  test('el bloqueo por fuerza bruta se levanta solo al pasar los 15 minutos (A-07)', async () => {
+    for (let i = 0; i < 5; i++) await http.llamar(null, 'POST', '/api/auth/login', { email: 'elena@turbine.local', password: `mala${i}` });
+    assert.equal((await http.llamar(null, 'POST', '/api/auth/login', { email: 'elena@turbine.local', password: 'demo' })).status, 423);
+    const [{ minutos }] = await q(`SELECT round(extract(epoch FROM bloqueado_hasta - (now() AT TIME ZONE 'UTC')) / 60) AS minutos FROM usuario WHERE email='elena@turbine.local'`);
+    assert.equal(Number(minutos), 15);
+    await q(`UPDATE usuario SET bloqueado_hasta = (now() AT TIME ZONE 'UTC') - interval '1 second' WHERE email='elena@turbine.local'`);
+    assert.equal((await http.llamar(null, 'POST', '/api/auth/login', { email: 'elena@turbine.local', password: 'demo' })).status, 200);
+  });
+
   test('las cabeceras de rol del navegador se ignoran', async () => {
     const r = await http.llamar(OP, 'GET', '/api/audit', undefined, { 'x-user-role': 'superadministrador', 'x-user-id': '1' });
     assert.equal(r.status, 403);

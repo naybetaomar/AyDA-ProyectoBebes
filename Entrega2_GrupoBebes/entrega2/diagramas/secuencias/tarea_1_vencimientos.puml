@@ -12,6 +12,7 @@ participant "__: Planificador__" as P
 participant "__t : TareaAutomatica__" as T
 participant "__: ProxyCobros__" as PX
 participant "__: ServicioCobros__" as SC
+participant "__: ServicioFacturacion__" as SF
 participant "__f : Factura__" as F
 
 P -> P ++ : ejecutar(tipo = ACTUALIZACION_VENCIMIENTOS)
@@ -40,12 +41,16 @@ autonumber stop
 SC <--o] : facturas
 autonumber resume
 loop para cada factura f
-  SC -> F ++ : registrarEstadoCobro(estado = VENCIDA, motivo : String)
+  SC -> SF ++ : registrarEstadoCobro(factura = f, estado = VENCIDA, motivo : String)
+  SF -> F ++ : registrarEstadoCobro(estado = VENCIDA, motivo : String)
+  autonumber stop
+  return
+  autonumber resume
+  SF ->o] : guardar f e historial en BD
   autonumber stop
   return
   autonumber resume
 end
-SC ->o] : guardar facturas e historial en BD
 autonumber stop
 return
 return

@@ -68,8 +68,8 @@ Si la rectificativa es un **abono** (total negativo, `esAbono()`), emite el even
 
 **Diagrama 2. El área 6 recalcula el cobro.** `ServicioCobros` (área 6) recibe «abono emitido» y recalcula el saldo de la original:
 
-- **Saldo 0 o negativo:** si la original no estaba pagada, pasa a pagada con `registrarEstadoCobro()`. El área 6 emite «estado de cobro cambiado» y `ServicioRecordatorios.alCambiarEstadoCobro()` (área 5) cancela los recordatorios pendientes de esa factura (A-27, RB-37).
-- **Saldo negativo:** el abono supera el saldo pendiente. Lo habitual es que se corrija una factura ya cobrada, pero también pasa si se abona más de lo que se debía. La diferencia queda a favor del cliente y la original se marca con `marcarCobroExcesivo()`. Qué se hace con ese dinero (devolución o saldo a favor) depende de Q-12, que sigue abierta.
+- **Saldo 0 o negativo:** si la original no estaba pagada, `ServicioCobros` pide a `ServicioFacturacion.registrarEstadoCobro()` que la pase a pagada. El área 6 emite «estado de cobro cambiado» y `ServicioRecordatorios.alCambiarEstadoCobro()` (área 5) cancela los recordatorios pendientes de esa factura (A-27, RB-37).
+- **Saldo negativo:** el abono supera el saldo pendiente. Lo habitual es que se corrija una factura ya cobrada, pero también pasa si se abona más de lo que se debía. La diferencia queda a favor del cliente y la original se marca con `ServicioFacturacion.marcarCobroExcesivo()`. Qué se hace con ese dinero (devolución o saldo a favor) depende de Q-12, que sigue abierta.
 
 **Decisiones**
 
@@ -84,7 +84,7 @@ Si la rectificativa es un **abono** (total negativo, `esAbono()`), emite el even
 
 El planificador lanza `ejecutar(ACTUALIZACION_VENCIMIENTOS)`: crea la `EjecucionProceso` y se la pasa a la `TareaAutomatica` de ese tipo, que llama al servicio del área 6 por su proxy y anota lo procesado. La tarea se divide en dos diagramas, uno por paso, dentro de la misma ejecución: el diagrama 1 la crea y el diagrama 2 la finaliza.
 
-1. **Vencimientos (diagrama 1).** `ServicioCobros.actualizarVencimientos()` pasa a VENCIDA las facturas pendientes sin ningún cobro cuyo vencimiento ha pasado, con `registrarEstadoCobro()`. Es la transición «Pendiente → Vencida (Sistema)» de la Entrega 1.
+1. **Vencimientos (diagrama 1).** `ServicioCobros.actualizarVencimientos()` pasa a VENCIDA las facturas pendientes sin ningún cobro cuyo vencimiento ha pasado, con `ServicioFacturacion.registrarEstadoCobro()`. Es la transición «Pendiente → Vencida (Sistema)» de la Entrega 1.
 2. **Límites de impago (diagrama 2).** `ServicioCobros.comprobarImpagos()` lee los dos límites de `ConfiguracionGlobal`:
    - Revisa **todas** las facturas con saldo y el vencimiento pasado (`estaVencida()`), no solo las que acaban de vencer. Las que vencieron hace días siguen envejeciendo, y son ellas las que cruzan el límite de días (UR-92).
    - Comprueba la deuda de cada cliente afectado con `consultarSaldo()` (UR-93).
@@ -103,15 +103,15 @@ El planificador lanza `ejecutar(ACTUALIZACION_VENCIMIENTOS)`: crea la `Ejecucion
 - comprueba con `seFactura()` que no está en pausa ni dada de baja;
 - toma el importe del tramo vigente (`importeVigente()`);
 - crea la factura con el `GeneradorRecurrente` (Factory Method), que aplica el prorrateo el primer mes si el alta fue después del día 1;
-- la emite como en CU-15 (serie, número y PDF) y la guarda.
+- la emite como en CU-15 (serie, número y PDF) y la guarda junto con el avance de la serie.
 
-Al final, la tarea anota en la ejecución las facturas generadas y el planificador la finaliza.
+Cada configuración se guarda en **su propia transacción**. Si una falla (por ejemplo, el cliente no tiene datos fiscales completos), solo se deshace esa: no consume número de la serie y las demás se generan igual. `generarRecurrentes()` devuelve un `ResultadoGeneracion` con las facturas y los fallos. Al final, la tarea anota en la ejecución lo procesado y cada fallo (`registrarFallo()`), y el planificador la finaliza. El Administrador ve los fallos en el estado del sistema (CU-56).
 
 **Diagrama 2. Recuperación tras una caída.** Si el sistema se cae a mitad de la generación, al volver a arrancar el planificador encuentra la ejecución que quedó en curso, le registra el fallo y la finaliza. Después lanza una ejecución nueva, y `generarRecurrentes()` solo encuentra las configuraciones que se quedaron sin factura.
 
 **Decisiones**
 
-- **Sin duplicados.** La búsqueda excluye las configuraciones que ya tienen factura del mes, y además la base de datos impide guardar dos facturas del mismo mes para la misma configuración (FR-100). Repetir la generación es seguro.
+- **Sin duplicados.** La búsqueda excluye las configuraciones que ya tienen factura del mes, y además la base de datos impide guardar dos facturas del mismo mes para la misma configuración (`{único: configuración + periodoInicio}`, FR-100). Si aun así choca (dos ejecuciones a la vez), esa configuración se trata como un fallo más y no se duplica. Repetir la generación es seguro.
 - **Excepción sin prorrateo (FA-1).** Si se aprobó la excepción de CU-22, la configuración ya tiene aplicado `aplicarExcepcionSinProrrateo()` y el generador no prorratea. Se indica en una nota.
 - El resultado de cada ejecución lo ve el Administrador en el estado del sistema (CU-56).
 
@@ -143,6 +143,15 @@ La persona escribe su email y su credencial, y la interfaz llama a `ServicioAcce
 - **Diagrama 2. Credencial incorrecta.** Si el email no existe, solo registra el fallo. Si existe, suma un intento fallido (`registrarIntentoFallido()`); al quinto seguido, la cuenta queda bloqueada 15 minutos (A-07).
 - **Diagrama 3. Cuenta bloqueada.** No comprueba la credencial ni suma intentos. Registra el intento y responde hasta cuándo dura el bloqueo.
 
+| Condición (en este orden) | Respuesta | Efecto en los intentos | Auditoría | Diagrama |
+|---|---|---|---|---|
+| El email no existe | «Credenciales incorrectas» | Ninguno (no hay usuario) | `LOGIN_FALLIDO`, sin usuario | 2 |
+| Existe y `estaBloqueado(ahora)` | «Cuenta bloqueada hasta…» | Ninguno: no se comprueba la credencial | `LOGIN_BLOQUEADO` | 3 |
+| Existe, no bloqueado, credencial incorrecta | «Credenciales incorrectas» (la misma que sin email) | +1; al 5.º seguido, `bloqueadoHasta = ahora + 15 min` (A-07) | `LOGIN_FALLIDO` | 2 |
+| Existe, no bloqueado, credencial correcta | Acceso concedido y sesión | Vuelven a 0 | `LOGIN` | 1 |
+
+El bloqueo se levanta solo al pasar `bloqueadoHasta`, sin intervención. Una sesión abierta caduca a los 30 minutos sin actividad (A-06): `validarSesion()` la rechaza en la siguiente petición.
+
 **Decisiones**
 
 - **El mismo error si el email no existe y si la credencial no coincide,** para no revelar qué emails están dados de alta.
@@ -173,22 +182,23 @@ Si puede aprobar, `s.aprobar()` guarda el aprobador, el comentario y la fecha (p
 
 ## CU-34 y CU-35: Registrar el cobro de la pasarela y conciliar
 
-**CU-34. Cobro notificado por la pasarela.** No hay usuario ni sesión. El receptor de webhooks (vista 1 de la arquitectura) recibe el aviso de la pasarela, deja la `IdentidadSistema` en el `ContextoSeguridad` y entra por `ProxyCobros`, igual que el planificador. `ServicioCobros.registrarNotificacion()` solo conoce la interfaz `ReceptorNotificacionesPago`. `AdaptadorStripe` traduce el aviso de Stripe a un `MovimientoCobro` (patrón Adapter). El servicio busca en la base de datos un movimiento con el mismo origen e identificador externo:
+**CU-34. Cobro notificado por la pasarela.** No hay usuario ni sesión. El receptor de webhooks (`ReceptorWebhooks`, vista 1 de la arquitectura) recibe el aviso de la pasarela, deja la `IdentidadSistema` en el `ContextoSeguridad` y entra por `ProxyCobros`, igual que el planificador. `ServicioCobros.registrarNotificacion()` solo conoce la interfaz `ReceptorNotificacionesPago`. `AdaptadorStripe` traduce el aviso de Stripe a un `MovimientoCobro` (patrón Adapter). El servicio busca en la base de datos un movimiento con el mismo origen e identificador externo:
 
 - **Ya existe (FE-1):** el evento se ignora y no se contabiliza dos veces. La base de datos lo garantiza con `{único: origen + idExterno}`.
-- **Es nuevo:** se guarda (POST-1) y se intenta `conciliarAutomaticamente()`. Si la referencia identifica una sola factura, `m.aplicarA()` crea la `Conciliacion` por el importe que cabe en el saldo; si el cobro lo supera, la factura se marca con `marcarCobroExcesivo()` y el excedente queda en el movimiento (A-28, Q-12). Si la referencia falta o es ambigua, el movimiento queda en revisión para CU-35.
+- **Es nuevo:** se guarda (POST-1) y se intenta `conciliarAutomaticamente()`. Si la referencia identifica una sola factura, `m.aplicarA()` crea la `Conciliacion` por el importe que cabe en el saldo; si el cobro lo supera, `ServicioFacturacion.marcarCobroExcesivo()` marca la factura y el excedente queda en el movimiento (A-28, Q-12). Si la referencia falta o es ambigua, el movimiento queda en revisión para CU-35.
 
 **CU-35 (1). Conciliación manual.** El Administrador (PRE-3) abre la bandeja con `consultarBandejaConciliacion()`: movimientos pendientes, parciales o en revisión. Asocia un movimiento con una factura y un importe; `conciliarManualmente()` toma el usuario del `ContextoSeguridad`, comprueba el importe y la moneda, y `m.aplicarA()` crea la `Conciliacion` con quien la hizo. Si el importe es menor que el saldo, el pago queda parcial (FA-2).
 
 **CU-35 (2). Deshacer (FA-1).** `c.deshacer()` guarda la fecha y el motivo; la fila no se borra, así queda la traza. El importe vuelve a estar sin aplicar y el movimiento reaparece en la bandeja.
 
-En los tres casos, si el estado de cobro de la factura cambia, `recalcularEstadoCobro()` lo registra con su historial y emite «estado de cobro cambiado». `ServicioRecordatorios` (área 5) cancela los recordatorios si la factura queda pagada, o los mantiene sobre el saldo (RB-37).
+En los tres casos, si el estado de cobro de la factura cambia, `recalcularEstadoCobro()` pide a `ServicioFacturacion.registrarEstadoCobro()` que lo aplique y guarde el historial, y emite «estado de cobro cambiado». `ServicioRecordatorios` (área 5) cancela los recordatorios si la factura queda pagada, o los mantiene sobre el saldo (RB-37).
 
 **Decisiones**
 
 - **La pasarela también pasa por el proxy,** con la `IdentidadSistema` como solicitante: así la notificación queda en la auditoría como «Sistema» y la única entrada sin proxy sigue siendo el inicio de sesión (CU-48). La conciliación automática queda sin `realizadoPor`.
 - **Conciliar solo crea la `Conciliacion`.** Lo aplicado y lo sin aplicar del movimiento, y el saldo de la factura, son derivados: deshacer no tiene que recalcular nada guardado.
-- **Una conciliación por movimiento y factura** mientras no se deshaga (FR-87).
+- **Una conciliación por movimiento y factura** mientras no se deshaga (FR-87): un segundo intento de conciliar lo mismo lo rechaza el índice único parcial de `conciliacion`.
+- **El área 6 no modifica la factura.** Decide el estado de cobro, pero lo aplica el área 3, igual que el estado de envío en CU-27.
 
 ## CU-57 y CU-58: La API externa
 
@@ -206,12 +216,41 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 
 - **Hay motivo (FE-1):** `s.rechazar(motivo)` y responde `RECHAZADA`.
 - **No hay motivo:** el área 7 crea una tarea de revisión (`crearTarea()`), `s.validar(t)` la enlaza y responde `CORRECTA`. La baja la hace después una persona (CU-12 FA-1).
+- **Reintento:** antes de crear nada, la fachada busca una `SolicitudExterna` validada de baja del mismo consumidor y cliente cuya tarea siga sin completar. Si existe, responde `CORRECTA` con esa misma solicitud y solo registra la `LlamadaAPI`: un sistema externo que repite la petición porque no recibió la respuesta no genera una segunda tarea (FR-87).
 
 **Decisiones**
 
 - **La fachada recibe la credencial, no el consumidor.** Una credencial mala no tiene `ConsumidorAPI`, y aun así la llamada queda registrada.
 - **La API no da de baja a nadie.** Solo valida la petición y deja una tarea; la decisión sigue siendo de una persona.
 - **Las mismas reglas que la interfaz.** La API no duplica validaciones: llama a las operaciones de cada área por su proxy.
+
+## Variantes de un mismo caso de uso
+
+Cuando un caso de uso tiene varios diagramas, todos parten de la misma situación y se separan en un único punto de decisión. Lo que hay antes de ese punto es igual en todos.
+
+| Diagramas | Situación de partida común | Punto en que se separan | Variantes |
+|---|---|---|---|
+| CU-15 (1, 2) | Usuario operativo con el cliente en su cartera; factura en borrador | Comprobación del umbral (`requiereAprobacion(umbral)`) | 1: no lo supera → se emite. 2: lo supera → pendiente de aprobación y `solicitar()` al área 4 |
+| CU-17 (1, 2) | Planificador; `TareaProgramada` de facturación recurrente | Al arrancar, ¿hay una `EjecucionProceso` EN_CURSO del mismo tipo? | 1: no → generación normal. 2: sí → se cierra con fallo y se relanza; la búsqueda solo encuentra lo pendiente |
+| CU-19 (1, 2) | Factura original emitida | No es una alternativa: el 2 continúa al 1 cuando la rectificativa es un abono | 1: emitir la rectificativa. 2: el área 6 escucha «abono emitido» y recalcula el cobro |
+| CU-23 (1, 2) | Solicitud PENDIENTE; aprobador distinto del solicitante | Decisión del aprobador | 1: aprobar. 2: rechazar (la factura vuelve a borrador) |
+| CU-35 (1, 2) | Administrador en la bandeja de conciliación | Acción elegida | 1: conciliar un movimiento con una factura. 2: deshacer una conciliación vigente |
+| CU-48 (1, 2, 3) | Persona sin sesión que envía email y credencial | Búsqueda del usuario, `estaBloqueado()` y credencial, en ese orden (tabla de CU-48) | 1: acceso. 2: credencial incorrecta o email inexistente. 3: cuenta bloqueada |
+
+## Repetir sin duplicar (idempotencia)
+
+Varias operaciones pueden llegar dos veces: un doble clic, un reintento de la pasarela, una tarea que se relanza tras una caída o un sistema externo que no recibió la respuesta. La tabla dice qué mensaje o nota de cada secuencia lo muestra y qué lo garantiza.
+
+| Situación | Dónde se ve | Qué lo garantiza |
+|---|---|---|
+| Doble clic al emitir (CU-15 FE-1) | Nota final de `cu15_1` | `emitir()` solo actúa sobre un borrador: la segunda petición encuentra la factura ya emitida y no toma otro número (FR-87) |
+| Generación recurrente repetida o relanzada (CU-17) | Búsqueda de `cu17_1` («sin factura ese mes») y nota de la transacción; `cu17_2` | La búsqueda excluye lo ya facturado; `{único: configuración + periodoInicio}`; una transacción por configuración (FR-100, NFR-15) |
+| Reintento de un envío fallido (CU-28) | Nota final de `cu28` | `reintentarEnvio()` usa el mismo `Mensaje`: solo suma un intento; la factura no se duplica |
+| Aviso de la pasarela repetido (CU-34 FE-1) | `alt` «ya existe» de `cu34` | `{único: origen + idExterno}` en `MovimientoCobro` (FR-25, FR-87) |
+| Conciliar dos veces lo mismo (CU-35) | Nota tras guardar la conciliación en `cu35_1` | Índice único parcial `(movimiento, factura)` mientras no se deshaga (FR-87) |
+| Reintento de la API al pedir una baja (CU-58) | `alt` «ya existe s0» de `cu58` | Búsqueda de una solicitud validada del mismo consumidor y cliente con la tarea abierta |
+
+Qué de todo esto está además comprobado con pruebas automáticas se recoge en los escenarios de calidad de la arquitectura.
 
 ## Trazabilidad
 
@@ -220,8 +259,8 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 | `cu15_1_emitir_factura.puml` | CU-15 (flujo principal, FE-1 en nota) | `InterfazWeb`; `ProxyFacturacion` (RB-15, auditoría); `ServicioFacturacion` (orquesta); `GeneradorPuntual` (crea); `FacturaPuntual`, `LineaFactura`, `HistorialEstadoFactura`; `ConfiguracionGlobal` (umbral); `SerieFacturacion` (número, RB-01); `GestorDocumentos` (PDF) |
 | `cu15_2_emitir_requiere_aprobacion.puml` | CU-15 FA-3, CU-22 | Los anteriores y `ServicioAprobaciones` (área 4), que crea la `SolicitudExcepcion` |
 | `cu19_1_emitir_rectificativa.puml` | CU-19 (flujo principal, FE-1 y FA-1 en nota) | `ProxyFacturacion` (RB-21); `ServicioFacturacion`; `GeneradorRectificativa`; `FacturaRectificativa`; la factura original (`marcarRectificada()`); `GestorDocumentos` (PDF) |
-| `cu19_2_abono_recalculo_cobro.puml` | CU-19 (abono), A-27, RB-37 | `ServicioCobros` (área 6: escucha el abono, `calcularSaldoPendiente()`); la factura original (`registrarEstadoCobro()`, `marcarCobroExcesivo()`); `ServicioRecordatorios` (área 5, `alCambiarEstadoCobro()`) |
-| `cu17_1_generar_recurrentes.puml` | CU-17 (flujo principal; FA-1 en nota) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyFacturacion` (identidad de sistema); `ServicioFacturacion` (`generarRecurrentes()`, `emitir()`); `ConfiguracionRecurrente` (`seFactura()`, `importeVigente()`); `GeneradorRecurrente`; `FacturaRecurrente` (`aplicarProrrateo()`) |
+| `cu19_2_abono_recalculo_cobro.puml` | CU-19 (abono), A-27, RB-37 | `ServicioCobros` (área 6: escucha el abono, `calcularSaldoPendiente()`); `ServicioFacturacion` (área 3: `registrarEstadoCobro()`, `marcarCobroExcesivo()`) y la factura original; `ServicioRecordatorios` (área 5, `alCambiarEstadoCobro()`) |
+| `cu17_1_generar_recurrentes.puml` | CU-17 (flujo principal; FA-1 en nota) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyFacturacion` (identidad de sistema); `ServicioFacturacion` (`generarRecurrentes()`, `emitir()`); `ConfiguracionRecurrente` (`seFactura()`, `importeVigente()`); `GeneradorRecurrente`; `FacturaRecurrente` (`aplicarProrrateo()`); `ResultadoGeneracion` (facturas y fallos por configuración) |
 | `cu17_2_recuperacion_tras_caida.puml` | CU-17 (recuperación), FR-100, CU-56 | `Planificador` y `EjecucionProceso` (`registrarFallo()`, `finalizar()`); `TareaAutomatica`; `ProxyFacturacion`; `ServicioFacturacion` |
 | `cu27_enviar_factura.puml` | CU-27, RB-28, FR-09 | `ProxyEnvio`; `ServicioEnvio` (`enviarFactura()`); `Cliente` (`contactoFacturacion()`) y `Contacto` (`tieneConsentimiento()`) (área 1); `PlantillaComunicacion` (`generarTexto()`); `GestorDocumentos` (PDF); `Mensaje`; `AdaptadorCorreo` y `ServicioCorreoSimulado` (Adapter); `ServicioFacturacion` y `Factura` (`registrarEstadoEnvio()`) |
 | `cu28_gestionar_fallo_envio.puml` | CU-28 (FE-1 en nota), CU-03 (referencia), FR-80 | `ProxyEnvio`; `ServicioEnvio` (`consultarMensajes()`, `reintentarEnvio()`); `Mensaje` (`registrarIntento()`, `marcarEnviado()`, `marcarFallido()`); `AdaptadorCorreo`; `ServicioFacturacion` |
@@ -231,16 +270,17 @@ En todos los casos guarda una `LlamadaAPI` con el resultado (POST-1).
 | `cu22_proponer_excepcion_prorrateo.puml` | CU-22 (flujo principal; FE-1 en nota), RB-25 | `ProxyAprobaciones` (RB-15); `ServicioAprobaciones` (`solicitarExcepcionProrrateo()`); `ContextoSeguridad` (`solicitanteActual()`); `ConfiguracionRecurrente` (`calcularPrimeraCuota()`); `SolicitudExcepcion`; `ManejadorSolicitudesResueltas` y `ServicioNotificaciones` (área 7) |
 | `cu23_1_aprobar_solicitud.puml` | CU-23 (flujo principal, FE-1, FA-1), FR-74, RB-04 | `ProxyAprobaciones`; `ServicioAprobaciones` (`listarPendientes()`, `aprobar()`); `ContextoSeguridad`; `ConfiguracionGlobal` (umbral); `SolicitudExcepcion` (`aprobar()`); `ServicioFacturacion` (`alResolverSolicitud()`); `ConfiguracionRecurrente` (`aplicarExcepcionSinProrrateo()`); `ManejadorSolicitudesResueltas` |
 | `cu23_2_rechazar_solicitud.puml` | CU-23 FA-2, POST-2, CU-37 | `ProxyAprobaciones`; `ServicioAprobaciones` (`rechazar()`); `SolicitudExcepcion` (`rechazar()`); `ServicioFacturacion` (`alResolverSolicitud()`); `Factura` (`volverABorrador()`); `HistorialEstadoFactura`; `ManejadorSolicitudesResueltas` y `ServicioNotificaciones` (área 7) |
-| `cu34_registrar_cobro_pasarela.puml` | CU-34 (flujo principal, FE-1), A-28, NFR-27 | Receptor de webhooks; `ProxyCobros` (identidad de sistema); `ServicioCobros` (`registrarNotificacion()`, `conciliarAutomaticamente()`, `calcularSaldoPendiente()`, `recalcularEstadoCobro()`); `AdaptadorStripe` (`traducirNotificacion()`, Adapter); `MovimientoCobro` (`aplicarA()`, `marcarEnRevision()`); `Conciliacion`; `Factura` (`marcarCobroExcesivo()`, `registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
-| `cu35_1_conciliar_manualmente.puml` | CU-35 (flujo principal, FE-1, FA-2), FR-87, RB-37 | `ProxyCobros`; `ServicioCobros` (`consultarBandejaConciliacion()`, `conciliarManualmente()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `MovimientoCobro` (`aplicarA()`); `Conciliacion`; `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
-| `cu35_2_deshacer_conciliacion.puml` | CU-35 FA-1, RB-37 | `ProxyCobros`; `ServicioCobros` (`deshacerConciliacion()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `Conciliacion` (`deshacer()`); `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
+| `cu34_registrar_cobro_pasarela.puml` | CU-34 (flujo principal, FE-1), A-28, NFR-27 | `ReceptorWebhooks`; `ProxyCobros` (identidad de sistema); `ServicioCobros` (`registrarNotificacion()`, `conciliarAutomaticamente()`, `calcularSaldoPendiente()`, `recalcularEstadoCobro()`); `AdaptadorStripe` (`traducirNotificacion()`, Adapter); `MovimientoCobro` (`aplicarA()`, `marcarEnRevision()`); `Conciliacion`; `ServicioFacturacion` y `Factura` (`marcarCobroExcesivo()`, `registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
+| `cu35_1_conciliar_manualmente.puml` | CU-35 (flujo principal, FE-1, FA-2), FR-87, RB-37 | `ProxyCobros`; `ServicioCobros` (`consultarBandejaConciliacion()`, `conciliarManualmente()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `MovimientoCobro` (`aplicarA()`); `Conciliacion`; `ServicioFacturacion` y `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
+| `cu35_2_deshacer_conciliacion.puml` | CU-35 FA-1, RB-37 | `ProxyCobros`; `ServicioCobros` (`deshacerConciliacion()`, `recalcularEstadoCobro()`); `ContextoSeguridad`; `Conciliacion` (`deshacer()`); `ServicioFacturacion` y `Factura` (`registrarEstadoCobro()`); `ServicioRecordatorios` (área 5) |
 | `cu57_consultar_datos_api.puml` | CU-57 (flujo principal, FE-1, FE-2), POST-1, NFR-50 | `FachadaAPI` (Facade, `consultarDatos()`); `ConsumidorAPI` (`autenticar()`, `haAlcanzadoLimite()`); `LlamadaAPI`; `ContextoSeguridad` (`IdentidadSistema`); `ProxyFacturacion` y `ServicioFacturacion` (`consultarFacturas()`); `ProxyCobros` y `ServicioCobros` (`consultarSaldo()`); `DatosConsultaCliente` |
-| `cu58_enviar_solicitud_api.puml` | CU-58 (flujo principal, FE-1), CU-12 FA-1, RB-31 | `FachadaAPI` (`enviarSolicitud()`); `ConsumidorAPI`; `LlamadaAPI`; `ContextoSeguridad`; `ProxyRelacionComercial` y `ServicioRelacionComercial` (`comprobarBaja()`); `SolicitudExterna` (`rechazar()`, `validar()`); `ProxyNotificaciones` y `ServicioNotificaciones` (`crearTarea()`); `Tarea` |
-| `tarea_1_vencimientos.puml` | Transición «Pendiente → Vencida», CU-56 (fallo de la tarea) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyCobros` (identidad de sistema); `ServicioCobros` (`actualizarVencimientos()`); `Factura` (`registrarEstadoCobro()`) |
+| `cu58_enviar_solicitud_api.puml` | CU-58 (flujo principal, FE-1, reintento), CU-12 FA-1, RB-31, FR-87 | `FachadaAPI` (`enviarSolicitud()`, sin duplicar ante reintentos); `ConsumidorAPI`; `LlamadaAPI`; `ContextoSeguridad`; `ProxyRelacionComercial` y `ServicioRelacionComercial` (`comprobarBaja()`); `SolicitudExterna` (`rechazar()`, `validar()`); `ProxyNotificaciones` y `ServicioNotificaciones` (`crearTarea()`); `Tarea` |
+| `tarea_1_vencimientos.puml` | Transición «Pendiente → Vencida», CU-56 (fallo de la tarea) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyCobros` (identidad de sistema); `ServicioCobros` (`actualizarVencimientos()`); `ServicioFacturacion` y `Factura` (`registrarEstadoCobro()`) |
 | `tarea_2_impagos.puml` | UR-92, UR-93, CU-37 (alerta) | `Planificador`, `TareaAutomatica` y `EjecucionProceso` (área 10); `ProxyCobros`; `ServicioCobros` (`comprobarImpagos()`, `estaVencida()`, `consultarSaldo()`); `ConfiguracionGlobal` (límites); `ManejadorAlertasCobro` y `ServicioNotificaciones` (área 7) |
 
 ## Consistencia
 
 - **Con el diagrama de clases.** Los participantes y operaciones del dominio y de los servicios existen en los diagramas de clases con el mismo nombre y los mismos parámetros. `InterfazWeb` es un componente de la arquitectura, no una clase. Cada servicio tiene su proxy (`ProxyFacturacion`, `ProxyAprobaciones`, `ProxyEnvio`, `ProxyCobros`…), que implementa la misma interfaz que el servicio; el diagrama de clases del área 9 dibuja dos como ejemplo y nombra el resto. `GestorDocumentos` es infraestructura, con sus operaciones (`guardar()`, `generarPdf()`, `obtenerPdf()`) declaradas en los diagramas de las áreas 1 y 5. `comprobarCredencial()` (CU-48) es una operación privada de `ServicioAcceso`.
 - **Con la arquitectura.** Los participantes siguen las capas de la vista 1: la interfaz y la API entran por el proxy de permisos, el proxy llama al servicio del área, y el servicio usa el dominio, la configuración, el gestor de documentos y la persistencia. Los avisos en verde son los mismos que las flechas verdes de la vista 2.
+- **Comprobación automática.** Un script (`trabajo_interno/revision_contratos.py`) recorre los mensajes de todas las secuencias y comprueba que cada operación existe en la clase del participante con el mismo número y tipo de argumentos. El resultado y las correcciones están en el apartado «Contratos entre áreas» del diagrama de clases.
 - **Diferencia de nivel de abstracción.** Las secuencias no muestran el mecanismo de los eventos (Observer, Entrega 3) ni las clases de persistencia: el acceso a la base de datos se resume en un mensaje.

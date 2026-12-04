@@ -57,8 +57,8 @@ opt hay una ejecución a medias
   end
 
   autonumber stop
-  return facturas
-  return facturas
+  return resultado
+  return resultado
   autonumber resume
   T -> E2 ++ : registrarProcesado(cantidad : Integer)
   autonumber stop

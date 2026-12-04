@@ -9,6 +9,7 @@ skinparam sequenceArrowColor #A80036
 skinparam sequenceLifeLineBorderColor #A80036
 
 participant "__: ServicioCobros__" as SC
+participant "__: ServicioFacturacion__" as SF
 participant "__original : Factura__" as O
 participant "__: ServicioRecordatorios__" as SR
 
@@ -24,13 +25,23 @@ deactivate SC
 
 opt saldo pendiente ≤ 0
   opt original.estadoCobro ≠ PAGADA
-    SC -> O ++ : registrarEstadoCobro(estado = PAGADA, motivo : String)
+    SC -> SF ++ : registrarEstadoCobro(factura = original, estado = PAGADA, motivo : String)
+    SF -> O ++ : registrarEstadoCobro(estado = PAGADA, motivo : String)
+    autonumber stop
+    return
+    autonumber resume
+    SF ->o] : guardar original e historial en BD
     autonumber stop
     return
     autonumber resume
   end
   opt saldo pendiente < 0 (el abono supera el saldo)
-    SC -> O ++ : marcarCobroExcesivo(excesivo = true)
+    SC -> SF ++ : marcarCobroExcesivo(factura = original, excesivo = true)
+    SF -> O ++ : marcarCobroExcesivo(excesivo = true)
+    autonumber stop
+    return
+    autonumber resume
+    SF ->o] : guardar original en BD
     autonumber stop
     return
     autonumber resume
@@ -41,7 +52,6 @@ opt saldo pendiente ≤ 0
       pendiente de Q-12.
     end note
   end
-  SC ->o] : guardar original e historial en BD
   opt el estado de cobro ha cambiado
     SC -[#2E7D32]->> SR ++ : «estado de cobro cambiado»(original, PAGADA)
     SR -> SR : alCambiarEstadoCobro(factura : Factura, estado : EstadoCobro)

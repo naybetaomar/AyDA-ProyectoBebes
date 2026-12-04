@@ -22,7 +22,7 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 |---|---|---|
 | Interfaz web | Entrada y presentación de datos de los usuarios internos (Usuario operativo, Administrador, Superadministrador) | ProxyPermisos; ServicioAcceso (inicio de sesión) |
 | FachadaAPI (área 11) | Punto de entrada de los sistemas externos (CU-57, CU-58). Sus credenciales son distintas de las de la interfaz (NFR-50) | ProxyPermisos |
-| Receptor de webhooks | Recibe la notificación de pago de la pasarela | ProxyPermisos (con identidad de sistema) |
+| Receptor de webhooks (`ReceptorWebhooks`, área 6) | Recibe la notificación de pago de la pasarela | ProxyPermisos (con identidad de sistema) |
 | ServicioAcceso (área 9) | Inicio de sesión, sesiones y recuperación de contraseña (CU-48). No pasa por el proxy, porque todavía no hay solicitante. En cada petición valida la sesión y deja el usuario en el `ContextoSeguridad` | Interfaz web; Auditoría |
 | ProxyPermisos (área 9) | Único punto de entrada a los servicios: comprueba rol y cartera asignada (RB-15) y registra la acción. Hay un proxy por servicio, con la misma interfaz que el servicio real | Auditoría; servicios de aplicación |
 | Auditoría (`RegistroAuditoria`) | Conserva quién hizo qué y cuándo (NFR-03); nulo = acción del Sistema | ProxyPermisos |
@@ -33,7 +33,7 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 | ServicioEnvio / Recordatorios (área 5) | Envío de facturas y recordatorios de pago | ServicioFacturacion, ServicioClientes, ServicioCobros (¿vencida?); GestorDocumentos; adaptadores de correo y WhatsApp; ConfiguracionGlobal (calendario) |
 | ServicioCobros (área 6) | Registro de cobros, conciliación, saldo pendiente y bajas contables | ServicioFacturacion (estado de cobro); ServicioAprobaciones (bajas); adaptadores de Stripe y banco; avisa a ServicioEnvio y ServicioNotificaciones |
 | ServicioNotificaciones (área 7) | Notificaciones, alertas, tareas e incidencias | Recibe avisos de las áreas 4, 5 y 6 |
-| ServicioInformes (área 8) | Dashboard, informes y exportaciones | Lee cifras de ServicioFacturacion y ServicioCobros; GestorDocumentos (exportaciones) |
+| ServicioInformes (área 8) | Dashboard, informes y exportaciones | Lee cifras de ServicioFacturacion (`consultarFacturasPeriodo()`) y ServicioCobros (`consultarCobrosPeriodo()`), en DTO; GestorDocumentos (exportaciones) |
 | Dominio (compartido) | Entidades del modelo (diagramas de clases) | Usado por los servicios y por el acceso a datos |
 | Acceso a datos | Lectura y escritura de las entidades en la base de datos | PostgreSQL; Dominio |
 | PostgreSQL | Persistencia (esquema del E-R) | Acceso a datos |
@@ -78,7 +78,58 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 | Seguridad | Proxy único; credenciales de API separadas de las de usuario (NFR-50) |
 | Mantenibilidad | Capas, adaptadores y dependencias de lógica en un solo sentido (NFR-27) |
 | Disponibilidad | Recuperación tras una caída sin duplicar tareas (FR-100); copias probadas (NFR-11) |
+| Integridad ante repeticiones | Las operaciones que pueden llegar dos veces no duplican efectos (FR-87, NFR-15) |
 | Rendimiento | Tareas largas en segundo plano (FR-86); tareas habituales en menos de un minuto (NFR-40) |
+
+## Escenarios de calidad verificables
+
+La tabla anterior dice **cómo** se consigue cada atributo. Esta concreta **cuándo se cumple**: cada escenario tiene un estímulo, la respuesta esperada y una medida que se puede observar, y dice qué componente es responsable.
+
+La columna **Estado** distingue dos niveles:
+
+- **Diseñado:** está en los modelos (secuencias, clases, E-R o restricciones del script), pero no se ha ejecutado.
+- **Comprobado:** además hay una prueba automática que lo ejecuta sobre la demo (`demo_azure`, con el mismo script SQL de esta entrega) y pasa. Se indica el nombre de la prueba (fichero `database/tests/…`). Las 73 pruebas pasan.
+
+### Disponibilidad y recuperación
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-01 | El servidor se cae a mitad de la facturación recurrente → al arrancar, la ejecución pendiente se cierra con fallo y se relanza | 0 facturas duplicadas; todas las configuraciones activas del mes con una factura; la ejecución con el fallo queda visible en CU-56 | Planificador (`cu17_2`): busca la `EjecucionProceso` EN_CURSO, `registrarFallo()`, `finalizar()` y relanza | Diseñado. La demo no puede simular la caída: ejecuta cada generación dentro de una transacción |
+| EC-02 | Una cuota no se puede generar (datos fiscales incompletos) → se deshace solo esa y el resto sigue | Las demás configuraciones se facturan; esa no consume número de serie; el fallo queda anotado en la ejecución | `ServicioFacturacion` (una transacción por configuración) → `ResultadoGeneracion.fallos` → `registrarFallo()` (`cu17_1`) | **Comprobado:** *si una cuota falla, se deshace solo esa, se anota el fallo y las demás se generan* (`unitarias`) |
+| EC-03 | Se repite la generación del mismo mes → no se crea nada nuevo | 0 facturas nuevas en la segunda ejecución | Búsqueda «sin factura del mes» + `{único: configuración + periodoInicio}` (FR-100) | **Comprobado:** *el mes completo factura la tarifa del rango y no se duplica* (`unitarias`) |
+| EC-04 | La copia de seguridad se restaura en un entorno aparte → los datos coinciden | Restauración completa sin errores; registro en `RestauracionCopia` | `ServicioCopias`, almacenamiento separado (NFR-11, CU-53, CU-59) | Diseñado. En la demo la copia y la restauración son simuladas |
+| EC-05 | Se intenta arrancar un segundo planificador → no ejecuta tareas | Cada tarea se ejecuta una sola vez por periodo | Despliegue de una sola instancia; para escalar, bloqueo en BD | Diseñado (decisión de despliegue) |
+
+### Repetir sin duplicar (idempotencia)
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-06 | La pasarela envía el mismo aviso de pago varias veces, incluso a la vez → se contabiliza una vez | 1 `MovimientoCobro` y 1 cobro aplicado con 25 avisos iguales simultáneos (en la demo, 25 registros de cobro con el mismo identificador externo, porque la pasarela es simulada) | `ServicioCobros` (`cu34`): búsqueda + `{único: origen + idExterno}`; el choque en la BD se trata como duplicado | **Comprobado:** *25 pagos simultáneos con la misma clave de idempotencia cobran una sola vez* (`locas`); *el mismo movimiento dos veces no cobra dos veces* (`unitarias`) |
+| EC-07 | Doble clic (o 10 peticiones a la vez) al emitir una factura → una sola emisión | 1 número de serie asignado; ningún hueco en la serie | `emitir()` solo desde borrador, con la factura bloqueada (CU-15 FE-1, FR-87) | **Comprobado:** *10 emisiones simultáneas de la misma factura le dan un solo número*; *20 emisiones simultáneas dan números correlativos, únicos y sin huecos* (`locas`) |
+| EC-08 | 20 cobros distintos llegan a la vez para la misma factura → nunca se aplica más que el total | Suma aplicada ≤ total de la factura; el resto queda sin aplicar | `ServicioCobros`: bloquea la factura antes de calcular el saldo | **Comprobado:** *20 pagos simultáneos distintos nunca aplican más que el total de la factura* (`locas`) |
+| EC-09 | Se intenta conciliar dos veces el mismo movimiento con la misma factura → se rechaza el segundo | 1 conciliación vigente | Índice único parcial de `conciliacion` (`cu35_1`) | Diseñado. El índice está en el script que usa la demo, sin prueba específica |
+| EC-10 | Se reintenta un envío fallido → no se duplica la factura | El mismo `Mensaje` con un intento más; la numeración no cambia | `ServicioEnvio.reintentarEnvio()` (`cu28`) | Diseñado. La demo crea un mensaje nuevo en cada envío |
+| EC-11 | Un sistema externo repite una solicitud de baja → no se crea otra tarea | 1 `SolicitudExterna` validada y 1 tarea; 2 `LlamadaAPI` | `FachadaAPI` (`cu58`): busca una solicitud abierta del mismo consumidor y cliente | Diseñado. La demo no incluye la API externa |
+| EC-12 | Dos aprobadores resuelven la misma solicitud a la vez → solo cuenta una decisión | 1 resolución; la otra recibe un error | `ServicioAprobaciones`: solo se resuelve una solicitud PENDIENTE | **Comprobado:** *dos responsables aprobando y rechazando la misma solicitud a la vez: solo cuenta una decisión* (`locas`) |
+
+### Seguridad e integridad
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-13 | 5 credenciales incorrectas seguidas → la cuenta se bloquea 15 minutos, aunque luego se acierte, y se desbloquea sola | Respuesta «bloqueada» al 6.º intento; `bloqueadoHasta` = ahora + 15 min; las demás cuentas no se ven afectadas | `ServicioAcceso` y `Usuario.registrarIntentoFallido()` (`cu48_2`, `cu48_3`, A-07) | **Comprobado:** *fuerza bruta: 5 fallos bloquean la cuenta…*; *el bloqueo por fuerza bruta se levanta solo al pasar los 15 minutos* (`locas`) |
+| EC-14 | Una sesión pasa 30 minutos sin actividad → la siguiente petición se rechaza | Válida a los 29 min (y se renueva); rechazada a los 31 min | `ServicioAcceso.validarSesion()` en cada petición (A-06) | **Comprobado:** *una sesión caduca tras 30 minutos sin actividad y la actividad la renueva* (`locas`) |
+| EC-15 | Error de inicio de sesión con un email que no existe → la misma respuesta que con una credencial incorrecta | Respuestas idénticas | `ServicioAcceso` (`cu48_2`) | **Comprobado:** *los errores de inicio de sesión no revelan qué correos existen* (`locas`) |
+| EC-16 | Un rol sin permiso o un usuario fuera de su cartera llama a una operación → se deniega y queda registrado | 403 en todas las rutas protegidas para cada rol no autorizado; el intento en la auditoría | `ProxyPermisos` (RB-15) y `RegistroAuditoria` | **Comprobado:** *cada ruta protegida rechaza a los roles no autorizados con 403*; *los accesos denegados quedan en la auditoría*; *un operativo no ve clientes ni facturas fuera de su cartera* (`permisos`) |
+| EC-17 | Alguien intenta modificar una factura emitida o la auditoría, incluso saltándose la aplicación → la base de datos lo impide | 0 filas cambiadas | Restricciones y disparadores del script (RB-07, NFR-03) | **Comprobado:** *una factura emitida no se puede modificar*; *la auditoría no se modifica, no se borra y no se vacía* (`unitarias`) |
+| EC-18 | El mismo usuario intenta aprobar su propia solicitud → se rechaza | 0 aprobaciones | `SolicitudExcepcion.aprobar()` y restricción del script (cuatro ojos) | **Comprobado:** *una solicitud no la puede aprobar quien la pidió* (`unitarias`) |
+
+### Rendimiento
+
+| ID | Estímulo → respuesta esperada | Medida | Responsable y mecanismo | Estado |
+|---|---|---|---|---|
+| EC-19 | Un usuario emite una factura, crea un cliente o consulta un saldo → responde enseguida | < 1 minuto (NFR-40) | Servicios síncronos; lo largo va al planificador (FR-86) | Medido en la demo (local, a mano, no es una prueba automática): emitir, mediana 15 ms y máximo 56 ms; crear borrador 9 ms; saldo 4 ms; crear cliente 5 ms |
+
+**Lo que queda solo diseñado** (EC-01, EC-04, EC-05, EC-09, EC-10 y EC-11) depende de piezas que la demo no tiene (la API externa, el reenvío con el mismo mensaje, copias reales, varias instancias) o de una caída real del servidor. Son los candidatos a prueba en la Entrega 3.
 
 ## Trazabilidad
 
@@ -94,7 +145,7 @@ Cada servicio corresponde a un área funcional de nuestro sistema (áreas 1 a la
 | CU-15 FA-3, CU-22, CU-23 Aprobaciones | ServicioFacturacion solicita a ServicioAprobaciones, que avisa con «solicitud creada» a ServicioNotificaciones (los aprobadores); al resolverse, «solicitud resuelta» llega a ServicioFacturacion y ServicioNotificaciones (CU-37) |
 | CU-17 Facturación recurrente, CU-29 Recordatorios | Planificador → ProxyPermisos (identidad de sistema) → ServicioFacturacion / ServicioEnvio |
 | CU-27, CU-28 Envío de factura y fallo de envío | ServicioEnvio → ServicioFacturacion y ServicioClientes → adaptadores de correo y WhatsApp; el fallo se avisa a ServicioNotificaciones |
-| CU-34 Cobro notificado por la pasarela | Stripe → Receptor de webhooks → ProxyPermisos → ServicioCobros → AdaptadorStripe → Acceso a datos (FR-25, FR-87) |
+| CU-34 Cobro notificado por la pasarela | Stripe → Receptor de webhooks → ProxyPermisos → ServicioCobros → AdaptadorStripe → Acceso a datos; el estado de cobro lo aplica ServicioFacturacion (FR-25, FR-87) |
 | CU-35, CU-36 Conciliación y baja contable | ServicioCobros → ServicioFacturacion (estado de cobro); la baja pide su aprobación a ServicioAprobaciones |
 | CU-43 Exportar informes | ServicioInformes → ServicioFacturacion / ServicioCobros → GestorDocumentos (FR-95) |
 | CU-48 Acceso al sistema | Interfaz web → ServicioAcceso (sin proxy) → Sesion, ContextoSeguridad y Auditoría |

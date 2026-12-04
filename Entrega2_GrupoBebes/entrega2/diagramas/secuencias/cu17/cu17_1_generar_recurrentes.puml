@@ -54,15 +54,26 @@ loop para cada configuración c
     deactivate GR
     autonumber resume
     SF -> SF : emitir(f : Factura)
-    SF ->o] : guardar factura en BD
+    SF ->o] : guardar f y el avance de la serie en BD
+    note right of SF
+      **Una transacción por configuración.** Si la
+      generación o la emisión de c falla (datos fiscales
+      incompletos, periodo contable cerrado…) o la BD
+      rechaza la factura por duplicada {único: configuración
+      + periodoInicio}, se deshace solo la de c, sin consumir
+      número; c pasa a resultado.fallos y el bucle sigue.
+    end note
   end
 end
 
 autonumber stop
-return facturas
-return facturas
+return resultado
+return resultado
 autonumber resume
 T -> E : registrarProcesado(cantidad : Integer)
+loop para cada fallo de resultado.fallos
+  T -> E : registrarFallo(motivo : String, entidad : String)
+end
 autonumber stop
 T --> P
 deactivate T

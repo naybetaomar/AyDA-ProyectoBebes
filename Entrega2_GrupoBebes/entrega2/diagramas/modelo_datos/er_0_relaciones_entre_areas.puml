@@ -1,0 +1,57 @@
+@startuml er_0_relaciones_entre_areas
+title Modelo de datos — Vista general: relaciones entre áreas (claves foráneas que cruzan áreas)
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam ArrowColor #A80036
+skinparam ArrowFontSize 10
+left to right direction
+
+rectangle "**Área 1**\nClientes y contactos" as A1
+rectangle "**Área 2**\nRelación comercial" as A2
+rectangle "**Área 3**\nEmisión de facturas" as A3
+rectangle "**Área 4**\nAprobaciones y cierre" as A4
+rectangle "**Área 5**\nEnvío y comunicaciones" as A5
+rectangle "**Área 6**\nCobros y conciliación" as A6
+rectangle "**Área 7**\nNotificaciones y colaboración" as A7
+rectangle "**Área 8**\nInformes y contabilidad" as A8
+rectangle "**Área 9**\nUsuarios, seguridad y auditoría" as A9
+rectangle "**Área 10**\nConfiguración y sistema" as A10
+rectangle "**Área 11**\nAPI externa" as A11
+
+A1 --> A3 : documento.factura_id\nfactura_categoria.factura_id
+A2 --> A1 : relacion_comercial.cliente_id
+A3 --> A1 : factura.cliente_id
+A3 --> A2 : configuracion_recurrente.relacion_comercial_id
+A3 --> A4 : factura.periodo_contable_id
+A4 --> A3 : solicitud_excepcion.configuracion_recurrente_id\nsolicitud_excepcion.factura_id
+A5 --> A1 : mensaje.contacto_id
+A5 --> A3 : mensaje.factura_id
+A6 --> A3 : baja_contable.factura_id\nconciliacion.factura_id
+A6 --> A4 : baja_contable.solicitud_excepcion_id
+A7 --> A1 : comentario.cliente_id\nincidencia.cliente_id\nnotificacion.cliente_id\ntarea.cliente_id
+A7 --> A3 : comentario.factura_id\nincidencia.factura_id\nnotificacion.factura_id
+A8 --> A4 : paquete_contable.periodo_contable_id
+A9 --> A1 : asignacion_cliente.cliente_id\ndescarga_fichero.documento_id
+A9 --> A8 : descarga_fichero.exportacion_masiva_id
+A11 --> A1 : solicitud_externa.cliente_id
+A11 --> A7 : solicitud_externa.tarea_id
+
+note as N9
+  **Hacia el área 9 (usuario)** salen además las FK de «quién»:
+  realizado por, aprobador, solicitante, responsable, autor…
+  desde las áreas 2, 3, 4, 6, 7, 8, 10.
+  Más los campos de trazabilidad (creado_por, modificado_por)
+  de casi todas las tablas. No se dibujan para no tapar el resto.
+end note
+N9 .. A9
+note as N6
+  **Del cobro a la factura (área 6 → área 3)**
+  MOVIMIENTO_COBRO no apunta a FACTURA: las une CONCILIACION
+  (movimiento_cobro_id + factura_id), porque un movimiento puede
+  pagar varias facturas y una factura recibir varios movimientos.
+  Mismo evento externo una vez: {único: origen + id_externo}.
+  Una conciliación vigente por pareja: índice único parcial.
+  Importe aplicado ≤ saldo pendiente: ServicioCobros (cruza tablas).
+end note
+N6 .. A6
+@enduml
