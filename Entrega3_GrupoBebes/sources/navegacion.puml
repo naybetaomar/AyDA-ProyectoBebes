@@ -11,7 +11,7 @@ skinparam state {
 state "UI-01 Inicio de sesión" as UI01
 state "UI-02 Panel principal" as UI02
 state "Menú lateral\n(siempre visible)" as MENU #E8F1EC
-state "UI-03 Clientes\n(Administrador)" as UI03
+state "UI-03 Clientes\n(Administrador o Superadministrador)" as UI03
 state "UI-16 Mi cartera\n(Usuario operativo)" as UI16
 state "UI-04 Ficha del cliente" as UI04
 state "UI-05 Relación comercial\n(ventana)" as UI05
@@ -34,14 +34,14 @@ UI01 --> UI01 : Entrar [incorrectas] / «Credenciales incorrectas»
 UI01 --> UI01 : Entrar [5.º fallo o bloqueada] / «Cuenta bloqueada hasta…»
 UI02 --> MENU
 MENU --> UI02 : Dashboard
-MENU --> UI03 : Clientes [Administrador]
+MENU --> UI03 : Clientes [Administrador o Superadministrador]
 MENU --> UI16 : Clientes [Usuario operativo]
 MENU --> UI06 : Facturas
 MENU --> UI09 : Incidencias
-MENU --> UI11 : Aprobaciones [Administrador]
-MENU --> UI13 : Cobros [Administrador]
+MENU --> UI11 : Aprobaciones [Administrador o Superadministrador]
+MENU --> UI13 : Cobros [Administrador o Superadministrador]
 MENU --> UI12 : Mensajes
-MENU --> UI10 : Usuarios [Administrador]
+MENU --> UI10 : Usuarios [Administrador o Superadministrador]
 MENU --> UI14 : Configuración [Superadministrador]
 
 UI02 --> UI08 : Abrir (bandeja de trabajo)
@@ -51,8 +51,13 @@ UI16 --> UI04 : Seleccionar cliente [de su cartera]
 UI04 --> UI05 : Gestionar relación
 UI05 --> UI04 : Guardar [válida] / Cancelar
 UI05 --> UI05 : Guardar [datos no válidos] / error en el campo
-UI04 --> UI19 : Gestionar asignación [Administrador]
-UI19 --> UI04 : Enviar petición / Cancelar
+UI04 --> UI19 : Gestionar asignación [ya tiene responsable]
+UI03 --> UI19 : Reasignar clientes seleccionados
+UI10 --> UI19 : Reasignar cartera [tiene clientes]
+UI19 --> UI19 : Enviar petición [sin motivo] / error en el campo
+UI19 --> UI04 : Enviar petición [válida] / Cancelar\n(vuelve a la pantalla de origen)
+UI19 --> UI03 : Enviar petición [válida] / Cancelar
+UI19 --> UI10 : Enviar petición [válida] / Cancelar
 UI04 --> UI07 : Nueva factura
 UI06 --> UI07 : Nueva factura
 UI07 --> UI06 : Crear borrador [válido] / Cancelar
@@ -66,7 +71,9 @@ UI11 --> UI08 : Ver factura
 UI12 --> UI12 : Reintentar [mensaje fallido]
 UI13 --> UI08 : Ver factura
 UI13 --> UI17 : Devolver [importe sin aplicar]
-UI17 --> UI13 : Devolver / Cancelar
+UI17 --> UI17 : Devolver [sin motivo o supera lo sin aplicar] / error en el campo
+UI17 --> UI13 : Devolver [válida] / devolución ejecutada o fallida (alerta)
+UI17 --> UI13 : Cancelar
 UI10 --> UI10 : Cambiar rol [sin pendientes] /\naviso [tiene clientes, tareas o incidencias]
 UI10 --> UI18 : Ceder superadministración [Superadministrador]
 UI18 --> UI01 : Confirmar [elige «Dejar la aplicación»]

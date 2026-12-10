@@ -1,7 +1,7 @@
 # Diseño de la interfaz gráfica
-**Equipo:** Bebés · **Versión:** borrador 0.1 (10/12/2026)
+**Equipo:** Bebés · **Versión:** borrador 0.2 (10/12/2026)
 
-> **Estado del borrador.** Ya están el contexto de uso, el catálogo de pantallas, el modelo de navegación, la coherencia con el diseño y la revisión. Las fichas de cada pantalla (apartado 4) y las decisiones de usabilidad (apartado 5) se completarán cuando los bocetos de Figma incorporen las decisiones del cliente del 09/12 (ver apartado 7).
+> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen ya el comportamiento acordado con el cliente el 09/12; lo que los bocetos de Figma aún no recogen está marcado como **(pendiente en el boceto)** y resumido en el apartado 7. Cuando el grupo actualice los bocetos y dibuje UI-17, UI-18 y UI-19, solo habrá que revisar las imágenes y los nombres de los botones.
 
 ## 1. Contexto de uso
 
@@ -42,7 +42,7 @@ Los bocetos están en `../prototipos/boceto_figma/` (SVG) y `../prototipos/bocet
 | UI-16 | Mi cartera | Usuario operativo | CU-02, CU-39 (RB-15) | Ver solo los clientes asignados | `16_clientes_operativo` |
 | UI-17 | Devolver excedente (ventana en UI-13) | Administrador | CU-35 FA-3 (RB-40) | Devolver lo cobrado de más por el mismo medio de pago | *Pendiente de boceto* |
 | UI-18 | Ceder superadministración (formulario en UI-10) | Superadministrador | CU-49 FA-2 (RB-39, RB-42) | Elegir al sustituto y qué hace él después | *Pendiente de boceto* |
-| UI-19 | Solicitar reasignación (ventana en UI-04 o UI-03) | Administrador | CU-50 FA-1 (RB-41) | Pedir que uno o varios clientes pasen a otro usuario; se resuelve en UI-11 | *Pendiente de boceto* |
+| UI-19 | Solicitar reasignación (ventana en UI-04, UI-03 o UI-10) | Administrador | CU-50 FA-1 (RB-41) | Pedir que uno o varios clientes pasen a otro usuario; se resuelve en UI-11 | *Pendiente de boceto* |
 
 Los casos de uso sin pantalla propia en esta versión son los de configuración avanzada (CU-14, CU-30, CU-38), informes (CU-43, CU-44, CU-46, CU-47), importaciones (CU-05, CU-06), privacidad (CU-09) y copias (CU-53, CU-59). Se acceden desde Configuración o desde las acciones de la ficha y quedan como trabajo siguiente.
 
@@ -60,19 +60,462 @@ Fuente: `../sources/navegacion.puml`.
 
 ## 4. Especificación de pantallas
 
-*Se completará con los bocetos definitivos.* Para cada pantalla habrá una ficha con el formato de la plantilla: actores, requisitos, acceso, objetivo, boceto, tabla de elementos (datos, acción, validación) y tabla de situaciones (éxito, error, cancelación).
+Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (escritorio; la versión móvil tiene el mismo nombre con `_movil`). Donde el boceto todavía no recoge una decisión del cliente del 09/12, la ficha describe ya el comportamiento correcto y lo marca con **(pendiente en el boceto)**; el apartado 7 resume esos cambios. Comportamiento común a todas las pantallas:
+
+- **Permisos:** el menú y los botones solo aparecen a quien puede usarlos; aun así, el servidor vuelve a comprobarlo (PD-04). Una acción denegada muestra «Tu rol no permite realizar esta acción» y no cambia nada.
+- **Mensajes:** los errores de validación aparecen junto al campo y la pantalla no cambia; el resultado de una acción, en un aviso breve en la esquina inferior derecha.
+- **Sesión caducada** (30 minutos sin actividad, A-06): cualquier acción lleva a UI-01 con el aviso «La sesión ha caducado».
+
+### UI-01 — Inicio de sesión
+- Actor(es): todos (usuarios con cuenta; no hay autorregistro).
+- Requisitos y casos de uso: CU-48 (FA-1, FE-1 a FE-4); FR-36, FR-38, NFR-49, A-06, A-07, A-18.
+- Acceso: al abrir la aplicación sin sesión, al cerrar sesión o al caducar la sesión.
+- Objetivo: entrar con correo y contraseña, o recuperar la contraseña.
+
+**Boceto:** ![Inicio de sesión](../prototipos/boceto_figma/01_inicio_sesion.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Correo | Correo corporativo | — | Obligatorio; formato de correo |
+| Contraseña | Contraseña (oculta) | — | Obligatoria |
+| Entrar | — | Autentica y abre UI-02 | Mensaje de error bajo el formulario |
+| ¿Has olvidado la contraseña? **(pendiente en el boceto)** | Correo | Envía un enlace de recuperación válido 24 horas | «Si el correo existe, recibirás un enlace» (no revela si existe) |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Se abre la sesión | UI-02 |
+| Credenciales incorrectas | «Correo o contraseña incorrectos», sin indicar cuál falla | UI-01 |
+| 5.º fallo o cuenta bloqueada | «Cuenta bloqueada hasta las HH:MM» (15 minutos) | UI-01; esperar o recuperar la contraseña |
+| Usuario desactivado | «Tu cuenta está desactivada» | UI-01; contactar con un Administrador |
+| Enlace de recuperación caducado | «El enlace ha caducado; solicita otro» | UI-01 |
+
+### UI-02 — Panel principal
+- Actor(es): todos; el contenido depende del rol (un Usuario operativo solo ve lo de su cartera, RB-15).
+- Requisitos y casos de uso: CU-37, CU-42, CU-45, CU-39; FR-28, FR-31.
+- Acceso: tras iniciar sesión, o desde «Dashboard» en el menú.
+- Objetivo: ver lo pendiente y las cifras del mes, e ir directamente a lo que hay que atender.
+
+**Boceto:** ![Panel principal](../prototipos/boceto_figma/02_dashboard_escritorio.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Buscador (cabecera) | Texto: cliente, NIF o número de factura | Muestra coincidencias; abre UI-04 o UI-08 | «Sin resultados» |
+| Búsquedas guardadas | Filtros guardados por el usuario | Aplica el filtro en UI-03 o UI-06 | — |
+| Bandeja de trabajo | Tareas, avisos y alertas, por prioridad | Abre el elemento (UI-08, UI-11, UI-04); marcar como leído o resuelto | Contador de pendientes; desaparece al resolverse |
+| Indicadores del mes | Facturado, cobrado, pendiente, vencido | — | Cada cifra indica de dónde sale |
+| Objetivos | Objetivo mensual y avance | — | Barra de progreso con texto |
+| Últimas facturas | Fecha, número, cliente, estado, total | Abre UI-08 | Estado como etiqueta con texto |
+| Exportar | — | Descarga las cifras en CSV o PDF | Aviso al terminar la descarga |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Panel con los datos actualizados | — |
+| Sin pendientes | «No tienes nada pendiente» en la bandeja | — |
+| El elemento ya lo resolvió otro usuario | Aviso y la bandeja se actualiza | UI-02 |
+
+### UI-03 — Clientes
+- Actor(es): Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-02, CU-39, CU-01, CU-07, CU-50; FR-01.
+- Acceso: menú «Clientes» (para un Usuario operativo abre UI-16).
+- Objetivo: localizar cualquier cliente, crear uno y gestionar delegaciones y reasignaciones.
+
+**Boceto:** ![Clientes](../prototipos/boceto_figma/03_clientes.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Tabla de clientes | Empresa (país y moneda), NIF, contacto, estado, saldo pendiente; ordenada por saldo | Pulsar una fila abre UI-04 | Estado como etiqueta con texto |
+| Filtros | Estado, país, responsable, con saldo | Filtra la tabla; los filtros activos se ven como etiquetas que se pueden quitar **(pendiente en el boceto)** | — |
+| Nuevo cliente | País, NIF, moneda, razón social, dirección, contacto | Abre el formulario de alta (CU-01) | Errores por campo; aviso de posible duplicado (A-10); resumen de lo que falta para facturar |
+| Selección de filas + Reasignar **(pendiente en el boceto)** | Clientes elegidos | Abre UI-19 | — |
+| Delegaciones | Titular, suplente, fecha de fin | Crea la delegación (CU-50) | La fecha de fin es obligatoria y no puede ser pasada |
+| Anterior / Siguiente | — | Paginación | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito (alta) | «Cliente registrado» | UI-04 del cliente nuevo |
+| Posible duplicado | Muestra el cliente parecido y ofrece abrirlo | UI-04 del existente o seguir con el alta |
+| Datos no válidos | Error junto al campo | Formulario abierto |
+| Cancelación | Cierra el formulario sin guardar | UI-03 |
+
+### UI-04 — Ficha del cliente
+- Actor(es): Usuario operativo (solo clientes de su cartera o delegados), Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-02, CU-03, CU-08, CU-11, CU-12, CU-13, CU-41, CU-50; FR-01, FR-15, FR-16, FR-57, RB-15.
+- Acceso: desde UI-03, UI-16, el buscador o la miga de pan de UI-08.
+- Objetivo: ver todo lo del cliente y actuar sobre él.
+
+**Boceto:** ![Ficha del cliente](../prototipos/boceto_figma/04_ficha_cliente.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Datos de facturación | Razón social, NIF, país, moneda, dirección | Editar | Errores por campo |
+| Contactos | Nombre, correo, teléfono, idioma, canal, consentimientos, contacto de facturación | Nuevo / editar / eliminar (CU-03) | No se puede eliminar el único contacto de facturación |
+| Relación comercial | Plan, fecha de inicio, condiciones, responsable, estado (activo, pausado, pendiente de activación) | «Gestionar relación» abre UI-05 | — |
+| Facturas del cliente | Número, emisión, estado, total; saldo pendiente | Abre UI-08; «Nueva factura» abre UI-07 con el cliente elegido | — |
+| Acciones | Pausar / reactivar, etiquetas, comentarios, asignación | Asignar (sin responsable) o abrir UI-19 (con responsable, **pendiente en el boceto**) | Solo Administrador para la asignación |
+| Zona de riesgo · Solicitar baja | Motivo y fecha | Pide **confirmación** y da de baja (CU-12) | El texto del boceto dice que requiere aprobación: hay que corregirlo (apartado 7) |
+| Índice de secciones **(pendiente en el boceto)** | Datos, contactos, relación, facturas, acciones | Salta a la sección | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Cambios guardados con aviso | UI-04 |
+| Cliente fuera de la cartera | «Este cliente no pertenece a tu cartera asignada» | UI-16 |
+| Conflicto de edición (otro usuario lo cambió) | Aviso y se recargan los datos | UI-04 |
+| Cancelación de la baja | No cambia nada | UI-04 |
+
+### UI-05 — Relación comercial (ventana)
+- Actor(es): quien tenga acceso al cliente; la facturación recurrente, solo Administrador.
+- Requisitos y casos de uso: CU-10, CU-11, CU-17; FR-03, FR-07, RB-02, A-01.
+- Acceso: «Gestionar relación» en UI-04.
+- Objetivo: crear o modificar el plan, la fecha de inicio, las condiciones y la recurrencia.
+
+**Boceto:** ![Relación comercial](../prototipos/boceto_figma/05_relacion_comercial.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Fecha de inicio | Fecha | — | Obligatoria. Si es futura: «el cliente quedará pendiente de activación». Si no es día 1: «la primera factura se prorrateará» |
+| Plan (rango de facturación) | Rango y precio mensual | — | Obligatorio |
+| Condiciones de pago | Días de vencimiento | — | Número positivo |
+| Facturación recurrente (Administrador) | Importe mensual; activa; excepción sin prorrateo | Muestra la vista previa de la primera factura | La excepción al prorrateo se envía a aprobación |
+| Guardar relación / Cancelar | — | Guarda y vuelve a UI-04 / vuelve sin cambios | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Relación guardada» | UI-04 |
+| Datos no válidos | Error junto al campo | UI-05 |
+| Relación sin aprobar (recurrencia) | «La relación aún no está aprobada» | UI-05 |
+| Cancelación | Sin cambios | UI-04 |
+
+### UI-06 — Facturas
+- Actor(es): Usuario operativo (su cartera), Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-33, CU-39, CU-43, CU-16; RB-15.
+- Acceso: menú «Facturas».
+- Objetivo: localizar facturas por estado y abrirlas.
+
+**Boceto:** ![Facturas](../prototipos/boceto_figma/06_facturas.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Pestañas por estado | Todas, borradores, pendientes, vencidas, pagadas | Filtro rápido | Contador en cada pestaña |
+| Grupos por mes **(pendiente en el boceto)** | Mes de emisión: nº de facturas, importe y vencidas; grupo «Sin emitir» | Plegar / desplegar; el mes actual empieza abierto | — |
+| Filtros **(pendiente en el boceto)** | Cliente, fechas, importe, estado de envío, en disputa, responsable | Filtra; etiquetas que se pueden quitar | — |
+| Tabla | Número, cliente, emisión, estado documental, estado de cobro, total; avisos «cobro excesivo» y «en disputa» | Abre UI-08 | Estados como etiquetas con texto |
+| Nueva factura | — | Abre UI-07 | — |
+| Exportar | Filtro actual | Descarga CSV o PDF | Aviso al terminar |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Lista filtrada | — |
+| Sin resultados | «No hay facturas con estos filtros» y botón para quitarlos | UI-06 |
+
+### UI-07 — Nueva factura (panel lateral)
+- Actor(es): quien tenga acceso al cliente.
+- Requisitos y casos de uso: CU-15, CU-16, CU-22; FR-04, FR-11, FR-14, RB-04, RB-25.
+- Acceso: «Nueva factura» en UI-06 o UI-04.
+- Objetivo: crear un borrador con sus líneas y saber antes de crearlo si necesitará aprobación.
+
+**Boceto:** ![Nueva factura](../prototipos/boceto_figma/07_factura_nueva.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Cliente | Cliente (solo los de su cartera, para un Usuario operativo) | — | Obligatorio; bloquea si faltan datos fiscales |
+| Líneas | Concepto, cantidad, precio, IVA, descuento | Añadir / quitar líneas; total calculado al momento | Cantidad y precio positivos; impuesto configurado |
+| Aviso de aprobación | Umbral vigente | Aparece si el total supera el **importe máximo** o el descuento supera el **porcentaje máximo** (Q-01) | El aviso con los dos límites está **pendiente en el boceto** |
+| Modificación manual / Motivo | Texto | La factura pasará a revisión | El motivo es obligatorio si hay excepción |
+| Crear borrador / Cancelar | — | Guarda el borrador (autoguardado durante la edición) / cierra | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Borrador creado» | UI-06 (borrador en la lista) |
+| Supera el umbral o lleva excepción | «Queda pendiente de aprobación» | UI-06; la solicitud aparece en UI-11 |
+| Faltan datos fiscales | «Completa los datos fiscales del cliente» | Enlace a UI-04 |
+| Doble clic | Se crea un solo borrador | UI-06 |
+| Cancelación | Cierra sin guardar | Pantalla de origen |
+
+### UI-08 — Detalle de factura y acciones
+- Actor(es): quien tenga acceso al cliente; rectificar, disputa y baja contable, solo Administrador o Superadministrador.
+- Requisitos y casos de uso: CU-27, CU-19, CU-31, CU-33, CU-36, CU-41, CU-51; FR-20, FR-23, FR-24, FR-52, RB-11.
+- Acceso: desde UI-06, UI-02, UI-04, UI-11 o UI-13.
+- Objetivo: consultar una factura y actuar sobre ella según su estado.
+
+**Boceto:** ![Detalle de factura](../prototipos/boceto_figma/08_factura_detalle.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Resumen | Número, cliente, fechas, líneas, totales, estados documental, de cobro y de envío | — | Etiquetas con texto |
+| Emitir (borrador) | — | Pide confirmación indicando que **no se podrá modificar** | Errores si faltan datos |
+| Descargar PDF | — | Descarga el PDF emitido | Aviso si el PDF no supera la verificación de su hash |
+| Enviar | — | Envía por el canal y en el idioma del contacto (CU-27) | «Enviada» o «No se pudo enviar: motivo» |
+| Ver saldo | Total, cobrado, rectificativas, pendiente | — | Cada cifra con su origen |
+| Más acciones ▾ | Rectificar (motivo), marcar en disputa, baja contable (motivo) | Según el estado de la factura (PD-07) | Las acciones no permitidas en el estado no aparecen |
+| Comentarios | Texto; restringido | Añadir comentario (CU-41) | Autor y fecha |
+| Índice de secciones **(pendiente en el boceto)** | Resumen, líneas, envíos, cobros, comentarios | Salta a la sección | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Aviso con el resultado; los estados se actualizan | UI-08 |
+| Acción no permitida en su estado | «No se puede … una factura en estado …» | UI-08 |
+| Fallo de envío | Estado «fallo de envío»; se abre una incidencia | UI-12 para reintentar |
+| Rectificativa sobre el umbral | Pasa a aprobación | UI-11 |
+| Cancelación de una confirmación | Sin cambios | UI-08 |
+
+### UI-09 — Incidencias
+- Actor(es): Usuario operativo (su cartera), Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-40, CU-41, CU-28; FR-94.
+- Acceso: menú «Incidencias», la bandeja de UI-02 o una factura con fallo de envío.
+- Objetivo: seguir y cerrar las incidencias de facturación, cobro y envío.
+
+**Boceto:** ![Incidencias](../prototipos/boceto_figma/09_incidencias.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Tabla | Tipo, descripción, cliente/factura, responsable, estado, envío | Abre el cliente o la factura | Estado con texto |
+| Nueva incidencia | Tipo, prioridad, descripción, cliente, factura | Crea la incidencia | Descripción obligatoria |
+| Comentarios | Texto; restringido | Añadir comentario | Autor y fecha |
+| Pausar recordatorios (Administrador o Superadministrador) | — | Pausa los recordatorios de las facturas afectadas mientras está abierta | Solo para esos roles (RB-22) |
+| Cerrar | — | Cierra la incidencia | Pide confirmación |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Incidencia creada» / «cerrada» | UI-09 |
+| Datos no válidos | Error junto al campo | Formulario abierto |
+| Cancelación | Sin cambios | UI-09 |
+
+### UI-10 — Usuarios
+- Actor(es): Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-49 (FA-1, FA-2, FE-1 a FE-4), CU-50 FA-1; FR-37, FR-110, RB-38, RB-39, RB-42.
+- Acceso: menú «Usuarios».
+- Objetivo: invitar, cambiar el rol y desactivar usuarios.
+
+**Boceto:** ![Usuarios](../prototipos/boceto_figma/10_usuarios.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Tabla | Usuario, correo, rol, estado | — | Estado con texto |
+| Columna «A su nombre» **(pendiente en el boceto)** | Clientes, tareas e incidencias abiertas | — | Avisa antes de intentar cambiar el rol |
+| Nuevo usuario | Nombre, correo, rol (Usuario operativo o Administrador) | Envía la invitación | Correo único; no se puede crear un Superadministrador |
+| Cambiar rol | Nuevo rol | Cambia el rol | Bloqueado si tiene pendientes (RB-42), si es uno mismo o si es el Superadministrador |
+| Reasignar cartera **(pendiente en el boceto)** | — | Abre UI-19 con todos sus clientes | Solo si tiene clientes |
+| Desactivar | — | Pide confirmación y bloquea el acceso | El Superadministrador no se desactiva |
+| Ceder mi rol (fila propia del Superadministrador) | — | Abre UI-18 | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Rol actualizado» / «Usuario creado» / «Usuario desactivado» | UI-10 |
+| Pendientes sin cerrar | «X tiene N tareas, N incidencias, N clientes: ciérralas o reasígnalas antes» | UI-10; Reasignar cartera (UI-19) |
+| Correo repetido | «Ya existe un usuario con ese correo» | Formulario abierto |
+| Cancelación | Sin cambios | UI-10 |
+
+### UI-11 — Aprobaciones
+- Actor(es): Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-23, CU-24, CU-50 FA-1; FR-11, FR-74, RB-04, RB-41.
+- Acceso: menú «Aprobaciones» o la bandeja de UI-02.
+- Objetivo: resolver lo pendiente y consultar las solicitudes propias.
+
+**Boceto:** ![Aprobaciones](../prototipos/boceto_figma/11_aprobaciones.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Solicitudes pendientes | Tipo, cliente, importe, umbral, motivo, solicitante | Aprobar / Rechazar; ver factura (UI-08) | Rechazar exige comentario |
+| Selección + Aprobar seleccionadas | Varias solicitudes | Aprueba en lote | Excluye las propias |
+| Reasignaciones **(pendiente en el boceto)** | Clientes, de quién a quién, motivo, solicitante | Aprobar / Rechazar | Quien la pidió ve «Esperando a otro Administrador» en lugar de los botones |
+| Mis solicitudes | Tipo, importe, estado, comentario del aprobador | Reenviar una rechazada | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Solicitud aprobada / rechazada»; se avisa al solicitante | UI-11 |
+| Propia solicitud | No aparecen los botones (salvo el Superadministrador, Q-11) | — |
+| Ya resuelta por otro | «La solicitud ya está resuelta» | UI-11 actualizada |
+| Rechazo sin comentario | «El comentario es obligatorio al rechazar» | UI-11 |
+
+### UI-12 — Mensajes
+- Actor(es): Usuario operativo (su cartera), Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-32, CU-28; FR-21, RB-43.
+- Acceso: menú «Mensajes» o desde una factura con fallo de envío.
+- Objetivo: comprobar la entrega de cada envío y reintentar los fallidos.
+
+**Boceto:** ![Mensajes](../prototipos/boceto_figma/12_mensajes.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Tabla | Factura, cliente, canal, destinatario, estado, fecha | Abre UI-08 | Estado con texto; motivo del fallo |
+| Reintento automático **(pendiente en el boceto)** | «Reintento 2 de 3 · próximo a las HH:MM» | — | Al agotarse, alerta en UI-02 |
+| Reintentar | — | Reenvía la misma factura, sin numeración nueva | «Reenviada» o nuevo motivo |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | El estado pasa a «enviado» | UI-12 |
+| Vuelve a fallar | Motivo actualizado y la incidencia sigue abierta | Corregir el contacto en UI-04 |
+
+### UI-13 — Cobros
+- Actor(es): Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-35 (FA-1, FA-2, FA-3), CU-34, CU-33; FR-26, FR-27, RB-40, A-28.
+- Acceso: menú «Cobros».
+- Objetivo: conciliar los movimientos con sus facturas y tratar lo cobrado de más.
+
+**Boceto:** ![Cobros](../prototipos/boceto_figma/13_cobros.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Tabla de movimientos | Movimiento, origen (pasarela o banco), importe, factura, cliente, estado | Ver factura (UI-08) | Estado con texto |
+| Conciliar | Factura | Asocia el movimiento | Solo se aplica hasta el saldo; el resto queda sin aplicar |
+| Deshacer | — | Deshace la conciliación | Pide confirmación |
+| Importe sin aplicar **(pendiente en el boceto)** | Lo que sobra del cobro | — | Señalado como «cobro excesivo» |
+| Devolver **(pendiente en el boceto)** | — | Abre UI-17 | Solo si hay importe sin aplicar |
+| Devoluciones del movimiento **(pendiente en el boceto)** | Importe, estado, referencia | — | «Devuelto … · referencia» o «Devolución fallida» |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Cobro conciliado» / «Conciliación deshecha» | UI-13 |
+| Referencia ambigua | Aviso para elegir la factura a mano | UI-13 |
+| Cancelación | Sin cambios | UI-13 |
+
+### UI-14 — Configuración
+- Actor(es): Superadministrador.
+- Requisitos y casos de uso: CU-54 (FA-1), CU-21, CU-25, CU-26, CU-52, CU-55; FR-103, RB-46, Q-01.
+- Acceso: menú «Configuración».
+- Objetivo: cambiar los parámetros globales, cerrar periodos y consultar la auditoría.
+
+**Boceto:** ![Configuración](../prototipos/boceto_figma/14_configuracion.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Aprobaciones | Umbral: importe máximo y **porcentaje máximo de descuento (pendiente en el boceto)** | — | Valores positivos; se pide aprobación al superar cualquiera de los dos |
+| Numeración de facturas | Prefijo, próximo número, serie activa | — | Vista previa de la siguiente factura |
+| Alertas | Días hasta vencida, deuda máxima, fallos de envío antes de avisar, días sin atender | — | Números positivos |
+| Reintentos y conservación **(pendiente en el boceto)** | Reintentos de envío; plazos de conservación (RB-45) | — | — |
+| Guardar cambios | — | Aplica desde ese momento, sin afectar a lo anterior (RB-46) | «Configuración guardada»; queda el historial |
+| Periodos contables | Mes | Cerrar / reabrir con motivo | Reabrir pide motivo y queda auditado |
+| Auditoría | Usuario, fecha, tipo, objeto | Filtrar, ver detalle, exportar CSV | Solo lectura |
+| Herramientas de demostración | — | Lanzan tareas programadas a mano | Solo en la demo |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Configuración guardada» | UI-14 |
+| Valor no válido | Error junto al campo | UI-14 |
+
+### UI-15 — Cambiar de cuenta (ventana)
+- Actor(es): todos.
+- Requisitos y casos de uso: CU-48.
+- Acceso: el nombre del usuario en la cabecera.
+- Objetivo: cambiar de usuario volviendo a autenticarse, o cerrar la sesión.
+
+**Boceto:** ![Cambiar de cuenta](../prototipos/boceto_figma/15_cambiar_cuenta.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Lista de cuentas | Nombre y rol | Elegir una | — |
+| Contraseña de la cuenta elegida | Contraseña | Entrar | Mismas reglas que UI-01 |
+| Cerrar sesión | — | Cierra la sesión actual | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Entra con la nueva cuenta y cierra la anterior en el servidor | UI-02 |
+| Contraseña incorrecta | Error; sigue con la sesión actual | UI-15 |
+| Cancelación | Sin cambios | Pantalla de origen |
+
+### UI-16 — Mi cartera
+- Actor(es): Usuario operativo.
+- Requisitos y casos de uso: CU-02, CU-39, CU-01; RB-15.
+- Acceso: menú «Clientes» con el rol de Usuario operativo.
+- Objetivo: ver y abrir solo los clientes asignados o delegados.
+
+**Boceto:** ![Mi cartera](../prototipos/boceto_figma/16_clientes_operativo.svg)
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Tabla | Empresa, NIF, contacto, estado, saldo pendiente; los delegados, señalados | Abre UI-04 | — |
+| Nuevo cliente | Igual que en UI-03 | Alta (CU-01); queda asignado a él | Igual que en UI-03 |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | Lista de su cartera | — |
+| Cartera vacía | «Aún no tienes clientes asignados» | Contactar con un Administrador |
+
+### UI-17 — Devolver excedente (ventana en UI-13)
+- Actor(es): Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-35 FA-3; RB-40, Q-12.
+- Acceso: «Devolver» en un movimiento de UI-13 con importe sin aplicar.
+- Objetivo: devolver lo cobrado de más por el mismo medio y a la misma cuenta.
+
+**Boceto:** pendiente. Mientras tanto, sirve de referencia la ventana «Devolver lo cobrado de más» de la demo.
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Texto informativo | Medio y cuenta de origen (pasarela o transferencia) | — | No se puede elegir otra cuenta |
+| Importe | Por defecto, todo lo sin aplicar | — | Mayor que cero y no más de lo sin aplicar |
+| Motivo | Texto | — | Obligatorio |
+| Devolver / Cancelar | — | Ejecuta la devolución con el proveedor / cierra | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito | «Devolución ejecutada»; la fila muestra lo devuelto y su referencia | UI-13 |
+| El proveedor la rechaza | «La devolución ha fallado: el importe sigue sin aplicar»; alerta a los Administradores | UI-13; reintentar |
+| Importe o motivo no válidos | Error junto al campo | UI-17 |
+| Cancelación | Sin cambios | UI-13 |
+
+### UI-18 — Ceder superadministración (formulario en UI-10)
+- Actor(es): Superadministrador.
+- Requisitos y casos de uso: CU-49 FA-2, FE-4; RB-39, RB-42, Q-11, Q-13.
+- Acceso: «Ceder mi rol» en la fila propia de UI-10.
+- Objetivo: elegir quién le sustituye y qué hace él después.
+
+**Boceto:** pendiente.
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Sustituto | Administradores activos | — | Obligatorio; solo Administradores |
+| Qué haces después | Quedarme como Administrador / pasar a Usuario operativo / dejar la aplicación | — | Obligatorio |
+| Ceder rol | — | Pide una segunda confirmación con el resumen | — |
+| Cancelar | — | Cierra | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito (sigue en la aplicación) | «Rol cedido a …»; el menú se ajusta al nuevo rol | UI-02 |
+| Éxito (deja la aplicación) | «Has cedido el rol y tu cuenta se ha desactivado» | UI-01 |
+| Pendientes sin cerrar | Indica de quién y qué falta | UI-10 |
+| Cancelación | Sin cambios | UI-10 |
+
+### UI-19 — Solicitar reasignación (ventana en UI-04, UI-03 o UI-10)
+- Actor(es): Administrador, Superadministrador.
+- Requisitos y casos de uso: CU-50 FA-1; FR-40, RB-41, RB-42, Q-10.
+- Acceso: «Gestionar asignación» en UI-04 (si ya tiene responsable), la selección de UI-03 o «Reasignar cartera» en UI-10.
+- Objetivo: pedir que uno o varios clientes pasen a otro Usuario operativo.
+
+**Boceto:** pendiente.
+
+| Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
+|---|---|---|---|
+| Clientes | Los elegidos o toda la cartera del usuario | — | Ninguno con otra reasignación pendiente |
+| Nuevo responsable | Usuarios operativos activos | — | Obligatorio; distinto del actual |
+| Motivo | Texto | — | Obligatorio |
+| Pedir aprobación / Reasignar | — | Un Administrador crea la petición; el Superadministrador la aplica directamente (Q-11) | Texto explicativo según el rol |
+| Cancelar | — | Cierra | — |
+
+| Situación | Respuesta de la interfaz | Destino o recuperación |
+|---|---|---|
+| Éxito (Administrador) | «Reasignación enviada a aprobación» | Pantalla de origen; la petición aparece en UI-11 |
+| Éxito (Superadministrador) | «Clientes reasignados»; se avisa al nuevo y al anterior responsable | Pantalla de origen |
+| Ya hay una petición pendiente | «Ya hay una reasignación pendiente para …» | UI-19 |
+| Cancelación | Sin cambios | Pantalla de origen |
 
 ## 5. Decisiones de usabilidad y accesibilidad
 
-*Se completará con los bocetos definitivos.* Decisiones ya visibles en los bocetos:
-
 | Principio | Decisión concreta | Pantalla(s) |
 |---|---|---|
-| Consistencia y estándares | Mismo menú lateral, cabecera (búsqueda, búsquedas guardadas, usuario) y estilo de tablas y botones en todas las pantallas; los estados, como etiquetas de color con texto | Todas |
-| Visibilidad del estado y feedback | Bandeja de trabajo con lo pendiente; contadores en el menú (Incidencias, Aprobaciones); estado de las tareas programadas en el pie del panel | UI-02, menú |
-| Prevención de errores | El formulario de factura avisa del umbral antes de crearla; acciones delicadas separadas en «Zona de riesgo»; cambiar de cuenta pide contraseña | UI-07, UI-04, UI-15 |
-| Eficiencia y simplicidad | Pestañas por estado en los listados; aprobación por lotes; acciones agrupadas en «Más acciones» | UI-06, UI-11, UI-08 |
-| Accesibilidad | El estado nunca se indica solo con color (siempre hay texto); versión móvil con objetivos táctiles grandes | Todas |
+| Consistencia y estándares | Mismo menú lateral, cabecera (búsqueda, búsquedas guardadas, usuario) y estilo de tablas y botones en todas las pantallas. Las ventanas siempre tienen la acción principal a la derecha y «Cancelar» al lado. Los estados se muestran siempre como etiqueta de color **con texto** | Todas |
+| Consistencia y estándares | Un mismo vocabulario en toda la interfaz, el de los requisitos: «borrador», «emitida», «pendiente de aprobación», «cobro excesivo», «en disputa» | Todas |
+| Visibilidad del estado y feedback | Bandeja de trabajo con lo pendiente por prioridad; contadores en el menú (Incidencias, Aprobaciones); estado de las tareas programadas en el pie del panel; aviso breve tras cada acción con su resultado | UI-02, menú, todas |
+| Visibilidad del estado y feedback | Cada cifra de saldo dice de dónde sale; cada factura muestra a la vez su estado documental, de cobro y de envío; el reintento automático muestra en qué intento va | UI-02, UI-08, UI-12 |
+| Visibilidad del estado y feedback | Quien pide una reasignación o una aprobación ve que está «esperando a otro Administrador» en lugar de unos botones que no puede usar | UI-11 |
+| Prevención de errores | El formulario de factura avisa del umbral (importe y descuento) antes de crearla; emitir pide confirmación y explica que no se podrá modificar | UI-07, UI-08 |
+| Prevención de errores | Las acciones delicadas están separadas («Zona de riesgo», «Más acciones») y piden confirmación; ceder el rol pide una segunda confirmación con el resumen; cambiar de cuenta pide la contraseña | UI-04, UI-08, UI-18, UI-15 |
+| Prevención de errores | Las opciones imposibles no se ofrecen: la devolución no deja elegir otra cuenta, las acciones no permitidas en el estado de la factura no aparecen y el menú solo muestra lo que el rol puede usar | UI-17, UI-08, menú |
+| Prevención de errores | Los bloqueos explican qué falta: un cambio de rol bloqueado dice cuántas tareas, incidencias y clientes tiene la persona y ofrece reasignar su cartera | UI-10, UI-19 |
+| Eficiencia y simplicidad | Pestañas por estado como filtro rápido; facturas y clientes agrupados por mes en grupos plegables; filtros como etiquetas que se quitan con un clic; aprobación por lotes; búsquedas guardadas | UI-06, UI-03, UI-11, cabecera |
+| Eficiencia y simplicidad | Valores por defecto en las altas frecuentes (país, moneda, condiciones) y en la devolución (todo lo sin aplicar); el borrador se guarda solo | UI-03, UI-17, UI-07 |
+| Eficiencia y simplicidad | Índice de secciones en las pantallas largas para saltar directamente | UI-04, UI-08, UI-02 (móvil) |
+| Accesibilidad | El estado nunca se indica solo con color; todos los campos tienen etiqueta visible; los errores se escriben con texto junto al campo | Todas |
+| Accesibilidad | Versión móvil de cada pantalla con barra inferior y objetivos táctiles grandes; las tablas pasan a tarjetas con la etiqueta de cada dato | Todas |
 
 ## 6. Coherencia con el diseño del sistema
 
@@ -118,12 +561,17 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 | El cambio de rol no explica cuándo se bloquea (Q-13) | Mensaje con lo que falta por cerrar o reasignar | UI-10 |
 | Los reintentos de envío solo son manuales (Q-03) | Mostrar el reintento automático («Reintento 2 de 3 · próximo a las…») | UI-12 |
 | «La baja requiere aprobación» contradice CU-12, que solo pide confirmación | Cambiar el texto | UI-04 |
-| Errata: un importe en libras (£) en lugar de euros | Corregir | UI-02, UI-06 |
+| Falta el enlace para recuperar la contraseña (CU-48 FA-1) | Añadir «¿Has olvidado la contraseña?» | UI-01 |
+| No se ve lo que cada usuario tiene a su nombre antes de cambiarle el rol | Columna «A su nombre» y botón «Reasignar cartera» | UI-10 |
+| La reasignación solo se puede pedir desde la ficha | Selección de filas y «Reasignar» en Clientes | UI-03 |
+| Cobros no muestra lo que queda sin aplicar ni las devoluciones | Importe sin aplicar, botón «Devolver» y devoluciones de cada movimiento | UI-13 |
 
 **Revisión informal con personas ajenas al proyecto.** Se enseñaron los bocetos a varias personas ajenas al proyecto. Señalaron que el listado de facturas sobrecarga visualmente porque muestra todas a la vez, y sugirieron poder plegarlas y filtrarlas, además de un índice para saltar entre secciones. Decisiones del equipo:
 
 - **Agrupar las facturas por mes de emisión en grupos plegables:** el mes actual abierto, los anteriores plegados y un grupo «Sin emitir» para borradores y pendientes de aprobación. Cada cabecera de grupo resume el número de facturas, el importe y las vencidas. Lo mismo para Clientes.
 - **Filtros:** las pestañas por estado se mantienen como filtro rápido. Un botón «Filtros» añade cliente, fechas, importe, estado de envío, en disputa y responsable, y los filtros activos se muestran como etiquetas que se pueden quitar.
 - **Índice de secciones en las pantallas largas:** la ficha del cliente, el detalle de la factura y el panel en el móvil. En los listados no hace falta: las pestañas ya cumplen esa función.
+
+**Revisión interna del documento (10/12/2026).** Se retiró de la tabla anterior una supuesta errata: el importe en libras (£) de la factura TB-2026-01016 es correcto, porque es de un cliente del Reino Unido que factura en GBP (BR-12). También se corrigió el modelo de navegación: las opciones de Clientes, Aprobaciones, Cobros y Usuarios son para el Administrador **o** el Superadministrador; UI-19 se abre desde UI-04, UI-03 y UI-10, y UI-17 y UI-19 tienen ya sus salidas de éxito, error y cancelación.
 
 No se ha hecho una evaluación heurística formal ni pruebas con usuarios.
