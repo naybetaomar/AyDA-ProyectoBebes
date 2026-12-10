@@ -9,6 +9,8 @@ const demoUsers: Record<number,{ name:string; role:string; email:string }> = {
 };
 
 let activeUserId=1;
+// El servidor indica en /api/health si el correo sale de verdad por SendGrid (Q-05) o se simula.
+let correoReal=false;
 
 // Sesión real: el servidor (ProxyPermisos) decide el rol a partir de este token.
 // El navegador ya no envía su rol ni su identificador.
@@ -484,7 +486,7 @@ function showInvoiceActions(invoice:JsonRecord,clients:JsonRecord[]) {
   modal.hidden=false;
   modal.innerHTML=`<div class="modal-card"><div class="modal-head"><div><p class="eyebrow">Factura</p><h2>${invoice.numero_factura||'Borrador'}</h2></div><button class="icon-btn" data-close>×</button></div>
     <div class="invoice-actions-grid">
-      ${emitted?`<button data-action="balance">Ver saldo</button><button data-action="pdf">Descargar PDF</button><button data-action="send">Simular envío</button><button data-action="pay">Registrar cobro</button>`:'<button data-action="emit">Emitir</button><button data-action="schedule">Programar emisión</button><button class="danger" data-action="delete">Eliminar borrador</button>'}
+      ${emitted?`<button data-action="balance">Ver saldo</button><button data-action="pdf">Descargar PDF</button><button data-action="send">${correoReal?'Enviar por correo':'Simular envío'}</button><button data-action="pay">Registrar cobro</button>`:'<button data-action="emit">Emitir</button><button data-action="schedule">Programar emisión</button><button class="danger" data-action="delete">Eliminar borrador</button>'}
       ${emitted&&(role==='administrador'||role==='superadministrador')?`<button class="secondary" data-action="rectify">Rectificar</button><button class="secondary" data-action="dispute">${invoice.en_disputa?'Levantar disputa':'Marcar en disputa'}</button><button class="danger secondary" data-action="writeoff">Baja contable</button>`:''}
       <button class="secondary" data-action="category">Clasificar</button><button class="secondary" data-action="comments">Comentarios</button>
     </div></div>`;
@@ -846,6 +848,7 @@ async function showIdentityModal(){
 
 // Demo pública: aviso fijo de que los datos son ficticios y se restablecen (lo indica el servidor en /api/health).
 fetch('/api/health').then(r=>r.json()).then((health:JsonRecord)=>{
+  correoReal=health.correo==='sendgrid';
   const demo=health.demo as JsonRecord|undefined;
   if(!demo?.publica||document.querySelector('.demo-banner'))return;
   const banner=document.createElement('div');banner.className='demo-banner';banner.setAttribute('role','note');
