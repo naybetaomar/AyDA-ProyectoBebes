@@ -1,0 +1,98 @@
+@startuml pd08_command_clases
+title PD-08 — Command: tareas automáticas del planificador
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam noteBackgroundColor #FFFFF0
+
+class Planificador <<Invoker>> {
+  - tareas : Map<TipoProceso, TareaAutomatica>
+  + registrar(tarea : TareaAutomatica) : void
+  + ejecutar(tipo : TipoProceso) : EjecucionProceso
+  + programar(tipo : TipoProceso, cron : String) : void
+}
+interface TareaAutomatica <<Command>> {
+  + tipo() : TipoProceso
+  + ejecutar(ejecucion : EjecucionProceso) : void
+}
+class TareaFacturacionRecurrente {
+  + tipo() : TipoProceso
+  + ejecutar(ejecucion : EjecucionProceso) : void
+}
+class TareaRecordatorios {
+  + tipo() : TipoProceso
+  + ejecutar(ejecucion : EjecucionProceso) : void
+}
+class TareaVencimientos {
+  + tipo() : TipoProceso
+  + ejecutar(ejecucion : EjecucionProceso) : void
+}
+class TareaReintentoEnvios {
+  + tipo() : TipoProceso
+  + ejecutar(ejecucion : EjecucionProceso) : void
+}
+class TareaConservacionDatos {
+  + tipo() : TipoProceso
+  + ejecutar(ejecucion : EjecucionProceso) : void
+}
+class EjecucionProceso {
+  + registrarProcesado(cantidad : Integer) : void
+  + registrarFallo(motivo : String, entidad : String) : void
+  + finalizar() : void
+}
+class TareaProgramada {
+  - tipo : TipoProceso
+  - cron : String
+  - activa : Boolean
+}
+interface IServicioFacturacion <<Receiver, área 3>> {
+  + generarRecurrentes(fecha : Date) : ResultadoGeneracion
+}
+interface IServicioRecordatorios <<Receiver, área 5>> {
+  + procesarVencimientos(fecha : Date) : void
+}
+interface IServicioCobros <<Receiver, área 6>> {
+  + actualizarVencimientos(fecha : Date) : void
+  + comprobarImpagos(fecha : Date) : void
+}
+interface IServicioEnvio <<Receiver, área 5>> {
+  + reintentarEnviosFallidos(ahora : DateTime) : void
+}
+interface IServicioClientes <<Receiver, área 1>> {
+  + aplicarPlazosConservacion(fecha : Date) : void
+}
+
+Planificador "1" o-- "0..*" TareaAutomatica : ejecuta >
+Planificador "1" *-- "0..*" TareaProgramada : cuándo >
+Planificador ..> EjecucionProceso : <<create>>
+TareaAutomatica ..> EjecucionProceso : anota >
+TareaAutomatica <|.. TareaFacturacionRecurrente
+TareaAutomatica <|.. TareaRecordatorios
+TareaAutomatica <|.. TareaVencimientos
+TareaAutomatica <|.. TareaReintentoEnvios
+TareaAutomatica <|.. TareaConservacionDatos
+TareaFacturacionRecurrente --> IServicioFacturacion
+TareaRecordatorios --> IServicioRecordatorios
+TareaVencimientos --> IServicioCobros
+TareaReintentoEnvios --> IServicioEnvio
+TareaConservacionDatos --> IServicioClientes
+
+note right of Planificador
+  **Invoker.** Solo conoce la interfaz TareaAutomatica:
+  busca la tarea por su TipoProceso, deja la
+  IdentidadSistema en el ContextoSeguridad, crea la
+  EjecucionProceso, llama a ejecutar() y la finaliza.
+  Reintentar o relanzar tras una caída (CU-17, diagrama 2)
+  es volver a ejecutar el mismo comando.
+end note
+note bottom of TareaFacturacionRecurrente
+  Hay un comando por TipoProceso; aquí
+  se dibujan cinco. Cada uno llama al
+  servicio de su área a través de su
+  proxy (Receiver) y anota en la
+  ejecución lo procesado y los fallos.
+end note
+note bottom of TareaProgramada
+  Cuándo se lanza cada tipo (cron).
+  Cambiarlo no toca el código de la tarea.
+end note
+@enduml

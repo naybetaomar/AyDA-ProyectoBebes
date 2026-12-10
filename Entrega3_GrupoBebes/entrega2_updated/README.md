@@ -13,7 +13,7 @@ Esta carpeta contiene las versiones modificadas de los artefactos de la Entrega 
   - nadie aprueba su propia petición de reasignación;
   - una devolución no puede superar lo que queda sin aplicar del cobro, ni ir en otra moneda;
   - una devolución ejecutada exige su identificador externo.
-- **Contratos:** el script `Entrega2_GrupoBebes/entrega2/trabajo_interno/revision_contratos.py`, ejecutado sobre los diagramas actualizados, revisa 218 mensajes de 22 secuencias y no encuentra discrepancias.
+- **Contratos:** el script `Entrega2_GrupoBebes/entrega2/trabajo_interno/revision_contratos.py`, ejecutado sobre los diagramas actualizados, revisa 218 mensajes de 22 secuencias y no encuentra discrepancias (también tras añadir los patrones de la Entrega 3).
 - **Diagramas:** todos se han vuelto a generar en PNG.
 
 ## Decisiones del cliente
@@ -51,6 +51,10 @@ Esta carpeta contiene las versiones modificadas de los artefactos de la Entrega 
 | Área 10 (`area10_1`, `area10_2`, script) | Claves nuevas de configuración. Tareas programadas `REINTENTO_ENVIOS` y `CONSERVACION_DATOS`. Un cambio de configuración no afecta a lo anterior | Q-03, Q-06, Q-07 | — | Aplicado |
 | Área 1 (`area1_2`) | `aplicarPlazosConservacion()`, que lanza el planificador | Q-06 | — | Aplicado |
 | `documentacion/*.md` | Textos y tablas de trazabilidad actualizados: devolución, cuatro ojos, reasignación, cesión y la secuencia nueva | Coherencia | — | Aplicado |
+| Área 7 (`area7_2`) y secuencias `cu22`, `cu23_1`, `cu23_2` | Patrón Observer: `PublicadorEventos`, `EventoDominio`, `TipoEvento` y `ManejadorCambiosRol`. Nueva firma `alOcurrirEvento(evento : EventoDominio)` | PD-06 (`report/PatronesDiseno.md`) | Las notas de `area3_2`, `area5_2` y `area6_2` indican qué servicios escuchan | Aplicado |
+| Área 3 (`area3_1` y nuevo `area3_3_patron_state`) | Patrón State del estado documental: `EstadoFactura` y sus cuatro estados; `Factura.estado()` | PD-07 | La tabla `factura` no cambia | Aplicado |
+| Área 10 (`area10_2`) | Patrón Command: `Planificador.registrar()` y nota de los roles; las tareas concretas están en `sources/pd08_command_clases.puml` | PD-08 | — | Aplicado |
+| `documentacion/diagrama_clases.md` y `diagramas_secuencia.md` | Apartado de patrones, eventos nuevos y significado de la flecha verde | PD-06 a PD-08 | — | Aplicado |
 
 ## Pendiente
 

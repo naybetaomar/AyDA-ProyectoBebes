@@ -1,0 +1,51 @@
+@startuml pd07_state_secuencia
+title PD-07 — State: emitir un borrador y, después, intentar editar la factura emitida
+hide footbox
+autonumber "0:"
+skinparam sequenceParticipantBackgroundColor #FFFFCC
+skinparam sequenceParticipantBorderColor #A80036
+skinparam sequenceArrowColor #A80036
+skinparam sequenceLifeLineBorderColor #A80036
+
+participant "__: GeneradorPuntual__" as G
+participant "__f : FacturaPuntual__" as F
+participant "__: EstadoBorrador__" as EB
+participant "__: EstadoEmitida__" as EE
+participant "__: ServicioFacturacion__" as SF
+
+G -> F ++ : emitir(serie : SerieFacturacion, periodo : PeriodoContable)
+F -> F : estado()
+note right of F : estadoDocumental = BORRADOR
+F -> EB ++ : emitir(factura = f, serie : SerieFacturacion, periodo : PeriodoContable)
+EB -> F : cambiarEstado(nuevo = EMITIDA)
+note right of EB
+  Antes: número de la serie (RB-01),
+  fecha de emisión y PDF (RB-07).
+end note
+autonumber stop
+EB --> F
+deactivate EB
+F --> G
+deactivate F
+autonumber resume
+
+== Más tarde: alguien intenta añadir una línea ==
+SF -> F ++ : agregarLinea(linea : LineaFactura)
+F -> F : estado()
+note right of F : estadoDocumental = EMITIDA
+F -> EE ++ : agregarLinea(factura = f, linea : LineaFactura)
+note right of EE
+  EstadoEmitida no redefine agregarLinea():
+  hereda la versión que lanza la excepción.
+end note
+autonumber stop
+EE --> F : OperacionNoPermitida(EMITIDA, "agregarLinea")
+deactivate EE
+F --> SF : OperacionNoPermitida
+deactivate F
+autonumber resume
+note over SF
+  La corrección de una emitida se hace
+  con una rectificativa (CU-19, RB-11).
+end note
+@enduml

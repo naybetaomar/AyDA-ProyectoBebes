@@ -1,0 +1,79 @@
+@startuml navegacion
+title Modelo de navegación de Turbine (escritorio; el móvil usa las mismas pantallas con barra inferior)
+hide empty description
+skinparam state {
+  BackgroundColor #FFFFF0
+  BorderColor #1a3a2c
+  ArrowColor #1a3a2c
+}
+
+[*] --> UI01
+state "UI-01 Inicio de sesión" as UI01
+state "UI-02 Panel principal" as UI02
+state "Menú lateral\n(siempre visible)" as MENU #E8F1EC
+state "UI-03 Clientes\n(Administrador)" as UI03
+state "UI-16 Mi cartera\n(Usuario operativo)" as UI16
+state "UI-04 Ficha del cliente" as UI04
+state "UI-05 Relación comercial\n(ventana)" as UI05
+state "UI-19 Solicitar reasignación\n(ventana, pendiente de boceto)" as UI19 #EEEEEE
+state "UI-06 Facturas" as UI06
+state "UI-07 Nueva factura\n(panel lateral)" as UI07
+state "UI-08 Detalle de factura" as UI08
+state "UI-09 Incidencias" as UI09
+state "UI-10 Usuarios" as UI10
+state "UI-18 Ceder superadministración\n(formulario, pendiente de boceto)" as UI18 #EEEEEE
+state "UI-11 Aprobaciones" as UI11
+state "UI-12 Mensajes" as UI12
+state "UI-13 Cobros" as UI13
+state "UI-17 Devolver excedente\n(ventana, pendiente de boceto)" as UI17 #EEEEEE
+state "UI-14 Configuración" as UI14
+state "UI-15 Cambiar de cuenta\n(ventana)" as UI15
+
+UI01 --> UI02 : Entrar [credenciales válidas]
+UI01 --> UI01 : Entrar [incorrectas] / «Credenciales incorrectas»
+UI01 --> UI01 : Entrar [5.º fallo o bloqueada] / «Cuenta bloqueada hasta…»
+UI02 --> MENU
+MENU --> UI02 : Dashboard
+MENU --> UI03 : Clientes [Administrador]
+MENU --> UI16 : Clientes [Usuario operativo]
+MENU --> UI06 : Facturas
+MENU --> UI09 : Incidencias
+MENU --> UI11 : Aprobaciones [Administrador]
+MENU --> UI13 : Cobros [Administrador]
+MENU --> UI12 : Mensajes
+MENU --> UI10 : Usuarios [Administrador]
+MENU --> UI14 : Configuración [Superadministrador]
+
+UI02 --> UI08 : Abrir (bandeja de trabajo)
+UI02 --> UI11 : Revisar (aprobación pendiente)
+UI03 --> UI04 : Seleccionar cliente
+UI16 --> UI04 : Seleccionar cliente [de su cartera]
+UI04 --> UI05 : Gestionar relación
+UI05 --> UI04 : Guardar [válida] / Cancelar
+UI05 --> UI05 : Guardar [datos no válidos] / error en el campo
+UI04 --> UI19 : Gestionar asignación [Administrador]
+UI19 --> UI04 : Enviar petición / Cancelar
+UI04 --> UI07 : Nueva factura
+UI06 --> UI07 : Nueva factura
+UI07 --> UI06 : Crear borrador [válido] / Cancelar
+UI07 --> UI07 : Crear borrador [faltan datos] / error
+UI07 --> UI11 : [supera el umbral] queda «En aprobación»
+UI06 --> UI08 : Seleccionar factura
+UI08 --> UI08 : Enviar / Registrar cobro / Marcar en disputa\n[acción no permitida en su estado] / aviso
+UI08 --> UI04 : Cliente (miga de pan)
+UI11 --> UI11 : Aprobar / Rechazar [con comentario]
+UI11 --> UI08 : Ver factura
+UI12 --> UI12 : Reintentar [mensaje fallido]
+UI13 --> UI08 : Ver factura
+UI13 --> UI17 : Devolver [importe sin aplicar]
+UI17 --> UI13 : Devolver / Cancelar
+UI10 --> UI10 : Cambiar rol [sin pendientes] /\naviso [tiene clientes, tareas o incidencias]
+UI10 --> UI18 : Ceder superadministración [Superadministrador]
+UI18 --> UI01 : Confirmar [elige «Dejar la aplicación»]
+UI18 --> UI02 : Confirmar [pasa a Administrador u operativo]
+UI14 --> UI14 : Guardar cambios [válidos] / errores de validación
+MENU --> UI15 : Avatar de usuario
+UI15 --> UI02 : Entrar [contraseña correcta]
+UI15 --> UI01 : Cerrar sesión
+UI02 --> UI01 : [30 min sin actividad] sesión caducada
+@enduml

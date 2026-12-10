@@ -8,7 +8,8 @@ import path from 'node:path';
 import { baseDeDatosNueva, esquemaE2, borrarBaseDeDatos } from './entorno.js';
 import {
   crearBorrador, emitirFactura, registrarCobro, recalcularCobro, solicitarAprobacion, leerConfiguracion,
-  guardarConfiguracion, asignarCliente, cerrarAsignacion, generarRecurrentes, enviarFactura, pdfVerificado, sha256
+  guardarConfiguracion, asignarCliente, cerrarAsignacion, generarRecurrentes, enviarFactura, pdfVerificado, sha256,
+  devolverExcedente, SIN_APLICAR_SQL
 } from '../dominio.js';
 
 let pool;
@@ -178,7 +179,64 @@ describe('Restricciones del script (triggers)', () => {
     const cliente = await clienteDePrueba(db);
     const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: 3, lineas: [{ concepto: 'X', precio: 9000 }] });
     const s = await solicitarAprobacion(db, b, 'FACTURA_SOBRE_UMBRAL', null, 3);
-    await assert.rejects(db.query(`UPDATE solicitud_excepcion SET estado='APROBADA', aprobador_id=3, fecha_resolucion=now() WHERE id=$1`, [s.id]), /ck_solicitud_cuatro_ojos/);
+    await assert.rejects(db.query(`UPDATE solicitud_excepcion SET estado='APROBADA', aprobador_id=3, fecha_resolucion=now() WHERE id=$1`, [s.id]), /FR-74/);
+  }));
+  test('salvo el Superadministrador: lo que pide queda aprobado por él mismo (Q-11, RB-04)', () => enAislado(async (db) => {
+    const cliente = await clienteDePrueba(db);
+    const sa = (await db.query(`SELECT id FROM usuario WHERE rol='SUPERADMINISTRADOR' AND activo`)).rows[0].id;
+    const b = await crearBorrador(db, { clienteId: cliente.id, usuarioId: sa, lineas: [{ concepto: 'X', precio: 9000 }] });
+    const s = await solicitarAprobacion(db, b, 'FACTURA_SOBRE_UMBRAL', null, sa);
+    await db.query(`UPDATE solicitud_excepcion SET estado='APROBADA', aprobador_id=$2, fecha_resolucion=now() WHERE id=$1`, [s.id, sa]);
+    assert.equal((await db.query('SELECT estado FROM solicitud_excepcion WHERE id=$1', [s.id])).rows[0].estado, 'APROBADA');
+  }));
+});
+
+describe('Devoluciones de lo cobrado de más (Q-12, RB-40)', () => {
+  const sinAplicar = async (db, id) => Number((await db.query(`SELECT ${SIN_APLICAR_SQL('mc')} AS s FROM movimiento_cobro mc WHERE mc.id=$1`, [id])).rows[0].s);
+
+  test('devuelve el excedente por el mismo medio y a la misma cuenta, y el movimiento sale de revisión', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100); // total 121
+    const c = await registrarCobro(db, f.id, { importe: 200, idExterno: 'dv1', usuarioId: 2, cuentaOrigen: 'ES12 3456 7890' });
+    const r = await devolverExcedente(db, c.movimientoId, { motivo: 'Pago duplicado del cliente', usuarioId: 2 });
+    assert.equal(r.estado, 'EJECUTADA');
+    assert.equal(r.importe, 79);
+    assert.equal(r.cuentaDestino, 'ES12 3456 7890');
+    assert.equal(r.origen, 'PASARELA');
+    assert.equal(await sinAplicar(db, c.movimientoId), 0);
+    const m = (await db.query('SELECT en_revision FROM movimiento_cobro WHERE id=$1', [c.movimientoId])).rows[0];
+    assert.equal(m.en_revision, false);
+    const d = (await db.query('SELECT id_externo, fecha_ejecucion FROM devolucion WHERE id=$1', [r.devolucionId])).rows[0];
+    assert.ok(d.id_externo && d.fecha_ejecucion);
+  }));
+
+  test('no devuelve más de lo que queda sin aplicar, ni de un cobro sin excedente', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    const c = await registrarCobro(db, f.id, { importe: 200, idExterno: 'dv2', usuarioId: 2 });
+    await assert.rejects(devolverExcedente(db, c.movimientoId, { importe: 80, motivo: 'x', usuarioId: 2 }), /supera/);
+    await assert.rejects(devolverExcedente(db, c.movimientoId, { importe: 10, motivo: '  ', usuarioId: 2 }), /motivo/);
+    const g = await facturaEmitida(db, 100);
+    const exacto = await registrarCobro(db, g.id, { importe: 121, idExterno: 'dv3', usuarioId: 2 });
+    await assert.rejects(devolverExcedente(db, exacto.movimientoId, { motivo: 'x', usuarioId: 2 }), /sin aplicar/);
+  }));
+
+  test('una devolución fallida deja el importe otra vez sin aplicar, avisa y se puede reintentar', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    const c = await registrarCobro(db, f.id, { importe: 200, idExterno: 'dv4', usuarioId: 2 });
+    const r = await devolverExcedente(db, c.movimientoId, { motivo: 'x', usuarioId: 2, simularFallo: true });
+    assert.equal(r.estado, 'FALLIDA');
+    assert.equal(await sinAplicar(db, c.movimientoId), 79);
+    assert.equal((await db.query(`SELECT count(*)::int n FROM notificacion WHERE titulo='Devolución fallida'`)).rows[0].n, 1);
+    assert.equal((await devolverExcedente(db, c.movimientoId, { motivo: 'reintento', usuarioId: 2 })).estado, 'EJECUTADA');
+  }));
+
+  test('la base de datos lo impide aunque se salte la aplicación (moneda y límite)', () => enAislado(async (db) => {
+    const f = await facturaEmitida(db, 100);
+    const c = await registrarCobro(db, f.id, { importe: 200, idExterno: 'dv5', usuarioId: 2 });
+    await db.query('SAVEPOINT p1');
+    await assert.rejects(db.query(`INSERT INTO devolucion(movimiento_cobro_id,importe,moneda,motivo) VALUES ($1,80,'EUR','x')`, [c.movimientoId]), /supera/);
+    await db.query('ROLLBACK TO SAVEPOINT p1');
+    await assert.rejects(db.query(`INSERT INTO devolucion(movimiento_cobro_id,importe,moneda,motivo) VALUES ($1,10,'USD','x')`, [c.movimientoId]), /moneda/);
+    await db.query('ROLLBACK TO SAVEPOINT p1');
   }));
 });
 

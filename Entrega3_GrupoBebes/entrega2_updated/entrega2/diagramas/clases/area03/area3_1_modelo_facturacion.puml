@@ -41,7 +41,17 @@ abstract class Factura {
   + registrarEstadoEnvio(estado : EstadoEnvio) : void
   + marcarEnDisputa(motivo : String, fechaRevision : Date) : void
   + quitarDisputa() : void
+  ~ estado() : EstadoFactura
 }
+abstract class EstadoFactura <<State>>
+Factura ..> EstadoFactura : delega las\noperaciones documentales >
+note right of EstadoFactura
+  **State** (PD-07 de la Entrega 3): agregarLinea(),
+  quitarLinea(), marcarPendienteAprobacion(),
+  volverABorrador(), emitir() y marcarRectificada()
+  delegan en el objeto estado que corresponde a
+  estadoDocumental (diagrama area3_3).
+end note
 
 class FacturaPuntual
 class UmbralAprobacion <<DTO>> {

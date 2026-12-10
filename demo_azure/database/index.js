@@ -1,4 +1,5 @@
-// API de la demostración de Turbine sobre el script físico de la Entrega 2 (script.sql, 64 tablas, sin cambios).
+// API de la demostración de Turbine sobre el script físico actualizado en la Entrega 3 (script.sql, 67 tablas: el de la
+// Entrega 2 más las decisiones del cliente; ver Entrega3_GrupoBebes/entrega2_updated).
 // La base de datos guarda los enumerados en MAYÚSCULAS, como el script; la API los devuelve en minúsculas
 // para la interfaz (ver el hook preSerialization) y los convierte a MAYÚSCULAS al recibirlos.
 import Fastify from 'fastify';
@@ -13,7 +14,8 @@ import {
   AHORA, HOY, SALDO_SQL, ESTADOS_COBRO_ABIERTOS, CARTERA_SQL, ESTADO_CLIENTE_SQL, ETIQUETA_RANGO_SQL,
   enTransaccion, leerConfiguracion, guardarConfiguracion, registrarHistorial, crearBorrador, solicitarAprobacion,
   emitirFactura, pdfVerificado, registrarCobro, recalcularCobro, relacionVigente, importeRecurrente,
-  generarRecurrentes, enviarFactura, cerrarAsignacion, asignarCliente, generarPaquete, sha256
+  generarRecurrentes, enviarFactura, cerrarAsignacion, asignarCliente, generarPaquete, sha256,
+  SIN_APLICAR_SQL, devolverExcedente
 } from './dominio.js';
 import { cargarDatosBase } from './datos_base.js';
 import { cargarDatosDemo, crearClienteDemo, crearFacturaDemo } from './seed.js';
@@ -40,9 +42,10 @@ async function crearEsquema(db) {
 }
 
 async function initializeDatabase() {
-  const estado = (await pool.query(`SELECT to_regclass('public.usuario') AS usuario, to_regclass('public.entidad_emisora') AS e2`)).rows[0];
-  if (estado.e2) return;
-  if (estado.usuario) fastify.log.warn('Esquema antiguo de la demo detectado: se sustituye por el script de la E2');
+  const estado = (await pool.query(`SELECT to_regclass('public.usuario') AS usuario, to_regclass('public.devolucion') AS e3`)).rows[0];
+  if (estado.e3) return;
+  // Un esquema anterior (sin la tabla devolucion) se sustituye por el script actualizado: los datos son de demostración.
+  if (estado.usuario) fastify.log.warn('Esquema anterior de la demo detectado: se sustituye por el script actualizado (Entrega 3)');
   await enTransaccion(pool, crearEsquema);
 }
 
@@ -105,7 +108,7 @@ fastify.setErrorHandler((error, request, reply) => {
 });
 
 fastify.get('/api/health', async () => ({
-  ok: true, service: 'turbine-billing', esquema: 'E2',
+  ok: true, service: 'turbine-billing', esquema: 'E3',
   // La interfaz lo usa para mostrar el aviso de demostración pública.
   demo: { publica: process.env.DEMO_PUBLICA === '1', reinicioDiario: process.env.DEMO_REINICIO_DIARIO || null }
 }));
@@ -1005,7 +1008,10 @@ fastify.get('/api/reconciliation', async (request) => {
   requireRole(request, ['administrador', 'superadministrador']);
   return (await pool.query(`SELECT mc.*, mc.fecha_movimiento AS fecha, CASE WHEN mc.en_revision THEN 'REVISION' ELSE 'APLICADO' END AS estado,
       c.id conciliacion_id, c.factura_id, c.importe_aplicado, (c.fecha_deshecho IS NOT NULL) AS deshecha,
-      mc.importe - COALESCE((SELECT SUM(x.importe_aplicado) FROM conciliacion x WHERE x.movimiento_cobro_id=mc.id AND x.fecha_deshecho IS NULL),0) AS sin_aplicar,
+      ${SIN_APLICAR_SQL('mc')} AS sin_aplicar,
+      COALESCE((SELECT json_agg(json_build_object('id', d.id, 'importe', d.importe, 'estado', d.estado, 'id_externo', d.id_externo,
+        'motivo', d.motivo, 'motivo_fallo', d.motivo_fallo, 'fecha', COALESCE(d.fecha_ejecucion, d.fecha_solicitud)) ORDER BY d.id)
+        FROM devolucion d WHERE d.movimiento_cobro_id=mc.id), '[]') AS devoluciones,
       f.numero_factura, cl.razon_social
     FROM movimiento_cobro mc
     LEFT JOIN conciliacion c ON c.movimiento_cobro_id=mc.id AND c.fecha_deshecho IS NULL
@@ -1021,7 +1027,7 @@ fastify.post('/api/reconciliation/:movementId/apply', async (request) => {
     if ((await db.query('SELECT id FROM conciliacion WHERE movimiento_cobro_id=$1 AND factura_id=$2 AND fecha_deshecho IS NULL', [movementId, invoiceId])).rows.length) return { ok: true, duplicate: true };
     await db.query('SELECT id FROM movimiento_cobro WHERE id=$1 FOR UPDATE', [movementId]);
     await db.query('SELECT id FROM factura WHERE id=$1 FOR UPDATE', [invoiceId]);
-    const movement = (await db.query(`SELECT mc.*, mc.importe - COALESCE((SELECT SUM(importe_aplicado) FROM conciliacion WHERE movimiento_cobro_id=mc.id AND fecha_deshecho IS NULL),0) AS libre
+    const movement = (await db.query(`SELECT mc.*, ${SIN_APLICAR_SQL('mc')} AS libre
       FROM movimiento_cobro mc WHERE mc.id=$1`, [movementId])).rows[0];
     const invoice = (await db.query(`SELECT f.*, ${SALDO_SQL('f')} AS saldo FROM factura f WHERE f.id=$1`, [invoiceId])).rows[0];
     if (!movement || !invoice) throw { statusCode: 404, message: 'Movimiento o factura no encontrada' };
@@ -1036,6 +1042,22 @@ fastify.post('/api/reconciliation/:movementId/apply', async (request) => {
     const status = await recalcularCobro(db, invoiceId, userId(request), 'Conciliación manual');
     await audit(userId(request), 'CONCILIAR_COBRO', 'conciliacion', null, { movementId, invoiceId, amount, status }, db);
     return { ok: true, duplicate: false, status: String(status).toLowerCase() };
+  });
+});
+
+// Devolver lo cobrado de más (CU-35 FA-3, Q-12, RB-40): por el mismo medio y a la misma cuenta del movimiento.
+fastify.post('/api/reconciliation/:movementId/refund', async (request) => {
+  requireRole(request, ['administrador', 'superadministrador']);
+  const movementId = Number(request.params.movementId);
+  const amount = request.body?.importe == null || request.body?.importe === '' ? null : Number(request.body.importe);
+  if (amount !== null && !(amount > 0)) throw { statusCode: 422, message: 'El importe debe ser mayor que cero' };
+  return await enTransaccion(pool, async (db) => {
+    const resultado = await devolverExcedente(db, movementId, {
+      importe: amount, motivo: request.body?.motivo, usuarioId: userId(request), simularFallo: request.body?.simular_fallo === true
+    });
+    await audit(userId(request), resultado.estado === 'EJECUTADA' ? 'DEVOLVER_EXCEDENTE' : 'DEVOLUCION_FALLIDA', 'devolucion', null,
+      { movementId, ...resultado }, db);
+    return { ok: resultado.estado === 'EJECUTADA', ...resultado, estado: resultado.estado.toLowerCase() };
   });
 });
 

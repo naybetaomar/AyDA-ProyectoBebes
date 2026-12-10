@@ -56,6 +56,8 @@ Todas las áreas siguen las mismas reglas de notación:
 | «estado de cobro cambiado» | Área 6 (`ServicioCobros`) | Área 5 | Cancelar o reanudar recordatorios (RB-37) |
 | «impago sobre el límite» | Área 6 | Área 7 | Avisar al responsable |
 | «fallos de envío» | Área 5 | Área 7 | Crear la incidencia (CU-28) |
+| «devolución fallida» | Área 6 (`ServicioCobros`) | Área 7 | Alertar al Administrador (RB-40) |
+| «rol cambiado» | Área 9 (`ServicioUsuarios`) | Área 7 | Avisar de a quién pasan los clientes (RB-42) |
 
 La excepción documentada es el área 9: el proxy de permisos y la auditoría son infraestructura que usan todas las áreas.
 
@@ -74,7 +76,7 @@ La excepción documentada es el área 9: el proxy de permisos y la auditoría so
 | **Proxy de protección** | Área 9 | Proxy de permisos | Comprueba rol y cartera (RB-15, RB-21, RB-22) y registra en la auditoría antes de llamar al servicio real, en un único sitio para todas las áreas. Hay un proxy por servicio (`ProxyFacturacion`, `ProxyCobros`…) con la misma interfaz que el servicio real; el solicitante lo da `ContextoSeguridad`, así que ninguna operación cambia su firma. El login (`ServicioAcceso`) no pasa por el proxy |
 | **Facade** | Área 11 | `FachadaAPI` | Un único punto de entrada para los sistemas externos, con las mismas reglas que la interfaz (RB-31) |
 
-Los patrones de comportamiento (Observer para los eventos, State para los estados de la factura, Command para las tareas del planificador y Strategy para los formatos de exportación) se dejan para la Entrega 3. En la Entrega 2 los estados son enumerados con métodos.
+En la Entrega 3 se añaden tres patrones de comportamiento, documentados en `Entrega3_GrupoBebes/report/PatronesDiseno.md`: **Observer** para los eventos entre áreas (`PublicadorEventos`, `EventoDominio`, área 7), **State** para el estado documental de la factura (`EstadoFactura`, diagrama `area3_3_patron_state`) y **Command** para las tareas del planificador (`TareaAutomatica`, área 10). Strategy se descartó: no había un problema real que resolviera.
 
 ## Contratos entre áreas
 
@@ -121,6 +123,10 @@ Cuando la llamada viene de fuera (interfaz, API, pasarela o planificador), entra
 | «estado de cobro cambiado» | Área 6 | Área 5 | `ServicioRecordatorios.alCambiarEstadoCobro()` |
 | «impago sobre el límite» | Área 6 | Área 7 | `ManejadorAlertasCobro` crea la alerta |
 | «fallos de envío» | Área 5 | Área 7 | `ManejadorAlertasEnvio` crea la alerta o la incidencia |
+| «devolución fallida» | Área 6 | Área 7 | `ManejadorAlertasCobro` crea la alerta |
+| «rol cambiado» | Área 9 | Área 7 | `ManejadorCambiosRol` avisa de a quién pasan los clientes |
+
+Desde la Entrega 3, el mecanismo es el patrón Observer (PD-06): cada emisor publica un `EventoDominio` en `PublicadorEventos` y los escuchadores implementan `EscuchadorEventosDominio`.
 
 ### Lecturas directas del dominio compartido
 

@@ -220,6 +220,58 @@ CREATE TABLE asignacion_cliente (
     )
 );
 
+-- Exactamente un Superadministrador activo (RB-39, Q-11). Diferible: la cesión
+-- (Q-13) cambia los dos roles dentro de la misma transacción. Que siempre quede
+-- uno lo comprueba ServicioUsuarios (hay que contar filas).
+ALTER TABLE usuario ADD CONSTRAINT ex_un_superadministrador
+    EXCLUDE USING gist (rol WITH =) WHERE (rol = 'SUPERADMINISTRADOR' AND activo)
+    DEFERRABLE INITIALLY DEFERRED;
+
+-- Un Usuario operativo con clientes asignados no puede subir de rol hasta que
+-- se reasignen (Q-13, RB-42).
+CREATE OR REPLACE FUNCTION fn_usuario_ascenso_sin_clientes() RETURNS trigger AS $$
+BEGIN
+    IF OLD.rol = 'OPERATIVO' AND NEW.rol <> 'OPERATIVO' AND EXISTS (
+        SELECT 1 FROM asignacion_cliente
+         WHERE usuario_id = NEW.id AND (hasta IS NULL OR hasta > (now() AT TIME ZONE 'UTC')::date)) THEN
+        RAISE EXCEPTION 'El usuario tiene clientes asignados: reasígnalos antes de cambiar su rol (RB-42)';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER tg_usuario_ascenso_sin_clientes
+    BEFORE UPDATE OF rol ON usuario
+    FOR EACH ROW EXECUTE FUNCTION fn_usuario_ascenso_sin_clientes();
+
+-- Petición de reasignación de clientes (Q-10, RB-41): la aprueba otro
+-- Administrador o el Superadministrador, y queda registrada.
+CREATE TABLE peticion_reasignacion (
+    id                    BIGSERIAL      PRIMARY KEY,
+    solicitante_id        BIGINT         NOT NULL REFERENCES usuario(id),
+    nuevo_responsable_id  BIGINT         NOT NULL REFERENCES usuario(id),
+    aprobador_id          BIGINT         REFERENCES usuario(id),
+    motivo                VARCHAR(500)   NOT NULL,
+    estado                VARCHAR(10)    NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'APROBADA', 'RECHAZADA')),
+    comentario_aprobador  VARCHAR(1000),
+    fecha                 TIMESTAMP      NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
+    fecha_resolucion      TIMESTAMP,
+    creado_por          BIGINT        REFERENCES usuario(id),
+    creado_en           TIMESTAMP     NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
+    modificado_por      BIGINT        REFERENCES usuario(id),
+    modificado_en       TIMESTAMP,
+    CONSTRAINT ck_peticion_resuelta CHECK ((estado = 'PENDIENTE') = (aprobador_id IS NULL)
+                                       AND (estado = 'PENDIENTE') = (fecha_resolucion IS NULL)),
+    CONSTRAINT ck_peticion_comentario CHECK (estado <> 'RECHAZADA' OR comentario_aprobador IS NOT NULL),
+    CONSTRAINT ck_peticion_cuatro_ojos CHECK (aprobador_id IS NULL OR aprobador_id <> solicitante_id)
+);
+
+CREATE TABLE peticion_reasignacion_cliente (
+    peticion_reasignacion_id  BIGINT  NOT NULL REFERENCES peticion_reasignacion(id),
+    cliente_id                BIGINT  NOT NULL REFERENCES cliente(id),
+    PRIMARY KEY (peticion_reasignacion_id, cliente_id)
+);
+
 -- =====================================================================
 -- ÁREA 2 — RELACIÓN COMERCIAL, TARIFAS Y REVISIÓN ANUAL
 -- =====================================================================
@@ -693,9 +745,25 @@ CREATE TABLE solicitud_excepcion (
     -- Sobre una factura o sobre una configuración recurrente; la de prorrateo, sobre la configuración.
     CONSTRAINT ck_solicitud_objeto CHECK (num_nonnulls(factura_id, configuracion_recurrente_id) = 1),
     CONSTRAINT ck_solicitud_prorrateo CHECK ((tipo = 'EXCEPCION_PRORRATEO') = (configuracion_recurrente_id IS NOT NULL)),
-    CONSTRAINT ck_solicitud_comentario CHECK (estado <> 'RECHAZADA' OR comentario_aprobador IS NOT NULL),  -- CU-23
-    CONSTRAINT ck_solicitud_cuatro_ojos CHECK (aprobador_id IS NULL OR aprobador_id <> solicitante_id)    -- FR-74
+    CONSTRAINT ck_solicitud_comentario CHECK (estado <> 'RECHAZADA' OR comentario_aprobador IS NOT NULL)  -- CU-23
 );
+
+-- Cuatro ojos (FR-74): nadie aprueba lo que pidió, salvo el Superadministrador,
+-- que es único y cuyas solicitudes no necesitan aprobación (RB-04, Q-11).
+-- Antes era un CHECK; necesita el rol del solicitante, así que es un disparador.
+CREATE OR REPLACE FUNCTION fn_solicitud_cuatro_ojos() RETURNS trigger AS $$
+BEGIN
+    IF NEW.aprobador_id IS NOT NULL AND NEW.aprobador_id = NEW.solicitante_id
+       AND (SELECT rol FROM usuario WHERE id = NEW.solicitante_id) <> 'SUPERADMINISTRADOR' THEN
+        RAISE EXCEPTION 'Una solicitud no la puede aprobar quien la pidió (FR-74)';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER tg_solicitud_cuatro_ojos
+    BEFORE INSERT OR UPDATE ON solicitud_excepcion
+    FOR EACH ROW EXECUTE FUNCTION fn_solicitud_cuatro_ojos();
 
 -- =====================================================================
 -- ÁREA 1 — DOCUMENTOS Y CATEGORÍAS DE FACTURA (apuntan a factura)
@@ -780,6 +848,7 @@ CREATE TABLE mensaje (
     intentos                   INTEGER      NOT NULL DEFAULT 0 CHECK (intentos >= 0),
     fecha_envio                TIMESTAMP,
     motivo_fallo               VARCHAR(500),   -- se muestra en la incidencia (CU-28 paso 2)
+    proximo_reintento          TIMESTAMP,      -- reintento automático (Q-03, RB-43); nulo = no se reintenta
     creado_por          BIGINT        REFERENCES usuario(id),
     creado_en           TIMESTAMP     NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
     modificado_por      BIGINT        REFERENCES usuario(id),
@@ -796,6 +865,7 @@ CREATE TABLE movimiento_cobro (
     id                  BIGSERIAL     PRIMARY KEY,
     origen              VARCHAR(10)   NOT NULL CHECK (origen IN ('PASARELA', 'BANCO')),
     id_externo          VARCHAR(100)  NOT NULL,
+    cuenta_origen       VARCHAR(100)  NOT NULL,  -- medio de pago del que vino el dinero; a él se devuelve (Q-12, RB-40)
     referencia          VARCHAR(100),
     importe             DECIMAL(12,2) NOT NULL CHECK (importe > 0),
     moneda              CHAR(3)       NOT NULL,
@@ -839,6 +909,55 @@ CREATE TABLE conciliacion (
 CREATE UNIQUE INDEX uq_conciliacion_vigente
     ON conciliacion (movimiento_cobro_id, factura_id)
     WHERE fecha_deshecho IS NULL;
+
+-- Devolución del importe cobrado de más (Q-12, RB-40). No guarda cuenta:
+-- se devuelve por el origen y a la cuenta_origen del movimiento.
+CREATE TABLE devolucion (
+    id                   BIGSERIAL     PRIMARY KEY,
+    movimiento_cobro_id  BIGINT        NOT NULL REFERENCES movimiento_cobro(id),
+    importe              DECIMAL(12,2) NOT NULL CHECK (importe > 0),
+    moneda               CHAR(3)       NOT NULL,
+    motivo               VARCHAR(500)  NOT NULL,
+    estado               VARCHAR(10)   NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'EJECUTADA', 'FALLIDA')),
+    id_externo           VARCHAR(100),
+    motivo_fallo         VARCHAR(500),
+    fecha_solicitud      TIMESTAMP     NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
+    fecha_ejecucion      TIMESTAMP,
+    creado_por           BIGINT        REFERENCES usuario(id),
+    creado_en            TIMESTAMP     NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
+    modificado_por       BIGINT        REFERENCES usuario(id),
+    modificado_en        TIMESTAMP,
+    CONSTRAINT ck_devolucion_ejecutada CHECK ((estado = 'EJECUTADA') = (id_externo IS NOT NULL AND fecha_ejecucion IS NOT NULL)),
+    CONSTRAINT ck_devolucion_fallida CHECK (estado <> 'FALLIDA' OR motivo_fallo IS NOT NULL)
+);
+
+-- Misma moneda que el movimiento y nunca más de lo que queda sin aplicar
+-- (conciliaciones vigentes y devoluciones no fallidas). Bloquea el movimiento
+-- para que dos devoluciones a la vez no superen el importe.
+CREATE OR REPLACE FUNCTION fn_devolucion_limite() RETURNS trigger AS $$
+DECLARE
+    m movimiento_cobro%ROWTYPE;
+    usado DECIMAL(12,2);
+BEGIN
+    SELECT * INTO m FROM movimiento_cobro WHERE id = NEW.movimiento_cobro_id FOR UPDATE;
+    IF NEW.moneda <> m.moneda THEN
+        RAISE EXCEPTION 'La devolución debe ir en la moneda del cobro (%)', m.moneda;
+    END IF;
+    SELECT COALESCE((SELECT sum(importe_aplicado) FROM conciliacion
+                      WHERE movimiento_cobro_id = m.id AND fecha_deshecho IS NULL), 0)
+         + COALESCE((SELECT sum(importe) FROM devolucion
+                      WHERE movimiento_cobro_id = m.id AND estado <> 'FALLIDA' AND id <> NEW.id), 0)
+      INTO usado;
+    IF NEW.estado <> 'FALLIDA' AND usado + NEW.importe > m.importe THEN
+        RAISE EXCEPTION 'La devolución supera el importe sin aplicar del cobro';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER tg_devolucion_limite
+    BEFORE INSERT OR UPDATE ON devolucion
+    FOR EACH ROW EXECUTE FUNCTION fn_devolucion_limite();
 
 CREATE TABLE baja_contable (
     id                      BIGSERIAL     PRIMARY KEY,
@@ -1150,7 +1269,8 @@ CREATE TABLE tarea_programada (
     tipo                VARCHAR(40)   NOT NULL UNIQUE CHECK (tipo IN (
         'FACTURACION_RECURRENTE', 'RECORDATORIOS', 'CAMPANIA_ANUAL', 'AVISO_REACTIVACION_PAUSAS',
         'CADUCIDAD_DELEGACIONES', 'COPIA_SEGURIDAD', 'CONCILIACION', 'INFORMES_PROGRAMADOS',
-        'ACTUALIZACION_VENCIMIENTOS', 'BORRADO_EXPORTACIONES_CADUCADAS', 'CARGA_DATOS_DEMO')),
+        'ACTUALIZACION_VENCIMIENTOS', 'BORRADO_EXPORTACIONES_CADUCADAS', 'CARGA_DATOS_DEMO',
+        'REINTENTO_ENVIOS', 'CONSERVACION_DATOS')),
     cron                VARCHAR(50)   NOT NULL,
     activa              BOOLEAN       NOT NULL DEFAULT TRUE,
     creado_por          BIGINT        REFERENCES usuario(id),
@@ -1165,7 +1285,8 @@ CREATE TABLE ejecucion_proceso (
     tipo          VARCHAR(40)  NOT NULL CHECK (tipo IN (
         'FACTURACION_RECURRENTE', 'RECORDATORIOS', 'CAMPANIA_ANUAL', 'AVISO_REACTIVACION_PAUSAS',
         'CADUCIDAD_DELEGACIONES', 'COPIA_SEGURIDAD', 'CONCILIACION', 'INFORMES_PROGRAMADOS',
-        'ACTUALIZACION_VENCIMIENTOS', 'BORRADO_EXPORTACIONES_CADUCADAS', 'CARGA_DATOS_DEMO')),
+        'ACTUALIZACION_VENCIMIENTOS', 'BORRADO_EXPORTACIONES_CADUCADAS', 'CARGA_DATOS_DEMO',
+        'REINTENTO_ENVIOS', 'CONSERVACION_DATOS')),
     fecha_inicio  TIMESTAMP    NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
     fecha_fin     TIMESTAMP,
     procesados    INTEGER      NOT NULL DEFAULT 0 CHECK (procesados >= 0),

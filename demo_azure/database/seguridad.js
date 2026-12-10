@@ -71,6 +71,7 @@ export const OPERACIONES = {
   'GET /api/reconciliation': ['CONSULTAR_CONCILIACION', ADMIN],
   'POST /api/reconciliation/:movementId/apply': ['CONCILIAR_COBRO', ADMIN],
   'POST /api/reconciliation/:conciliationId/undo': ['DESHACER_CONCILIACION', ADMIN],
+  'POST /api/reconciliation/:movementId/refund': ['DEVOLVER_EXCEDENTE', ADMIN],   // CU-35 FA-3, Q-12, RB-40
 
   'GET /api/my-requests': ['CONSULTAR_MIS_SOLICITUDES', TODOS],
   'GET /api/approvals': ['CONSULTAR_APROBACIONES', TODOS],

@@ -1,0 +1,58 @@
+@startuml pd06_observer_secuencia
+title PD-06 — Observer: un abono emitido llega a cobros y, en cadena, a recordatorios (CU-19)
+hide footbox
+autonumber "0:"
+skinparam sequenceParticipantBackgroundColor #FFFFCC
+skinparam sequenceParticipantBorderColor #A80036
+skinparam sequenceArrowColor #A80036
+skinparam sequenceLifeLineBorderColor #A80036
+
+participant "__: ServicioFacturacion__" as SF
+participant "__: PublicadorEventos__" as P
+participant "__e : EventoDominio__" as E
+participant "__: ServicioCobros__" as SC
+participant "__: ServicioRecordatorios__" as SR
+
+note over SF
+  Ya se ha emitido la rectificativa r
+  (abono) y se ha confirmado la transacción.
+end note
+SF -> E ** : <<create>>(tipo = ABONO_EMITIDO, entidad = "factura", entidadId = r.id)
+SF -> P ++ : publicar(evento = e)
+P -> P : escuchadores suscritos a ABONO_EMITIDO
+loop para cada escuchador (aquí, solo ServicioCobros)
+  P -> SC ++ : alOcurrirEvento(evento = e)
+  SC -> SC : recalcularEstadoCobro(factura : Factura)
+  note right of SC
+    Carga la factura original de r y
+    recalcula su saldo (A-27). Si el estado
+    cambia, ServicioFacturacion lo aplica.
+  end note
+  opt el estado de cobro ha cambiado
+    SC -> P : publicar(evento : EventoDominio)
+    note right of P
+      e2 = ESTADO_COBRO_CAMBIADO. Se entrega
+      cuando termina la transacción de cobros.
+    end note
+    P -> SR ++ : alOcurrirEvento(evento : EventoDominio)
+    SR -> SR : alCambiarEstadoCobro(factura : Factura, estado : EstadoCobro)
+    autonumber stop
+    SR --> P
+    deactivate SR
+    autonumber resume
+  end
+  autonumber stop
+  SC --> P
+  deactivate SC
+  autonumber resume
+end
+autonumber stop
+P --> SF
+deactivate P
+autonumber resume
+
+note over SF, SR
+  ServicioFacturacion no sabe que cobros existe, ni cobros que
+  existan los recordatorios: cada uno solo conoce a PublicadorEventos.
+end note
+@enduml

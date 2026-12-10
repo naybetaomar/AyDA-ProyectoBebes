@@ -108,7 +108,8 @@ note bottom of ServicioRecordatorios
   que están en disputa y las de relaciones no iniciadas
   (RB-37, RB-30) y envía el recordatorio en el idioma del
   contacto si la regla dice que toca.
-  **alCambiarEstadoCobro()**: escucha «estado de cobro
+  **alCambiarEstadoCobro()** (Observer, PD-06: el servicio
+  implementa EscuchadorEventosDominio): escucha «estado de cobro
   cambiado» (área 6); si la factura queda pagada o anulada,
   cancela los recordatorios pendientes de envío (RB-37).
 end note

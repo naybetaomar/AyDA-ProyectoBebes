@@ -16,6 +16,7 @@ package "Área 10 — Planificador y ejecución" #LightYellow {
   class Planificador <<componente interno>> {
     - id : Long {readOnly}
     - nombre : String
+    + registrar(tarea : TareaAutomatica) : void
     + ejecutar(tipo : TipoProceso) : EjecucionProceso
     + programar(tipo : TipoProceso, cron : String) : void
     + registrarEjecucion(ejecucion : EjecucionProceso) : void
@@ -123,6 +124,11 @@ note bottom of Planificador
   Cada tarea invoca al servicio de su área a través de su
   Proxy correspondiente. Un rechazo del Proxy se registra
   como fallo en `EjecucionProceso` y alerta (CU-56).
+  **Command** (PD-08 de la Entrega 3): TareaAutomatica es el
+  comando, el Planificador el invocador y cada servicio (por
+  su proxy) el receptor. Hay una tarea concreta por TipoProceso
+  (TareaFacturacionRecurrente, TareaRecordatorios…), que se
+  registra al arrancar con registrar().
   ejecutar(tipo) crea la EjecucionProceso y se la pasa a la
   tarea, que anota lo procesado y los fallos; al final, finalizar().
 end note

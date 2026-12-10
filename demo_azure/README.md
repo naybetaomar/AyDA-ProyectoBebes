@@ -1,4 +1,4 @@
-> **Esta carpeta (`demo_azure`) es una versión independiente de la demo de Cristóbal (`demo`)**: funciona sobre el script de la Entrega 2 sin modificarlo, con inicio de sesión real y preparada para publicarse en Azure. Detalles en [MIGRACION_E2.md](MIGRACION_E2.md), [CAMBIOS_SEGURIDAD.md](CAMBIOS_SEGURIDAD.md) y [DESPLIEGUE_AZURE.md](DESPLIEGUE_AZURE.md). La carpeta `demo` se mantiene tal como la subió Cristóbal.
+> **Esta carpeta (`demo_azure`) es una versión independiente de la demo de Cristóbal (`demo`)**: funciona sobre el script físico (el de la Entrega 2, actualizado en la Entrega 3 con las decisiones del cliente), con inicio de sesión real y preparada para publicarse en Azure. Detalles en [MIGRACION_E2.md](MIGRACION_E2.md), [CAMBIOS_SEGURIDAD.md](CAMBIOS_SEGURIDAD.md) y [DESPLIEGUE_AZURE.md](DESPLIEGUE_AZURE.md). La carpeta `demo` se mantiene tal como la subió Cristóbal.
 
 ## Guía rápida
 
@@ -80,7 +80,7 @@ El diseño responsive también es bastante mejorable. Podéis probar distintos c
 
 ### Pruebas automáticas
 
-70 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
+79 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
 
 ### Publicar la demo en internet
 
@@ -88,7 +88,9 @@ Guía paso a paso para dejarla accesible a cualquiera (Azure for Students, HTTPS
 
 ### Base de datos
 
-La base de datos es el **script de la Entrega 2 tal cual** (`database/script.sql`, 64 tablas). Qué cambió en la API para usarlo y qué se ha simplificado: [MIGRACION_E2.md](MIGRACION_E2.md). Los estados se guardan en MAYÚSCULAS, como en el script (`EMITIDA`, `PAGADA`…).
+La base de datos es el **script físico actualizado en la Entrega 3** (`database/script.sql`, 67 tablas; es el mismo de `Entrega3_GrupoBebes/entrega2_updated/`). Al arrancar, si la base de datos todavía tiene el esquema antiguo (sin la tabla `devolucion`), se vuelve a crear sola con los datos de demostración.
+
+**Devolver lo cobrado de más (Q-12, RB-40, CU-35 FA-3).** En *Cobros*, los cobros con dinero sin aplicar a ninguna factura muestran el botón **Devolver** (solo Administrador y Superadministrador). El dinero vuelve por el mismo medio y a la misma cuenta de la que vino (reembolso en la pasarela o transferencia al ordenante); no se puede elegir otra cuenta, para que la aplicación no sirva para mover dinero de un sitio a otro. El motivo es obligatorio, no se puede devolver más de lo que sobra y queda auditado. En el diálogo se puede simular que el proveedor rechace la devolución: queda como fallida, se avisa a los administradores y el importe sigue disponible para reintentar. Qué cambió en la API para usarlo y qué se ha simplificado: [MIGRACION_E2.md](MIGRACION_E2.md). Los estados se guardan en MAYÚSCULAS, como en el script (`EMITIDA`, `PAGADA`…).
 
 Una vez rellenada con datos falsos, si queréis echar un ojo al contenido de las tablas, podéis usar: `docker compose exec postgres psql -U turbine -d turbine_billing`
 

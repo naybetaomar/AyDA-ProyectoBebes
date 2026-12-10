@@ -54,6 +54,19 @@ describe('Concurrencia', () => {
     assert.equal((await q('SELECT estado_cobro FROM factura WHERE id=$1', [f.id]))[0].estado_cobro, 'PAGADA');
   });
 
+  test('10 devoluciones simultáneas del mismo excedente devuelven una sola vez (RB-40)', async () => {
+    const f = await emitida(100); // total 121
+    const pago = await http.llamar(OP, 'POST', `/api/invoices/${f.id}/pay`, { amount: 200, idempotency_key: 'exceso-dv' }, { 'Idempotency-Key': 'exceso-dv' });
+    assert.equal(pago.status, 200, JSON.stringify(pago.datos));
+    const mov = (await q(`SELECT id FROM movimiento_cobro WHERE id_externo LIKE '%exceso-dv%'`))[0].id;
+    const respuestas = await Promise.all(Array.from({ length: 10 }, () =>
+      http.llamar(AD, 'POST', `/api/reconciliation/${mov}/refund`, { motivo: 'Pago de más' })));
+    respuestas.forEach((r, i) => sin5xx(r, `devolución ${i}`));
+    assert.equal(respuestas.filter((r) => r.status === 200).length, 1);
+    const devuelto = Number((await q(`SELECT COALESCE(SUM(importe),0) s FROM devolucion WHERE movimiento_cobro_id=$1 AND estado<>'FALLIDA'`, [mov]))[0].s);
+    assert.equal(devuelto, 79);
+  });
+
   test('20 emisiones simultáneas dan números correlativos, únicos y sin huecos', async () => {
     const borradores = [];
     for (let i = 0; i < 20; i++) borradores.push(await borrador());

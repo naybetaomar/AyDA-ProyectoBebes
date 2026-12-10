@@ -1,0 +1,111 @@
+@startuml pd06_observer_clases
+title PD-06 — Observer: avisos entre áreas
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam noteBackgroundColor #FFFFF0
+
+package "Infraestructura de eventos (área 7)" #F3F8F3 {
+  class PublicadorEventos <<Subject>> {
+    - suscripciones : Map<TipoEvento, EscuchadorEventosDominio [0..*]>
+    + suscribir(tipo : TipoEvento, escuchador : EscuchadorEventosDominio) : void
+    + publicar(evento : EventoDominio) : void
+  }
+  interface EscuchadorEventosDominio <<Observer>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+  class EventoDominio {
+    - tipo : TipoEvento {readOnly}
+    - fecha : DateTime {readOnly}
+    - entidad : String {readOnly}
+    - entidadId : Long {readOnly}
+    - datos : String [0..1] {readOnly}
+  }
+  enum TipoEvento {
+    ABONO_EMITIDO
+    SOLICITUD_CREADA
+    SOLICITUD_RESUELTA
+    ESTADO_COBRO_CAMBIADO
+    IMPAGO_SOBRE_LIMITE
+    FALLOS_ENVIO
+    DEVOLUCION_FALLIDA
+    ROL_CAMBIADO
+  }
+}
+
+package "Emisores (publican; no conocen a quién escucha)" #FFF8E8 {
+  class ServicioFacturacion <<área 3>>
+  class ServicioAprobaciones <<área 4>>
+  class ServicioEnvio <<área 5>>
+  class ServicioUsuarios <<área 9>>
+}
+
+package "Escuchadores (ConcreteObserver)" #EEF3FB {
+  class ServicioCobros <<área 6>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+  class ServicioRecordatorios <<área 5>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+  class ManejadorAlertasCobro <<área 7>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+  class ManejadorAlertasEnvio <<área 7>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+  class ManejadorSolicitudesResueltas <<área 7>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+  class ManejadorCambiosRol <<área 7>> {
+    + alOcurrirEvento(evento : EventoDominio) : void
+  }
+}
+
+PublicadorEventos "1" o-- "0..*" EscuchadorEventosDominio : notifica a >
+PublicadorEventos ..> EventoDominio : entrega >
+EventoDominio --> TipoEvento
+EscuchadorEventosDominio <|.. ServicioCobros
+EscuchadorEventosDominio <|.. ServicioRecordatorios
+EscuchadorEventosDominio <|.. ManejadorAlertasCobro
+EscuchadorEventosDominio <|.. ManejadorAlertasEnvio
+EscuchadorEventosDominio <|.. ManejadorSolicitudesResueltas
+EscuchadorEventosDominio <|.. ManejadorCambiosRol
+EscuchadorEventosDominio <|.. ServicioFacturacion
+
+ServicioFacturacion ..> PublicadorEventos : ABONO_EMITIDO >
+ServicioAprobaciones ..> PublicadorEventos : SOLICITUD_CREADA,\nSOLICITUD_RESUELTA >
+ServicioCobros ..> PublicadorEventos : ESTADO_COBRO_CAMBIADO,\nIMPAGO_SOBRE_LIMITE,\nDEVOLUCION_FALLIDA >
+ServicioEnvio ..> PublicadorEventos : FALLOS_ENVIO >
+ServicioUsuarios ..> PublicadorEventos : ROL_CAMBIADO >
+
+note right of PublicadorEventos
+  **Variante con canal de eventos** (publicar-suscribir):
+  un único Subject para todo el sistema, en lugar de
+  que cada servicio guarde su lista de observadores.
+  Las suscripciones se registran al arrancar.
+  **publicar()** entrega el evento cuando se confirma la
+  transacción del emisor: un escuchador nunca ve datos
+  que luego se deshacen. Si un escuchador falla, se
+  registra un ErrorTecnico (área 10) y no se deshace la
+  operación del emisor ni se corta la entrega a los demás.
+end note
+
+note bottom of ServicioCobros
+  ABONO_EMITIDO → recalcularEstadoCobro() de la original (A-27)
+  SOLICITUD_RESUELTA → registrarBajaAprobada() si es una baja (CU-36)
+end note
+note bottom of ServicioRecordatorios
+  ESTADO_COBRO_CAMBIADO →
+  alCambiarEstadoCobro() (RB-37)
+end note
+note bottom of ManejadorCambiosRol
+  ROL_CAMBIADO → avisa a quién
+  pasan los clientes (RB-42)
+end note
+note as Suscripciones
+  **Quién escucha qué**
+  ServicioFacturacion: SOLICITUD_RESUELTA → alResolverSolicitud()
+  ManejadorAlertasCobro: IMPAGO_SOBRE_LIMITE, DEVOLUCION_FALLIDA
+  ManejadorAlertasEnvio: FALLOS_ENVIO
+  ManejadorSolicitudesResueltas: SOLICITUD_CREADA, SOLICITUD_RESUELTA
+end note
+@enduml

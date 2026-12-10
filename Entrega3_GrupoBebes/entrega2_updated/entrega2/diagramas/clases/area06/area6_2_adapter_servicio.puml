@@ -142,7 +142,9 @@ note right of ServicioCobros
 end note
 
 note bottom of ServicioCobros
-  **Eventos** (mecanismo Observer en la E3)
+  **Eventos** (Observer, PD-06): ServicioCobros implementa
+  EscuchadorEventosDominio y publica en PublicadorEventos (área 7).
+  Emite también «devolución fallida» (RB-40).
   Escucha «abono emitido» (área 3) → recalcularEstadoCobro()
   de la original (A-27).
   Escucha «solicitud resuelta» (área 4) → si es una baja

@@ -1,0 +1,99 @@
+@startuml pd07_state_clases
+title PD-07 — State: estado documental de la factura
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam noteBackgroundColor #FFFFF0
+
+abstract class Factura <<Context>> {
+  - estadoDocumental : EstadoDocumental
+  --
+  + agregarLinea(linea : LineaFactura) : void
+  + quitarLinea(linea : LineaFactura) : void
+  + marcarPendienteAprobacion() : void
+  + volverABorrador(motivo : String) : void
+  + emitir(serie : SerieFacturacion, periodo : PeriodoContable) : void
+  + marcarRectificada() : void
+  ~ estado() : EstadoFactura
+  ~ cambiarEstado(nuevo : EstadoDocumental) : void
+}
+
+abstract class EstadoFactura <<State>> {
+  + agregarLinea(factura : Factura, linea : LineaFactura) : void
+  + quitarLinea(factura : Factura, linea : LineaFactura) : void
+  + marcarPendienteAprobacion(factura : Factura) : void
+  + volverABorrador(factura : Factura, motivo : String) : void
+  + emitir(factura : Factura, serie : SerieFacturacion, periodo : PeriodoContable) : void
+  + marcarRectificada(factura : Factura) : void
+  + {abstract} codigo() : EstadoDocumental
+}
+class EstadoBorrador {
+  + agregarLinea(factura : Factura, linea : LineaFactura) : void
+  + quitarLinea(factura : Factura, linea : LineaFactura) : void
+  + marcarPendienteAprobacion(factura : Factura) : void
+  + emitir(factura : Factura, serie : SerieFacturacion, periodo : PeriodoContable) : void
+  + codigo() : EstadoDocumental
+}
+class EstadoPendienteAprobacion {
+  + volverABorrador(factura : Factura, motivo : String) : void
+  + emitir(factura : Factura, serie : SerieFacturacion, periodo : PeriodoContable) : void
+  + codigo() : EstadoDocumental
+}
+class EstadoEmitida {
+  + marcarRectificada(factura : Factura) : void
+  + codigo() : EstadoDocumental
+}
+class EstadoRectificada {
+  + codigo() : EstadoDocumental
+}
+class OperacionNoPermitida <<exception>> {
+  - estado : EstadoDocumental
+  - operacion : String
+}
+enum EstadoDocumental {
+  BORRADOR
+  PENDIENTE_APROBACION
+  EMITIDA
+  RECTIFICADA
+}
+
+Factura ..> EstadoFactura : delega en >
+EstadoFactura <|-- EstadoBorrador
+EstadoFactura <|-- EstadoPendienteAprobacion
+EstadoFactura <|-- EstadoEmitida
+EstadoFactura <|-- EstadoRectificada
+EstadoFactura ..> OperacionNoPermitida : lanza >
+Factura --> EstadoDocumental
+EstadoFactura ..> EstadoDocumental
+
+note right of Factura
+  **estado()** devuelve el objeto estado que corresponde a
+  estadoDocumental (un objeto sin datos por estado, compartido
+  por todas las facturas). Cada operación pública delega:
+  emitir(s, p) → estado().emitir(this, s, p).
+  Se sigue guardando solo el enumerado: la tabla factura
+  no cambia.
+end note
+note bottom of EstadoFactura
+  Por defecto, cada operación **lanza OperacionNoPermitida**:
+  un estado solo redefine lo que admite. Así, por ejemplo,
+  nadie puede añadir líneas a una factura emitida (RB-11)
+  aunque se olvide comprobarlo en el servicio.
+end note
+note bottom of EstadoBorrador
+  emitir(): asigna número de la serie
+  (RB-01), fecha y PDF; pasa a EMITIDA.
+  marcarPendienteAprobacion() → PENDIENTE_APROBACION.
+end note
+note bottom of EstadoPendienteAprobacion
+  emitir(): solo tras aprobarse (CU-23).
+  volverABorrador(): al rechazarse.
+end note
+note bottom of EstadoEmitida
+  Solo admite marcarRectificada()
+  (CU-19). No vuelve a borrador.
+end note
+note bottom of EstadoRectificada
+  Estado final: no admite
+  ninguna operación documental.
+end note
+@enduml

@@ -45,7 +45,7 @@ Todos los diagramas siguen las mismas reglas:
 - **Llamadas:** solo se numeran las llamadas. Las respuestas son flechas discontinuas sin número.
 - **Creación:** los objetos se crean con una flecha discontinua hacia la caja del participante, que aparece a esa altura.
 - **Base de datos:** el acceso a la base de datos se dibuja como un mensaje hacia un punto en el borde derecho («buscar… en BD», «guardar… en BD»). La persistencia no es una clase del dominio.
-- **Avisos entre áreas (eventos):** flecha verde. Indica que el área que emite no llama a la que escucha (ver «Lógica entre áreas en un solo sentido» en `diagrama_clases.md`).
+- **Avisos entre áreas (eventos):** flecha verde. Indica que el área que emite no llama a la que escucha (ver «Lógica entre áreas en un solo sentido» en `diagrama_clases.md`). Resume el mecanismo Observer de la Entrega 3 (PD-06): el emisor llama a `PublicadorEventos.publicar()`, que, al confirmarse la transacción, entrega el `EventoDominio` a cada escuchador con `alOcurrirEvento()`. El detalle está en `pd06_observer_secuencia`.
 - **Comprobación de permisos:** toda petición de un usuario, de la API, de la pasarela o del planificador entra por el proxy de permisos, que la autoriza y la registra en la auditoría antes de llamar al servicio. La única excepción es el inicio de sesión (CU-48), que ocurre antes de que haya un solicitante.
 
 ## CU-15: Emitir factura puntual

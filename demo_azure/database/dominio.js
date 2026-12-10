@@ -1,5 +1,5 @@
 // Reglas de negocio compartidas por la API (index.js) y los datos de demostración (seed.js).
-// Todo se escribe sobre el script físico de la Entrega 2 (script.sql) sin modificarlo:
+// Todo se escribe sobre el script físico actualizado en la Entrega 3 (script.sql, con las decisiones del cliente):
 // enumerados en MAYÚSCULAS, fechas TIMESTAMP en UTC y las restricciones/triggers del script
 // (factura emitida inalterable, auditoría inalterable, un responsable por cliente, etc.).
 import fs from 'node:fs/promises';
@@ -291,7 +291,7 @@ export async function recalcularCobro(db, facturaId, usuarioId, motivo = null) {
 
 // Registra un movimiento de cobro y lo concilia con la factura. Idempotente por (origen, id_externo).
 // Si el importe supera el saldo, solo se aplica el saldo y el resto queda sin aplicar (cobro excesivo, A-28).
-export async function registrarCobro(db, facturaId, { importe, idExterno, usuarioId, origen = 'PASARELA', fecha = null, referencia = null }) {
+export async function registrarCobro(db, facturaId, { importe, idExterno, usuarioId, origen = 'PASARELA', fecha = null, referencia = null, cuentaOrigen = null }) {
   // Primero se bloquea la factura y DESPUÉS se calcula el saldo: si el saldo se calculara en la misma consulta del bloqueo,
   // un pago que estuviera esperando usaría una foto anterior a los pagos que acaban de entrar (lo detectaron las pruebas de concurrencia).
   if (!(await db.query('SELECT id FROM factura WHERE id=$1 FOR UPDATE', [facturaId])).rows.length) throw fallo(404, 'Factura no encontrada');
@@ -306,10 +306,13 @@ export async function registrarCobro(db, facturaId, { importe, idExterno, usuari
   const aplicado = Math.min(recibido, saldo);
   const exceso = recibido - aplicado;
 
-  const movimiento = (await db.query(`INSERT INTO movimiento_cobro(origen,id_externo,referencia,importe,moneda,fecha_movimiento,
+  // Medio de pago del que viene el dinero (Q-12, RB-40): a él se devolvería lo cobrado de más.
+  // Proveedores simulados: el cargo de la pasarela o una cuenta ficticia del ordenante.
+  const cuenta = cuentaOrigen || (origen === 'PASARELA' ? `ch_demo_${idExterno}` : `ES00 0000 DEMO ${String(idExterno).slice(-8)}`);
+  const movimiento = (await db.query(`INSERT INTO movimiento_cobro(origen,id_externo,cuenta_origen,referencia,importe,moneda,fecha_movimiento,
       datos_confirmacion,en_revision,motivo_revision,creado_por)
-    VALUES ($1,$2,$3,$4,$5,COALESCE($6::timestamp,${AHORA}),$7,$8,$9,$10) RETURNING *`,
-  [origen, idExterno, referencia || f.numero_factura, aImporte(recibido), f.moneda, fecha,
+    VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::timestamp,${AHORA}),$8,$9,$10,$11) RETURNING *`,
+  [origen, idExterno, cuenta, referencia || f.numero_factura, aImporte(recibido), f.moneda, fecha,
     JSON.stringify({ simulado: true, factura: f.numero_factura }), exceso > 0,
     exceso > 0 ? `Cobro superior al saldo: ${aImporte(exceso)} ${f.moneda} sin aplicar (A-28)` : null, usuarioId || null])).rows[0];
   if (aplicado > 0) {
@@ -321,6 +324,44 @@ export async function registrarCobro(db, facturaId, { importe, idExterno, usuari
   }
   const estado = await recalcularCobro(db, facturaId, usuarioId, `Movimiento ${origen} ${idExterno}`);
   return { duplicado: false, movimientoId: movimiento.id, estado, aplicado: Number(aImporte(aplicado)), exceso: Number(aImporte(exceso)) };
+}
+
+// Lo que queda sin aplicar de un movimiento: importe − conciliaciones vigentes − devoluciones no fallidas.
+export const SIN_APLICAR_SQL = (alias) => `${alias}.importe
+  - COALESCE((SELECT SUM(x.importe_aplicado) FROM conciliacion x WHERE x.movimiento_cobro_id=${alias}.id AND x.fecha_deshecho IS NULL),0)
+  - COALESCE((SELECT SUM(d.importe) FROM devolucion d WHERE d.movimiento_cobro_id=${alias}.id AND d.estado <> 'FALLIDA'),0)`;
+
+// Devuelve lo cobrado de más (CU-35 FA-3, Q-12, RB-40). Siempre por el mismo medio de pago y a la misma cuenta del
+// movimiento: la devolución no guarda cuenta propia. El proveedor está simulado: con simularFallo la devolución queda
+// FALLIDA (el importe vuelve a estar sin aplicar) y se avisa a los administradores.
+export async function devolverExcedente(db, movimientoId, { importe, motivo, usuarioId, simularFallo = false }) {
+  const m = (await db.query('SELECT * FROM movimiento_cobro WHERE id=$1 FOR UPDATE', [movimientoId])).rows[0];
+  if (!m) throw fallo(404, 'Movimiento no encontrado');
+  if (!String(motivo || '').trim()) throw fallo(422, 'El motivo de la devolución es obligatorio');
+  const libre = aCentimos((await db.query(`SELECT ${SIN_APLICAR_SQL('mc')} AS libre FROM movimiento_cobro mc WHERE mc.id=$1`, [movimientoId])).rows[0].libre);
+  const pedido = importe > 0 ? aCentimos(importe) : libre;
+  if (!(pedido > 0)) throw fallo(409, 'El movimiento no tiene importe sin aplicar que devolver');
+  if (pedido > libre) throw fallo(422, 'La devolución supera lo que queda sin aplicar del cobro');
+  const d = (await db.query(`INSERT INTO devolucion(movimiento_cobro_id,importe,moneda,motivo,creado_por)
+    VALUES ($1,$2,$3,$4,$5) RETURNING *`, [m.id, aImporte(pedido), m.moneda, String(motivo).trim(), usuarioId || null])).rows[0];
+  let estado;
+  if (simularFallo) {
+    estado = 'FALLIDA';
+    await db.query(`UPDATE devolucion SET estado='FALLIDA', motivo_fallo=$1, modificado_por=$2, modificado_en=${AHORA} WHERE id=$3`,
+      ['El proveedor rechazó la devolución (simulado)', usuarioId || null, d.id]);
+    await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,creado_por)
+      VALUES ('REVISION_PENDIENTE','ALTA','Devolución fallida',$1,NULL,$2)`,
+    [`No se pudo devolver ${aImporte(pedido)} ${m.moneda} del movimiento ${m.id_externo}. El importe vuelve a estar sin aplicar.`, usuarioId || null]);
+  } else {
+    estado = 'EJECUTADA';
+    const idExterno = `${m.origen === 'PASARELA' ? 're' : 'tr'}_demo_${d.id}`;
+    await db.query(`UPDATE devolucion SET estado='EJECUTADA', id_externo=$1, fecha_ejecucion=${AHORA}, modificado_por=$2, modificado_en=${AHORA} WHERE id=$3`,
+      [idExterno, usuarioId || null, d.id]);
+    if (m.en_revision && pedido >= libre) {
+      await db.query(`UPDATE movimiento_cobro SET en_revision=false, motivo_revision=NULL, modificado_por=$1, modificado_en=${AHORA} WHERE id=$2`, [usuarioId || null, m.id]);
+    }
+  }
+  return { devolucionId: d.id, estado, importe: Number(aImporte(pedido)), origen: m.origen, cuentaDestino: m.cuenta_origen };
 }
 
 // ---------------------------------------------------------------- relación comercial (área 2)
