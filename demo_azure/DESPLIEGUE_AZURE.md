@@ -97,7 +97,8 @@ Sin configurar nada, los envíos se simulan. Para que la demo envíe correos de 
 ```bash
 SENDGRID_API_KEY=SG.xxxxx              # la clave del paso 2
 CORREO_REMITENTE=tu-correo@gmail.com   # el remitente verificado del paso 1
-CORREO_DESTINO_DEMO=tu-correo@gmail.com  # TODOS los correos de la demo llegan aquí
+CORREO_DESTINO_DEMO=tu-correo@gmail.com  # los correos de la demo llegan aquí…
+CORREO_DESTINOS_PERMITIDOS=a@gmail.com,b@gmail.com  # …salvo si el contacto es uno de estos (opcional)
 CORREO_LIMITE_DIARIO=20                # máximo de correos reales al día
 ```
 
@@ -105,7 +106,8 @@ CORREO_LIMITE_DIARIO=20                # máximo de correos reales al día
 5. Comprueba que está activo: `curl -s https://<DOMINIO>/api/health` debe mostrar `"correo":"sendgrid"`. Después, en la web, abre una factura emitida y pulsa **Enviar**: debe decir «Factura enviada por correo (SendGrid)» y llegarte el correo con el PDF adjunto.
 
 Notas:
-- Los correos llevan «[Demo]» en el asunto e indican a qué contacto ficticio iban. Ningún correo va a los clientes de la demo (sus direcciones son inventadas).
+- Los correos llevan «[Demo]» en el asunto. Solo llegan directamente a las direcciones de `CORREO_DESTINOS_PERMITIDOS`; cualquier otra se desvía a `CORREO_DESTINO_DEMO` indicando a qué contacto iba. Así nadie puede usar la demo pública para escribir a terceros.
+- Para enseñarlo: crea un cliente cuyo contacto de facturación sea un correo de la lista, emítele una factura y pulsa **Enviar por correo**; el aviso dice a qué dirección salió.
 - La carga de datos (`npm run seed`) y el reinicio diario nunca envían correos.
 - Al superar `CORREO_LIMITE_DIARIO`, los envíos vuelven a ser simulados hasta el día siguiente (la prueba gratuita permite 100 al día).
 - Si SendGrid rechaza el envío (clave mal copiada, remitente sin verificar…), la factura queda en «fallo de envío» con el motivo y se abre una incidencia (CU-28).

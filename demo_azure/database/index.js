@@ -964,8 +964,8 @@ fastify.post('/api/invoices/:id/send', async (request) => {
     const message = await enviarFactura(db, id, userId(request));
     const enviado = message.estado_entrega === 'ENVIADO';
     await audit(userId(request), message.real ? (enviado ? 'ENVIAR_FACTURA' : 'ENVIO_FALLIDO') : 'SIMULAR_ENVIO', 'factura', null,
-      { factura_id: id, mensaje_id: message.id, canal: message.canal, real: message.real, id_externo: message.id_externo, motivo: message.motivo }, db);
-    return { ok: enviado, estado: enviado ? 'enviada' : 'fallo_envio', canal: message.canal, real: message.real, nota: message.nota, motivo: message.motivo };
+      { factura_id: id, mensaje_id: message.id, canal: message.canal, real: message.real, id_externo: message.id_externo, motivo: message.motivo, destino: message.destino }, db);
+    return { ok: enviado, estado: enviado ? 'enviada' : 'fallo_envio', canal: message.canal, real: message.real, nota: message.nota, motivo: message.motivo, destino: message.destino };
   });
 });
 

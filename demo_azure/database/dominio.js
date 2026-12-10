@@ -483,7 +483,7 @@ export async function enviarFactura(db, facturaId, usuarioId, { tipo = 'FACTURA'
       [`La factura ${f.numero_factura} no se pudo enviar: ${resultado.motivo}`, responsable?.usuario_id || null, f.cliente_id, facturaId, usuarioId || null]);
     }
   }
-  return { ...mensaje, real: resultado.real, nota: resultado.nota || null, motivo: resultado.motivo || null, id_externo: resultado.idExterno || null };
+  return { ...mensaje, real: resultado.real, nota: resultado.nota || null, motivo: resultado.motivo || null, id_externo: resultado.idExterno || null, destino: resultado.destino || null };
 }
 
 // ---------------------------------------------------------------- asignaciones (área 9)

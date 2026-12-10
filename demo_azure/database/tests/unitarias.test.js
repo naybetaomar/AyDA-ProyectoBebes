@@ -529,7 +529,7 @@ describe('Correo real con SendGrid (Q-05, PD-03)', () => {
     const fetch = fetchFalso(202);
     const canal = crearCanalCorreo({ ...env, SENDGRID_API_URL: 'https://api.eu.sendgrid.com/' }, fetch);
     const r = await canal.enviar({ para: 'cliente@demo.example', nombre: 'Cliente', asunto: 'Factura TB-1', texto: 'Hola', adjunto: { nombre: 'TB-1.pdf', contenido: Buffer.from('%PDF') } });
-    assert.deepEqual(r, { ok: true, real: true, idExterno: 'sg-123' });
+    assert.deepEqual(r, { ok: true, real: true, idExterno: 'sg-123', destino: 'pruebas@example.com' });
     const [{ url, opciones, cuerpo }] = fetch.llamadas;
     assert.equal(url, 'https://api.eu.sendgrid.com/v3/mail/send');
     assert.equal(opciones.headers.Authorization, 'Bearer SG.clave-secreta');
@@ -537,6 +537,18 @@ describe('Correo real con SendGrid (Q-05, PD-03)', () => {
     assert.equal(cuerpo.from.email, 'remitente@example.com');
     assert.match(cuerpo.content[0].value, /cliente@demo\.example/);
     assert.equal(cuerpo.attachments[0].filename, 'TB-1.pdf');
+  });
+
+  test('solo las direcciones permitidas (el equipo) reciben el correo directamente; el resto va a la de pruebas', async () => {
+    const fetch = fetchFalso(202);
+    const canal = crearCanalCorreo({ ...env, CORREO_DESTINOS_PERMITIDOS: ' Ana@Equipo.example , luis@equipo.example' }, fetch);
+    const directo = await canal.enviar({ para: 'ana@equipo.example', nombre: 'Ana', asunto: 'x', texto: 'y' });
+    const desviado = await canal.enviar({ para: 'otra@persona.example', nombre: 'Otra', asunto: 'x', texto: 'y' });
+    assert.equal(directo.destino, 'ana@equipo.example');
+    assert.equal(desviado.destino, 'pruebas@example.com');
+    assert.deepEqual(fetch.llamadas.map((l) => l.cuerpo.personalizations[0].to[0].email), ['ana@equipo.example', 'pruebas@example.com']);
+    assert.doesNotMatch(fetch.llamadas[0].cuerpo.content[0].value, /Destinatario real/);
+    assert.match(fetch.llamadas[1].cuerpo.content[0].value, /Destinatario real en la demo: Otra <otra@persona\.example>/);
   });
 
   test('un rechazo de SendGrid se devuelve como fallo con el motivo, sin la clave', async () => {

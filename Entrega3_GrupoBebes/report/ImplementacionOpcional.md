@@ -45,7 +45,7 @@ cd demo_azure
 make build up       # construye y levanta los contenedores
 make seed           # carga los datos de demostración
 # web en http://localhost:8080
-docker compose exec -T database npm test   # 94 pruebas
+docker compose exec -T database npm test   # 95 pruebas
 ```
 
 **Cuentas de prueba** (contraseña `demo`, datos ficticios): `ana@turbine.local` (Superadministradora), `carlos@turbine.local` (Administrador), `laura@`, `miguel@` y `elena@turbine.local` (Usuarios operativos).
@@ -69,7 +69,7 @@ docker compose exec -T database npm test   # 94 pruebas
 
 ## 4. Coherencia y validación
 
-Evidencias: las **94 pruebas automáticas** de `demo_azure` (todas correctas en local; las 89 anteriores al correo, también en el servidor de Azure el 10/12/2026) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (57), de integración (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en local; las 89 anteriores al correo, también en el servidor de Azure el 10/12/2026) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (58), de integración (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
 
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
@@ -88,7 +88,7 @@ Evidencias: las **94 pruebas automáticas** de `demo_azure` (todas correctas en 
 | CU-22 Proponer excepción | Integración «Aprobaciones, rectificativas y bajas» | Correcto | — |
 | CU-23 Resolver o autorizar | Unitarias «cuatro ojos» y «salvo el Superadministrador»; locas «aprobando y rechazando a la vez» | Correcto | — |
 | CU-24 Mis solicitudes | Pantalla Aprobaciones («Mis solicitudes»); barrido de permisos | Correcto | Sin prueba propia: solo entra en el barrido de permisos y en el recorrido en el navegador. |
-| CU-27 Enviar factura | Unitarias «Correo real con SendGrid» (5): destinatario, remitente, PDF adjunto, rechazos y límite diario | Correcto | Correo real solo con la clave configurada, y siempre a la dirección de pruebas (los clientes son ficticios). WhatsApp simulado. |
+| CU-27 Enviar factura | Unitarias «Correo real con SendGrid» (6): destinatario, lista de permitidos, remitente, PDF adjunto, rechazos y límite diario | Correcto | Correo real solo con la clave configurada; llega directamente solo a las direcciones permitidas (el equipo) y el resto se desvía a la de pruebas. WhatsApp simulado. |
 | CU-28 Fallo de envío | Unitarias «un envío fallido marca FALLO_ENVIO…» y rechazo de SendGrid: incidencia de envío y aviso | Correcto | Sin reintento automático (RB-43). |
 | CU-29 Recordatorios automáticos | Integración «Planificador y periodos» | Correcto | Se lanzan desde el Planificador; salen por el mismo canal de correo (real si está configurado, hasta el límite diario). |
 | CU-30 Recordatorios y plantillas | Pantalla Configuración; barrido de permisos | Correcto | Sin prueba propia: solo entra en el barrido de permisos y en el recorrido en el navegador. |
@@ -117,7 +117,7 @@ Evidencias: las **94 pruebas automáticas** de `demo_azure` (todas correctas en 
 | Pausa a mitad de mes | Prorrateo por días de pausa | Un mes solo se omite si la pausa lo cubre entero | Simplificación. |
 | Excepción sin prorrateo | Solicitud `EXCEPCION_PRORRATEO` | Se marca directamente en la configuración recurrente | Simplificación. |
 | Paquete contable | ZIP (`ruta_zip`) | CSV con su hash | Basta para la demo. |
-| Destinatario del correo | El contacto de facturación del cliente | Con SendGrid, todos los correos van a una dirección de pruebas (`CORREO_DESTINO_DEMO`) y el cuerpo indica a qué contacto iban | Los clientes de la demo son ficticios y la demo es pública: así no se puede usar para escribir a terceros. |
+| Destinatario del correo | El contacto de facturación del cliente | Con SendGrid, solo reciben directamente las direcciones de `CORREO_DESTINOS_PERMITIDOS` (los correos del equipo); el resto se desvía a la dirección de pruebas (`CORREO_DESTINO_DEMO`) indicando a qué contacto iba | Los clientes de la demo son ficticios y la demo es pública: así no se puede usar para escribir a terceros. |
 | Cesión con destino «dejar la aplicación» | La cuenta se desactiva | Además queda con rol Administrador | Así solo hay un Superadministrador registrado, activo o no. |
 
 **Pendiente de implementar:** reintento automático de envíos (RB-43); plazos de conservación, bloqueo y anonimización (RB-45); edición de rangos de tarifa (CU-14); API para sistemas externos (PD-05).
