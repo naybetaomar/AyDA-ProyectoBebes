@@ -1,0 +1,91 @@
+@startuml cu35_3_devolver_excedente
+title CU-35 Conciliar cobros — 3. Devolver el importe cobrado de más (Q-12, RB-40)
+hide footbox
+autonumber "0:"
+skinparam sequenceParticipantBackgroundColor #FFFFCC
+skinparam sequenceParticipantBorderColor #A80036
+skinparam sequenceArrowColor #A80036
+skinparam sequenceLifeLineBorderColor #A80036
+
+actor "__: Administrador__" as A
+participant "__: InterfazWeb__" as UI
+participant "__: ProxyCobros__" as PX
+participant "__: ServicioCobros__" as SC
+participant "__: ContextoSeguridad__" as CS
+participant "__m : MovimientoCobro__" as M
+participant "__d : Devolucion__" as D
+participant "__: EjecutorDevoluciones__" as EJ
+participant "__: EscuchadorEventosDominio__" as EV
+
+note over A, UI
+  Precondición: m está en la bandeja con
+  m.importeSinAplicar > 0 (cobro excesivo, CU-34 / CU-35 FA-2,
+  o abono mayor que lo cobrado tras deshacer la parte
+  sobrante de la conciliación, A-27).
+end note
+
+A -> UI ++ : devolver(m : MovimientoCobro, importe : Decimal, motivo : String)
+UI -> PX ++ : devolverExcedente(movimiento = m, importe : Decimal, motivo : String)
+PX -> PX : autorizarYRegistrar(operacion : OperacionProtegida)
+PX -> SC ++ : devolverExcedente(movimiento = m, importe : Decimal, motivo : String)
+SC -> CS ++ : solicitanteActual()
+autonumber stop
+return u : Usuario
+autonumber resume
+SC -> M ++ : solicitarDevolucion(importe : Decimal, motivo : String, realizadoPor = u)
+note right of M
+  Comprueba {importe ≤ importeSinAplicar}.
+  La devolución toma el origen y la cuenta
+  del movimiento: no se pueden elegir (RB-40).
+end note
+M -> D ** : <<create>>
+autonumber stop
+return d
+autonumber resume
+SC ->o] : guardar d (PENDIENTE) en BD
+SC -> SC : elegir el ejecutor según m.origen
+note right of SC
+  PASARELA → AdaptadorStripe (reembolso del cargo)
+  BANCO → AdaptadorBanco (transferencia a la
+  cuenta del ordenante)
+end note
+SC -> EJ ++ : devolver(devolucion = d)
+alt el proveedor acepta la devolución
+  autonumber stop
+  return idExterno : String
+  autonumber resume
+  SC -> D ++ : marcarEjecutada(idExterno : String)
+  autonumber stop
+  return
+  autonumber resume
+else el proveedor la rechaza o no responde
+  autonumber stop
+  EJ --> SC : error
+  autonumber resume
+  SC -> D ++ : marcarFallida(motivo : String)
+  autonumber stop
+  return
+  autonumber resume
+  SC -[#2E7D32]->> EV ++ : «devolución fallida»(d)
+  note right of EV
+    El área 7 crea la alerta. El importe vuelve
+    a estar sin aplicar y se puede reintentar.
+  end note
+  deactivate EV
+end
+SC ->o] : guardar d en BD
+
+autonumber stop
+SC --> PX : d
+deactivate SC
+PX --> UI : d
+deactivate PX
+UI --> A : devolución ejecutada (o fallida, con su motivo)
+deactivate UI
+autonumber resume
+
+note over SC, D
+  m.importeSinAplicar baja en d.importe (derivado).
+  Si queda a 0, m sale de la bandeja.
+end note
+@enduml

@@ -1,0 +1,162 @@
+@startuml area6_2_adapter_servicio
+skinparam classAttributeIconSize 0
+hide empty members
+title Área 6 — Diagrama 2: Servicio de cobros y adaptadores de proveedores
+
+class ServicioCobros {
+  + registrarNotificacion(receptor : ReceptorNotificacionesPago, contenido : String) : MovimientoCobro
+  + importarMovimientos(proveedor : ProveedorExtractos, desde : DateTime) : MovimientoCobro [0..*]
+  + conciliarAutomaticamente(movimiento : MovimientoCobro) : void
+  + consultarBandejaConciliacion() : MovimientoCobro [0..*]
+  + conciliarManualmente(movimiento : MovimientoCobro, factura : Factura, importe : Decimal) : Conciliacion
+  + deshacerConciliacion(conciliacion : Conciliacion, motivo : String) : void
+  + devolverExcedente(movimiento : MovimientoCobro, importe : Decimal, motivo : String) : Devolucion
+  + solicitarBajaContable(factura : Factura, tipo : TipoBajaContable, motivo : String) : SolicitudExcepcion
+  + registrarBajaAprobada(solicitud : SolicitudExcepcion) : BajaContable
+  + calcularSaldoPendiente(factura : Factura) : Decimal
+  + estaVencida(factura : Factura) : Boolean
+  + recalcularEstadoCobro(factura : Factura) : void
+  + actualizarVencimientos(fecha : Date) : void
+  + comprobarImpagos(fecha : Date) : void
+  + consultarSaldo(cliente : Cliente) : ResumenSaldo
+  + consultarCobrosPeriodo(desde : Date, hasta : Date) : ResumenCobro [0..*]
+}
+
+interface ReceptorNotificacionesPago {
+  + traducirNotificacion(contenido : String) : MovimientoCobro
+}
+interface ProveedorExtractos {
+  + obtenerMovimientosDesde(desde : DateTime) : MovimientoCobro [0..*]
+}
+interface EjecutorDevoluciones {
+  + devolver(devolucion : Devolucion) : String
+}
+
+class AdaptadorStripe {
+  + traducirNotificacion(contenido : String) : MovimientoCobro
+  + devolver(devolucion : Devolucion) : String
+}
+class AdaptadorBanco {
+  + obtenerMovimientosDesde(desde : DateTime) : MovimientoCobro [0..*]
+  + devolver(devolucion : Devolucion) : String
+}
+
+class ClienteStripe <<externo>>
+class ApiBanco <<externo>>
+
+class ServicioAprobaciones <<referencia área 4>>
+class ServicioFacturacion <<referencia área 3>> {
+  + registrarEstadoCobro(factura : Factura, estado : EstadoCobro, motivo : String [0..1]) : void
+  + marcarCobroExcesivo(factura : Factura, excesivo : Boolean) : void
+}
+class ReceptorWebhooks <<componente>> {
+  + webhook(contenido : String) : void
+}
+class ContextoSeguridad <<referencia área 9>>
+
+class MovimientoCobro
+class Conciliacion
+class BajaContable
+class Devolucion
+class ResumenSaldo <<DTO>>
+class ResumenCobro <<DTO>> {
+  - fecha : Date
+  - importeAplicado : Decimal
+  - moneda : String
+  - numeroFactura : String
+}
+
+ReceptorNotificacionesPago <|.. AdaptadorStripe
+ProveedorExtractos <|.. AdaptadorBanco
+EjecutorDevoluciones <|.. AdaptadorStripe
+EjecutorDevoluciones <|.. AdaptadorBanco
+AdaptadorStripe --> ClienteStripe : traduce >
+AdaptadorBanco --> ApiBanco : traduce >
+AdaptadorStripe ..> MovimientoCobro : <<create>>
+AdaptadorBanco ..> MovimientoCobro : <<create>>
+
+ServicioCobros ..> ReceptorNotificacionesPago : usa >
+ServicioCobros ..> ProveedorExtractos : usa >
+ServicioCobros ..> EjecutorDevoluciones : devuelve por el\nmismo proveedor >
+ServicioCobros ..> Devolucion : usa >
+ServicioCobros ..> MovimientoCobro : usa >
+ServicioCobros ..> Conciliacion : usa >
+ServicioCobros ..> BajaContable : <<create>>
+ServicioCobros ..> ResumenSaldo : <<create>>
+ServicioCobros ..> ResumenCobro : <<create>>
+ServicioCobros ..> ServicioAprobaciones : solicita aprobación >
+ServicioCobros ..> ServicioFacturacion : estado de cobro y\ncobro excesivo >
+ReceptorWebhooks ..> ContextoSeguridad : deja la\nIdentidadSistema >
+ReceptorWebhooks ..> ServicioCobros : registrarNotificacion()\n(a través de ProxyCobros) >
+
+note top of ReceptorNotificacionesPago
+  **Dos interfaces pequeñas** (Target del Adapter) en lugar de una:
+  ningún adaptador implementa métodos que no usa
+  (principio de segregación de interfaces).
+  Notificaciones: la pasarela avisa de un pago (CU-34).
+  Extractos: movimientos del banco (CU-35).
+  Un proveedor que ofrezca ambas cosas implementa las dos.
+  **Devoluciones** (Q-12, RB-40): tercera interfaz; cada
+  proveedor devuelve lo que entró por él (Stripe → reembolso
+  del cargo; banco → transferencia a la cuenta del ordenante).
+  Cambiar de proveedor = otro adaptador (NFR-27).
+end note
+
+note bottom of ClienteStripe
+  **Adaptee**: interfaz del proveedor,
+  que no se modifica. Hoy simulada (A-03).
+end note
+
+note bottom of ServicioAprobaciones
+  Área 4 (nombre por decidir).
+  Crea y resuelve la SolicitudExcepcion
+  de la baja contable (CU-36 pasos 2-3).
+end note
+
+note left of ServicioCobros
+  **Punto de entrada del área 6**, a través del proxy
+  (interfaz, API, webhooks y planificador). Quién opera
+  lo da el ContextoSeguridad; el servicio lo pasa a
+  aplicarA() y deshacer() del dominio.
+  **Orquesta, no concilia**: comprueba las reglas, llama a
+  MovimientoCobro.aplicarA() y pide a ServicioFacturacion
+  que actualice estadoCobro y cobroExcesivo (A-28):
+  la factura solo la modifica el área 3.
+  Evento repetido → se ignora (CU-34 FE-1); nunca
+  «pagada» por acción masiva (RB-23).
+end note
+
+note right of ServicioCobros
+  **calcularSaldoPendiente()** = total − conciliaciones
+  vigentes − baja contable − abonos (RB-10, A-27);
+  nunca negativo: el exceso se devuelve (Q-12, RB-40).
+  **devolverExcedente()** (CU-35, alternativa «devolver»):
+  crea la Devolucion con MovimientoCobro.solicitarDevolucion(),
+  elige el EjecutorDevoluciones según movimiento.origen y
+  la marca ejecutada o fallida. Fallida → alerta (área 7).
+  **estaVencida()** = vencimiento pasado y saldo > 0.
+  **Tarea diaria** (planificador, área 10):
+  actualizarVencimientos() pasa a VENCIDA las PENDIENTE
+  vencidas; comprobarImpagos() compara días y deuda con
+  los límites de ConfiguracionGlobal (UR-92, UR-93).
+end note
+
+note bottom of ServicioCobros
+  **Eventos** (mecanismo Observer en la E3)
+  Escucha «abono emitido» (área 3) → recalcularEstadoCobro()
+  de la original (A-27).
+  Escucha «solicitud resuelta» (área 4) → si es una baja
+  aprobada, registrarBajaAprobada() (CU-36).
+  Emite «estado de cobro cambiado» → lo escucha el área 5
+  para cancelar o reanudar recordatorios (RB-37).
+  Emite «impago sobre el límite» (comprobarImpagos) → lo
+  escucha el área 7, que crea la alerta sin repetirla.
+end note
+note bottom of ReceptorWebhooks
+  **Entrada de la pasarela** (vista 1 de la arquitectura).
+  No hay usuario: deja la IdentidadSistema en el
+  ContextoSeguridad y entra por ProxyCobros (CU-34),
+  como el planificador. La idempotencia no depende de él:
+  la garantiza {único: origen + idExterno}.
+end note
+@enduml

@@ -1,0 +1,51 @@
+@startuml area4_2_servicio_aprobaciones
+skinparam classAttributeIconSize 0
+hide empty members
+title Área 4 — Diagrama 2: Servicio de aprobaciones
+
+class ServicioAprobaciones {
+  .. Solicitudes (CU-22 a CU-24) ..
+  + solicitar(factura : Factura, tipo : TipoSolicitud, importe : Decimal, motivo : String [0..1]) : SolicitudExcepcion
+  + solicitarExcepcionProrrateo(configuracion : ConfiguracionRecurrente, motivo : String) : SolicitudExcepcion
+  + listarPendientes() : SolicitudExcepcion [0..*]
+  + listarMisSolicitudes() : SolicitudExcepcion [0..*]
+  + aprobar(solicitud : SolicitudExcepcion, comentario : String [0..1]) : void
+  + rechazar(solicitud : SolicitudExcepcion, comentario : String) : void
+  .. Periodos contables (CU-25, CU-26) ..
+  + operacionesPendientes(periodo : PeriodoContable) : String [0..*]
+  + cerrarPeriodo(periodo : PeriodoContable) : void
+  + reabrirPeriodo(periodo : PeriodoContable, motivo : String) : ReaperturaPeriodo
+}
+
+class SolicitudExcepcion
+class PeriodoContable
+class ReaperturaPeriodo
+
+class ConfiguracionGlobal <<referencia área 10>> {
+  + obtenerValor(clave : String, fecha : Date) : Object
+}
+
+ServicioAprobaciones .down.> SolicitudExcepcion : gestiona >
+ServicioAprobaciones .down.> PeriodoContable : gestiona >
+ServicioAprobaciones .down.> ReaperturaPeriodo : <<create>>
+ServicioAprobaciones .right.> ConfiguracionGlobal : umbral de\naprobación >
+
+note right of ServicioAprobaciones
+  **Punto de entrada del área 4**, a través del proxy.
+  La llaman la interfaz, el área 3 (CU-15 FA-3) y el
+  área 6 (CU-36). Quién solicita o resuelve lo da el
+  ContextoSeguridad, no es un parámetro.
+  **solicitar()** (CU-22): la solicitud queda PENDIENTE
+  y emite «solicitud creada» (el área 7 avisa).
+  Si la pide **el Superadministrador** (solo hay uno,
+  Q-11), se aprueba al crearla con él como aprobador
+  y emite directamente «solicitud resuelta» (RB-04).
+  **aprobar()**: por encima del umbral (importe total
+  o % de descuento, Q-01), solo Superadministrador
+  (RB-04); nunca el solicitante (FR-74).
+  **rechazar()** exige comentario.
+  Las dos emiten «solicitud resuelta» (áreas 3, 6 y 7).
+  **cerrarPeriodo()**: no cierra si hay operaciones
+  pendientes (CU-25 FE-2).
+end note
+@enduml

@@ -1,0 +1,147 @@
+@startuml area10_2_planificador
+title Área 10 — Planificador y ejecución
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+hide empty members
+
+package "Área 10 — Planificador y ejecución" #LightYellow {
+
+  interface TareaAutomatica {
+    + tipo() : TipoProceso
+    + ejecutar(ejecucion : EjecucionProceso) : void
+  }
+
+  class Planificador <<componente interno>> {
+    - id : Long {readOnly}
+    - nombre : String
+    + ejecutar(tipo : TipoProceso) : EjecucionProceso
+    + programar(tipo : TipoProceso, cron : String) : void
+    + registrarEjecucion(ejecucion : EjecucionProceso) : void
+  }
+
+  class TareaProgramada {
+    - tipo : TipoProceso
+    - cron : String
+    - activa : Boolean
+  }
+
+  class EjecucionProceso {
+    - id : Long {readOnly}
+    - tipo : TipoProceso
+    - fechaInicio : DateTime
+    - fechaFin : DateTime [0..1]
+    - /duracionSegundos : Integer
+    - procesados : Integer
+    - fallos : Integer
+    - causa : String [0..1]
+    - estado : EstadoEjecucion
+    + iniciar(tipo : TipoProceso) : void
+    + registrarProcesado(cantidad : Integer) : void
+    + registrarFallo(motivo : String, entidad : String) : void
+    + finalizar() : void
+    + esExitosa() : Boolean
+  }
+
+  class DetalleFallo {
+    - entidadAfectada : String
+    - motivo : String
+    - codigoIncidencia : String [0..1]
+  }
+
+  class ErrorTecnico {
+    - id : Long {readOnly}
+    - codigoIncidencia : String {readOnly}
+    - mensajeInterno : String
+    - fecha : DateTime {readOnly}
+    - severidad : SeveridadError
+    - origen : String
+    - traza : String [0..1]
+    - resuelto : Boolean
+    - fechaResolucion : DateTime [0..1]
+    + {static} registrar(codigo : String, mensaje : String, severidad : SeveridadError, origen : String) : ErrorTecnico
+    + marcarResuelto(realizadoPor : Usuario) : void
+    + /mensajeParaUsuario() : String
+  }
+}
+
+enum TipoProceso {
+  FACTURACION_RECURRENTE
+  RECORDATORIOS
+  CAMPANIA_ANUAL
+  AVISO_REACTIVACION_PAUSAS
+  CADUCIDAD_DELEGACIONES
+  COPIA_SEGURIDAD
+  CONCILIACION
+  INFORMES_PROGRAMADOS
+  ACTUALIZACION_VENCIMIENTOS
+  BORRADO_EXPORTACIONES_CADUCADAS
+  CARGA_DATOS_DEMO
+  REINTENTO_ENVIOS
+  CONSERVACION_DATOS
+}
+
+enum EstadoEjecucion {
+  EN_CURSO
+  COMPLETADA
+  COMPLETADA_CON_FALLOS
+  FALLIDA
+  CANCELADA
+}
+
+enum SeveridadError {
+  INFO
+  WARNING
+  ERROR
+  CRITICO
+}
+
+package "Área 9 — Seguridad y Auditoría" {
+  class Usuario <<referencia área 9>>
+  class IdentidadSistema <<referencia área 9>>
+  class ContextoSeguridad <<referencia área 9>>
+}
+
+Planificador "1" *-- "0..*" TareaProgramada : programa >
+Planificador "1" --> "0..*" TareaAutomatica : ejecuta >
+Planificador "1" --> "0..*" EjecucionProceso : crea >
+Planificador "1" --> "1" IdentidadSistema : usa >
+Planificador ..> ContextoSeguridad : establece identidad >
+EjecucionProceso "1" *-- "0..*" DetalleFallo : registra >
+EjecucionProceso "1" --> "0..*" ErrorTecnico : agrega >
+TareaProgramada --> TipoProceso : usa >
+EjecucionProceso --> TipoProceso : usa >
+EjecucionProceso --> EstadoEjecucion : usa >
+ErrorTecnico --> SeveridadError : usa >
+ErrorTecnico "0..*" --> "0..1" Usuario : resueltoPor >
+
+note bottom of Planificador
+  **Desacoplamiento y seguridad (Área 9):**
+  El Planificador establece su `IdentidadSistema` en
+  `ContextoSeguridad` antes de ejecutar la `TareaAutomatica`.
+  Cada tarea invoca al servicio de su área a través de su
+  Proxy correspondiente. Un rechazo del Proxy se registra
+  como fallo en `EjecucionProceso` y alerta (CU-56).
+  ejecutar(tipo) crea la EjecucionProceso y se la pasa a la
+  tarea, que anota lo procesado y los fallos; al final, finalizar().
+end note
+
+note right of TipoProceso
+  **Qué lanza cada tarea** (por el proxy de su servicio):
+  FACTURACION_RECURRENTE → generarRecurrentes() (3)
+  RECORDATORIOS → procesarVencimientos() (5)
+  CAMPANIA_ANUAL → prepararRevisionAnual() (2)
+  AVISO_REACTIVACION_PAUSAS → avisarReactivacionesPendientes() (2)
+  CADUCIDAD_DELEGACIONES → caducarDelegaciones() (9)
+  COPIA_SEGURIDAD → lanzarCopia() (9)
+  CONCILIACION → conciliarAutomaticamente(), por movimiento (6)
+  INFORMES_PROGRAMADOS → ejecutarInformeProgramado() (8)
+  ACTUALIZACION_VENCIMIENTOS → actualizarVencimientos() y comprobarImpagos() (6)
+  BORRADO_EXPORTACIONES_CADUCADAS → borrarExportacionesCaducadas() (8)
+  CARGA_DATOS_DEMO → la propia área 10 (CU-55)
+  REINTENTO_ENVIOS → reintentarEnviosFallidos() (5; Q-03)
+  CONSERVACION_DATOS → aplicarPlazosConservacion() (1; Q-06)
+end note
+
+@enduml

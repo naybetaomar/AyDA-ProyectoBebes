@@ -1,0 +1,196 @@
+@startuml area9_2_patron_proxy_permisos
+title Área 9 — Diagrama 2: Patrón Proxy de permisos
+
+skinparam classAttributeIconSize 0
+hide empty members
+
+class Planificador <<referencia área 10>>
+class EjecucionProceso <<referencia área 10>>
+
+interface Solicitante {
+  + esSistema() : Boolean
+}
+
+class Usuario
+class IdentidadSistema {
+  - nombre : String
+  - operacionesPermitidas : OperacionProtegida [1..*]
+  --
+  + puede(operacion : OperacionProtegida) : Boolean
+}
+
+class ContextoSeguridad {
+  + establecer(solicitante : Solicitante) : void
+  + solicitanteActual() : Solicitante
+}
+
+interface IServicioFacturacion {
+  + emitirPuntual(datos : DatosFactura) : Factura
+  + generarRecurrentes(fecha : Date) : ResultadoGeneracion
+  + emitirRectificativa(datos : DatosFactura) : FacturaRectificativa
+  + consultarFacturas(cliente : Cliente) : ResumenFactura [0..*]
+  + marcarEnDisputa(factura : Factura, motivo : String, fechaRevision : Date) : void
+}
+
+class ServicioFacturacion <<referencia área 3>>
+
+abstract class ProxyPermisos {
+  # autorizarYRegistrar(operacion : OperacionProtegida, cliente : Cliente [0..1], usuarioAfectado : Usuario [0..1]) : void
+}
+
+class ProxyFacturacion
+
+interface IServicioUsuarios {
+  + invitarUsuario(email : String, rol : Rol) : Usuario
+  + cambiarRol(usuario : Usuario, nuevoRol : Rol) : void
+  + desactivar(usuario : Usuario) : void
+  + asignarCliente(usuario : Usuario, cliente : Cliente) : AsignacionCliente
+  + solicitarReasignacion(clientes : Cliente [1..*], nuevoResponsable : Usuario, motivo : String) : PeticionReasignacion
+  + resolverReasignacion(peticion : PeticionReasignacion, aprobar : Boolean, comentario : String [0..1]) : void
+  + cederSuperadministracion(nuevoSuperadministrador : Usuario, destino : DestinoTrasCesion) : void
+  + delegarClientes(origen : Usuario, suplente : Usuario, desde : Date, caducidad : Date) : Delegacion
+  + caducarDelegaciones(fecha : Date) : void
+  + registrarDescarga(documento : Documento [0..1], exportacion : ExportacionMasiva [0..1]) : DescargaFichero
+}
+
+class ServicioUsuarios
+class ProxyUsuarios
+
+
+class ControlAcceso {
+  + autorizar(solicitante : Solicitante, operacion : OperacionProtegida, cliente : Cliente [0..1], usuarioAfectado : Usuario [0..1]) : void
+}
+
+enum OperacionProtegida {
+  EMITIR_PUNTUAL
+  GENERAR_RECURRENTES
+  EMITIR_RECTIFICATIVA
+  CONSULTAR_FACTURAS
+  MARCAR_EN_DISPUTA
+  CAMBIAR_ROL
+  DESACTIVAR_USUARIO
+  INVITAR_USUARIO
+  ASIGNAR_CLIENTE
+  SOLICITAR_REASIGNACION
+  RESOLVER_REASIGNACION
+  CEDER_SUPERADMINISTRACION
+  DELEGAR_CLIENTES
+  CADUCAR_DELEGACIONES
+  REGISTRAR_DESCARGA
+  LANZAR_COPIA
+  RESTAURAR_COPIA
+  ...
+}
+
+class AccesoDenegado <<exception>> {
+  - motivo : String
+}
+
+enum Rol
+class AsignacionCliente
+class Delegacion
+class PeticionReasignacion
+enum DestinoTrasCesion {
+  USUARIO_OPERATIVO
+  ADMINISTRADOR
+  DEJAR_APLICACION
+}
+class RegistroAuditoria
+
+Planificador ..> ContextoSeguridad : establece la\nidentidad del sistema >
+Planificador ..> IServicioFacturacion : llama a través del proxy >
+Planificador ..> IServicioUsuarios : caducar delegaciones,\na través del proxy >
+Planificador "1" --> "1" IdentidadSistema : actúa como >
+Planificador ..> AccesoDenegado : captura >
+Planificador ..> EjecucionProceso : registra el rechazo >
+
+IServicioFacturacion <|.. ProxyFacturacion
+IServicioFacturacion <|.. ServicioFacturacion
+ProxyPermisos <|-- ProxyFacturacion
+ProxyFacturacion "1" --> "1" IServicioFacturacion : real (delega en) >
+
+IServicioUsuarios <|.. ProxyUsuarios
+IServicioUsuarios <|.. ServicioUsuarios
+ProxyPermisos <|-- ProxyUsuarios
+ProxyUsuarios "1" --> "1" IServicioUsuarios : real (delega en) >
+ServicioUsuarios ..> Usuario : gestiona >
+ServicioUsuarios ..> AsignacionCliente : gestiona >
+ServicioUsuarios ..> Delegacion : gestiona >
+ServicioUsuarios ..> PeticionReasignacion : gestiona >
+ServicioUsuarios ..> DestinoTrasCesion
+
+ProxyPermisos ..> ContextoSeguridad : solicitanteActual() >
+ProxyPermisos "1" --> "1" ControlAcceso : control >
+ProxyPermisos ..> RegistroAuditoria : <<create>>
+
+Solicitante <|.. Usuario
+Solicitante <|.. IdentidadSistema
+
+ControlAcceso ..> Solicitante
+ControlAcceso ..> OperacionProtegida
+ControlAcceso ..> Rol : consulta >
+ControlAcceso ..> AsignacionCliente : consulta >
+ControlAcceso ..> Delegacion : consulta >
+ControlAcceso ..> AccesoDenegado : lanza >
+IdentidadSistema ..> OperacionProtegida
+
+note top of ProxyPermisos
+  **Proxy de permisos.** Hay un proxy por cada servicio, con su
+  nombre: ProxyClientes, ProxyRelacionComercial, ProxyFacturacion,
+  ProxyAprobaciones, ProxyEnvio, ProxyCobros, ProxyNotificaciones,
+  ProxyUsuarios, ProxyCopias…; aquí se dibujan dos como ejemplo. Cada uno implementa la
+  misma interfaz que su servicio, así que las demás áreas no
+  cambian sus firmas. Antes de delegar, autorizarYRegistrar()
+  pide el solicitante al ContextoSeguridad, llama a
+  ControlAcceso y crea el RegistroAuditoria.
+end note
+
+note right of ContextoSeguridad
+  Quién hace la petición. Lo rellena
+  ServicioAcceso.validarSesion() (diagrama 4) en cada
+  petición de la interfaz web con el Usuario de la
+  sesión, o el planificador (área 10), la API
+  y el receptor de webhooks con la IdentidadSistema.
+  Así ninguna operación lleva el solicitante
+  como parámetro. Si está vacío, el proxy
+  lanza AccesoDenegado.
+end note
+
+note bottom of ServicioUsuarios
+  **cambiarRol()** (Q-13, RB-42) no se aplica si el usuario
+  tiene clientes asignados al subir de Usuario operativo, o
+  tareas o incidencias abiertas a su nombre (área 7): antes
+  hay que cerrarlas o reasignarlas. Un Administrador que
+  baja a Usuario operativo necesita cartera (asignarCliente()).
+  El rol de Superadministrador no se cambia con cambiarRol():
+  solo con **cederSuperadministracion()**, que el propio
+  Superadministrador lanza desde un formulario: elige al
+  Administrador que lo sustituye y qué hace él después
+  (DestinoTrasCesion; DEJAR_APLICACION desactiva su cuenta,
+  no la borra). Todo en una transacción: siempre hay
+  exactamente un Superadministrador activo (RB-39). Al
+  cambiar de rol, el área 7 avisa de a quién pasan sus
+  clientes (evento «rol cambiado»).
+  **solicitarReasignacion() / resolverReasignacion()**
+  (Q-10, RB-41): la reasignación necesita la aprobación
+  de otro Administrador o del Superadministrador.
+  Lo hace el servicio porque hay que contar y cruzar
+  datos; ControlAcceso solo mira al solicitante.
+end note
+
+note left of IServicioFacturacion
+  Lista abreviada: la interfaz tiene todas
+  las operaciones públicas de ServicioFacturacion
+  (área 3, diagrama 2), con la misma firma.
+end note
+
+note bottom of IServicioUsuarios
+  Lista abreviada: tiene todas las
+  operaciones públicas de ServicioUsuarios.
+end note
+
+note bottom of OperacionProtegida
+  Lista abreviada: la completa sale de
+  Matriz_permisos.md (una por operación protegida).
+end note
+@enduml

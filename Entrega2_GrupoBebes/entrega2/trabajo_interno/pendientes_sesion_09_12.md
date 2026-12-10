@@ -2,6 +2,16 @@
 
 Orden del día para hablar y decidir en la sesión de laboratorio. Las preguntas al cliente están aparte, en `cuestiones_pendientes_cliente.md`.
 
+## Fechas de la Entrega 3
+
+| Hito | Fecha |
+|---|---|
+| Sesión de laboratorio (decidir y repartir) | Miércoles 09/12 |
+| **Entrega** | **Lunes 14/12 a las 23:59** (fecha definitiva) |
+| Defensa | Miércoles 16/12 |
+
+Entre la sesión y la entrega hay **5 días**, y la defensa es solo dos días después de entregar.
+
 ## 1. Cierre de la Entrega 2
 
 Ya hecho (04/12), a falta de que lo revise el grupo:
@@ -44,10 +54,11 @@ Lo que pide la guía (apartado 8), con lo que ya tenemos y lo que falta.
 
 - **Escenarios de calidad solo diseñados** (EC-01, EC-04, EC-05, EC-09, EC-10, EC-11). Propuesta: comprobar en la demo EC-01 (recuperación tras una caída) y EC-09 (doble conciliación).
 - **`GestorDocumentos`:** está repetido en los diagramas de las áreas 1 y 5. ¿Lo pasamos a un diagrama propio de infraestructura?
-- **Azure:** activo hasta final de mes (crédito de estudiante). ¿Lo mantenemos para la defensa de la E3?
+- **Azure:** activo hasta final de mes (crédito de estudiante), así que cubre la defensa del 16/12. Conviene comprobar el crédito que queda unos días antes.
 
 ## 5. Organización
 
 - [ ] Reparto de tareas de la Entrega 3.
-- [ ] Fechas internas: borrador, revisión y entrega.
+- [ ] Fechas internas. Propuesta: borrador de cada parte el sábado 12/12; revisión conjunta el domingo 13/12; montaje del PDF y entrega el lunes 14/12.
+- [ ] Preparación de la defensa del 16/12: quién presenta cada parte y si se enseña la demo en directo.
 - [ ] Próxima reunión.

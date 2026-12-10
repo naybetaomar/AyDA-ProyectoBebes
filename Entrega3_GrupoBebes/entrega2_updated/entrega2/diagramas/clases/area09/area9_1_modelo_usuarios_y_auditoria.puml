@@ -1,0 +1,219 @@
+@startuml area9_1_modelo_usuarios_y_auditoria
+title Área 9 — Diagrama 1: Usuarios, seguridad y auditoría
+
+skinparam classAttributeIconSize 0
+hide empty members
+
+enum Rol {
+  OPERATIVO
+  ADMINISTRADOR
+  SUPERADMINISTRADOR
+}
+
+enum EstadoPeticion {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+enum EstadoCopia {
+  EN_CURSO
+  CORRECTA
+  FALLIDA
+}
+
+enum ResultadoRestauracion {
+  CORRECTA
+  FALLIDA
+}
+
+class Usuario {
+  - id : Long {readOnly}
+  - nombre : String
+  - email : String
+  - rol : Rol
+  - activo : Boolean
+  - credencialHash : String
+  - intentosFallidos : Integer
+  - bloqueadoHasta : DateTime [0..1]
+  --
+  + tienePermisoDe(requerido : Rol) : Boolean
+  + cambiarRol(nuevoRol : Rol) : void
+  + desactivar() : void
+  + registrarIntentoFallido() : void
+  + reiniciarIntentos() : void
+  + estaBloqueado(ahora : DateTime) : Boolean
+}
+
+class Sesion {
+  - id : Long {readOnly}
+  - inicio : DateTime {readOnly}
+  - ultimaActividad : DateTime
+  - cerradaEn : DateTime [0..1]
+  --
+  + registrarActividad() : void
+  + cerrar() : void
+  + estaCaducada(ahora : DateTime) : Boolean
+}
+
+class TokenRecuperacion {
+  - id : Long {readOnly}
+  - tokenHash : String {readOnly}
+  - emitidoEn : DateTime {readOnly}
+  - caducaEn : DateTime {readOnly}
+  - usadoEn : DateTime [0..1]
+  --
+  + estaVigente(ahora : DateTime) : Boolean
+  + marcarUsado() : void
+}
+
+class AsignacionCliente {
+  - id : Long {readOnly}
+  - desde : Date
+  - hasta : Date [0..1]
+  --
+  + estaVigente(fecha : Date) : Boolean
+}
+
+class PeticionReasignacion {
+  - id : Long {readOnly}
+  - motivo : String
+  - estado : EstadoPeticion
+  - comentarioAprobador : String [0..1]
+  - fecha : DateTime {readOnly}
+  - fechaResolucion : DateTime [0..1]
+  --
+  + aprobar(aprobador : Usuario, comentario : String [0..1]) : void
+  + rechazar(aprobador : Usuario, comentario : String) : void
+}
+
+class Delegacion {
+  - id : Long {readOnly}
+  - desde : Date
+  - caducidad : Date
+  --
+  + estaVigente(fecha : Date) : Boolean
+}
+
+class Cliente <<referencia área 1>>
+
+class RegistroAuditoria {
+  - id : Long {readOnly}
+  - fecha : DateTime {readOnly}
+  - entidadAfectada : String {readOnly}
+  - accion : String {readOnly}
+  - valorAnterior : String [0..1] {readOnly}
+  - valorNuevo : String [0..1] {readOnly}
+}
+
+class DescargaFichero {
+  - id : Long {readOnly}
+  - fecha : DateTime {readOnly}
+}
+
+class CopiaSeguridad {
+  - id : Long {readOnly}
+  - fecha : DateTime {readOnly}
+  - estado : EstadoCopia
+}
+
+class RestauracionCopia {
+  - id : Long {readOnly}
+  - fecha : DateTime {readOnly}
+  - resultado : ResultadoRestauracion
+}
+
+Usuario "1" -- "0..*" Sesion : abre >
+Usuario "1" -- "0..*" TokenRecuperacion : solicita >
+Usuario "1" -- "0..*" AsignacionCliente : tiene asignados >
+AsignacionCliente "0..*" -- "1" Cliente : sobre >
+Usuario "1" -- "0..*" PeticionReasignacion : solicita >
+Usuario "0..1" -- "0..*" PeticionReasignacion : resuelve >
+PeticionReasignacion "0..*" -- "1" Usuario : nuevo responsable >
+PeticionReasignacion "0..*" -- "1..*" Cliente : sobre >
+PeticionReasignacion ..> EstadoPeticion
+PeticionReasignacion ..> AsignacionCliente : al aprobarse,\ncierra y abre >
+Usuario "1" -- "0..*" Delegacion : delega como origen >
+Usuario "1" -- "0..*" Delegacion : recibe como suplente >
+Usuario "0..1" -- "0..*" RegistroAuditoria : genera >
+Usuario "1" -- "0..*" DescargaFichero : realiza >
+Usuario "1" -- "0..*" RestauracionCopia : ejecuta >
+CopiaSeguridad "1" -- "0..*" RestauracionCopia : se restaura en >
+
+Usuario ..> Rol
+CopiaSeguridad ..> EstadoCopia
+RestauracionCopia ..> ResultadoRestauracion
+
+note bottom of Usuario
+  {único: email}.
+  Bloqueo: 5 fallos seguidos = 15 min (A-07).
+  Un acceso correcto pone los intentos a 0
+  (reiniciarIntentos()).
+  cambiarRol() y desactivar() solo cambian el valor;
+  las reglas las comprueba ServicioUsuarios (diagrama 2),
+  entre ellas RB-39: hay **exactamente un**
+  Superadministrador activo (Q-11). Solo cambia de
+  manos con la cesión (Q-13, RB-42).
+end note
+
+note bottom of Sesion
+  Se cierra tras 30 min de inactividad (A-06):
+  en cada petición, la interfaz web llama a
+  ServicioAcceso.validarSesion(), que comprueba
+  estaCaducada(ahora); si ha caducado la cierra
+  y pide volver a iniciar sesión, y si no llama a
+  registrarActividad(). No hace falta tarea programada.
+end note
+
+note bottom of TokenRecuperacion
+  Solo se guarda el hash del enlace.
+  {caducaEn = emitidoEn + 24 h}
+end note
+
+note bottom of PeticionReasignacion
+  Q-10, RB-41: un Administrador pide pasar uno o
+  varios clientes a otro usuario; la aprueba **otro**
+  Administrador o el Superadministrador
+  {aprobador ≠ solicitante} y queda auditada.
+  **aprobar()**: cierra la AsignacionCliente vigente
+  de cada cliente y abre otra con el nuevo
+  responsable; el área 7 le avisa. rechazar()
+  exige comentario. Va en el área 9 y no en la 4
+  porque no trata sobre una factura.
+end note
+
+note bottom of AsignacionCliente
+  {un solo responsable vigente por cliente}:
+  las asignaciones de un cliente no se solapan.
+  Reasignar cierra la vigente y abre otra.
+end note
+
+note bottom of Delegacion
+  {desde ≤ caducidad}, {origen ≠ suplente}.
+  El suplente recibe toda la cartera del origen
+  durante el periodo con las mismas capacidades
+  que el titular (Q-04, RB-44); en la auditoría
+  consta que actúa en su nombre. No hay
+  vínculo con clientes concretos.
+  La asignación principal no cambia; el acceso
+  del suplente termina al caducar (CU-50).
+end note
+
+note bottom of RegistroAuditoria
+  **Inalterable**: solo se crea y se consulta.
+  Lo crean el proxy de permisos (cada operación
+  protegida) y ServicioAcceso (accesos y fallos
+  de login, que no pasan por el proxy).
+  Usuario nulo = acción automática (Sistema).
+  Guarda cualquier cambio como texto (entidad,
+  acción, valor anterior y nuevo); así se consulta,
+  por ejemplo, el cambio de un objetivo de
+  facturación (FR-82). No es una tabla de
+  histórico de otra área.
+end note
+
+note bottom of DescargaFichero
+  Qué se descargó (ExportacionMasiva o Documento)
+  se dibuja en el diagrama 3 (frontera con las áreas 1 y 8).
+end note
+@enduml

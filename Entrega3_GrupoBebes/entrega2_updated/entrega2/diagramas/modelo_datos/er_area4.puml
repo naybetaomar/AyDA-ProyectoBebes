@@ -1,0 +1,108 @@
+@startuml er_area4
+title E-R físico — Área 4: Aprobaciones y periodos contables
+hide circle
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 60
+
+package "Área 4 — Aprobaciones y periodos contables" #FFF8E5 {
+  entity solicitud_excepcion {
+    * id : BIGINT <<PK>>
+    --
+    * tipo : VARCHAR(25) {DESCUENTO, CAMBIO_IMPORTE, CAMBIO_FECHA,
+      FACTURA_SOBRE_UMBRAL, EXCEPCION_PRORRATEO, BAJA_CONTABLE}
+    * importe : DECIMAL(12,2)
+    motivo : VARCHAR(1000)
+    * estado : VARCHAR(10) {PENDIENTE, APROBADA, RECHAZADA}
+    comentario_aprobador : VARCHAR(1000)
+    * fecha : TIMESTAMP
+    fecha_resolucion : TIMESTAMP
+    .. asociaciones ..
+    factura_id : BIGINT <<FK>> (CASCADE)
+    configuracion_recurrente_id : BIGINT <<FK>>
+    * solicitante_id : BIGINT <<FK>>
+    aprobador_id : BIGINT <<FK>>
+  }
+
+  entity periodo_contable {
+    * id : BIGINT <<PK>>
+    --
+    * tipo : VARCHAR(10) {MES, TRIMESTRE}
+    * inicio : DATE
+    * fin : DATE
+    * estado : VARCHAR(10) {ABIERTO, CERRADO}
+  }
+
+  entity reapertura_periodo {
+    * id : BIGINT <<PK>>
+    --
+    * periodo_contable_id : BIGINT <<FK>>
+    * usuario_id : BIGINT <<FK>>
+    * motivo : VARCHAR(500)
+    * fecha : TIMESTAMP
+  }
+}
+
+package "Otras áreas (referencias)" #EEEEEE {
+  entity configuracion_recurrente <<área 3>> {
+    * id : BIGINT <<PK>>
+  }
+  entity factura <<área 3>> {
+    * id : BIGINT <<PK>>
+    --
+    periodo_contable_id : BIGINT <<FK>>
+  }
+  entity usuario <<área 9>> {
+    * id : BIGINT <<PK>>
+  }
+  entity paquete_contable <<área 8>> {
+    * id : BIGINT <<PK>>
+    --
+    * periodo_contable_id : BIGINT <<FK>>
+  }
+}
+
+factura |o--o{ solicitud_excepcion : sobre
+configuracion_recurrente |o--o{ solicitud_excepcion : prorrateo
+usuario ||--o{ solicitud_excepcion : solicita
+usuario |o--o{ solicitud_excepcion : resuelve
+periodo_contable |o--o{ factura : pertenece a
+periodo_contable ||--o{ reapertura_periodo
+usuario ||--o{ reapertura_periodo : realizada por
+periodo_contable ||--o{ paquete_contable
+
+note right of solicitud_excepcion
+  CHECK: PENDIENTE ⇔ sin aprobador_id ni fecha_resolucion.
+  CHECK: motivo obligatorio salvo en FACTURA_SOBRE_UMBRAL
+  (la crea el área 3 al emitir, CU-15 FA-3).
+  CHECK: RECHAZADA ⇒ comentario_aprobador (CU-23).
+  **Disparador**: aprobador_id ≠ solicitante_id, salvo si
+  el solicitante es el Superadministrador (FR-74, RB-04, Q-11).
+  CHECK: exactamente una de factura_id y
+  configuracion_recurrente_id; la de prorrateo
+  va sobre la configuración (CU-22).
+  Se borra con su factura si esta es un borrador
+  (ON DELETE CASCADE); una emitida no se borra.
+  Al crearse emite «solicitud creada» (área 7)
+  y al resolverse «solicitud resuelta»
+  (lo escuchan las áreas 3, 6 y 7).
+end note
+
+note right of periodo_contable
+  CHECK: fin ≥ inicio.
+  **EXCLUDE** (gist): dos periodos del mismo
+  tipo no se solapan.
+end note
+
+note bottom of reapertura_periodo
+  Solo Superadministrador (CU-26);
+  se conserva cada reapertura.
+end note
+
+note as Traza
+  **Trazabilidad (NFR-03):** todas las tablas llevan
+  creado_por, creado_en, modificado_por, modificado_en
+  (FK a usuario; nulo = Sistema); reapertura_periodo
+  solo creado_. No se dibujan. Leyenda: * = NOT NULL.
+end note
+@enduml
