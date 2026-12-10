@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Dashboard rediseñado · móvil</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f1;font-family:Inter,system-ui,sans-serif;color:#16201b}
+a{color:#1f6b4a}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}.t th,.t td{border-bottom:1px solid #ecece7}.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</head>
+<body>
+
+<div style="width: 390px; min-height: 1260px; box-sizing: border-box; background: #f5f5f1; font-family: Inter, system-ui, sans-serif; color: #16201b; display: flex; flex-direction: column; position: relative">
+
+<header style="background: #1a3a2c; color: #ffffff; padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 30px; height: 30px; border-radius: 7px; background: #e8f1ec; color: #1a3a2c; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center">TB</div>
+<span style="font-weight: 600; font-size: 15px">Turbine Billing</span>
+</div>
+<button aria-label="Cuenta de Ana Ruiz" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #2c5642; color: #ffffff; font: inherit; font-weight: 600">A</button>
+</div>
+<div>
+<div style="font-size: 12px; color: #a9c2b5">Jueves, 3 de diciembre</div>
+<h1 style="margin: 2px 0 0; font-size: 22px; font-weight: 700">Buenos días, Ana</h1>
+</div>
+<label style="display: flex; align-items: center; gap: 8px; background: #ffffff; border-radius: 10px; padding: 0 12px; height: 44px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5b6660" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<input type="search" placeholder="Buscar clientes o facturas" aria-label="Buscar clientes o facturas" style="border: none; outline: none; font: inherit; font-size: 15px; flex: 1; min-width: 0">
+</label>
+</header>
+
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+<section aria-label="Indicadores" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #ffffff; border: 1px solid #e3e4df; border-radius: 12px; padding: 14px">
+<div style="font-size: 12px; color: #5b6660">Facturado</div>
+<div style="font-size: 20px; font-weight: 700; margin-top: 4px">8.712,00 €</div>
+</div>
+<div style="background: #ffffff; border: 1px solid #e3e4df; border-radius: 12px; padding: 14px">
+<div style="font-size: 12px; color: #5b6660">Cobrado</div>
+<div style="font-size: 20px; font-weight: 700; margin-top: 4px">1.548,80 €</div>
+</div>
+<div style="background: #ffffff; border: 1px solid #e3e4df; border-radius: 12px; padding: 14px">
+<div style="font-size: 12px; color: #5b6660">Pendiente</div>
+<div style="font-size: 20px; font-weight: 700; margin-top: 4px">7.163,20 €</div>
+</div>
+<div style="background: #fdf1f0; border: 1px solid #f3c9c4; border-radius: 12px; padding: 14px">
+<div style="font-size: 12px; color: #8f1d12; font-weight: 500">Vencido</div>
+<div style="font-size: 20px; font-weight: 700; margin-top: 4px; color: #b42318">302,50 €</div>
+</div>
+</section>
+
+<section style="background: #ffffff; border: 1px solid #e3e4df; border-radius: 12px; padding: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Bandeja de trabajo</h2>
+<span style="font-size: 12px; color: #5b6660">4 pendientes</span>
+</div>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #ecece7; text-decoration: none; color: #16201b">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #b42318; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px">Factura vencida · 302,50 €</span><span style="display: block; font-size: 13px; color: #5b6660">Demo Tecnología 02 SL · TB-2026-01001</span></span>
+<span style="color: #5b6660" aria-hidden="true">›</span>
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #ecece7; text-decoration: none; color: #16201b">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #d98a00; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px">Falló un envío</span><span style="display: block; font-size: 13px; color: #5b6660">Revisar el correo de Demo Tecnología 02 SL</span></span>
+<span style="color: #5b6660" aria-hidden="true">›</span>
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #ecece7; text-decoration: none; color: #16201b">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #4a5aa8; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px">Aprobar factura · 7.502,00 €</span><span style="display: block; font-size: 13px; color: #5b6660">Demo Salud 08 SL · sobre el umbral</span></span>
+<span style="color: #5b6660" aria-hidden="true">›</span>
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px 0 2px; text-decoration: none; color: #16201b">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #4a5aa8; flex: none"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px">Aprobar descuento · 50,00 €</span><span style="display: block; font-size: 13px; color: #5b6660">Demo Construcción 07 SL</span></span>
+<span style="color: #5b6660" aria-hidden="true">›</span>
+</a>
+</section>
+
+<section style="background: #ffffff; border: 1px solid #e3e4df; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Objetivos de diciembre</h2>
+<div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #5b6660">Facturado</span><span><b>35 %</b> de 25.000 €</span></div>
+<div style="height: 8px; background: #ecece7; border-radius: 4px; margin-top: 8px"><div style="width: 35%; height: 8px; background: #1f6b4a; border-radius: 4px"></div></div>
+</div>
+<div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #5b6660">Cobrado</span><span><b>8 %</b> de 20.000 €</span></div>
+<div style="height: 8px; background: #ecece7; border-radius: 4px; margin-top: 8px"><div style="width: 8%; height: 8px; background: #1f6b4a; border-radius: 4px"></div></div>
+</div>
+</section>
+
+<section style="background: #ffffff; border: 1px solid #e3e4df; border-radius: 12px; padding: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Últimas facturas</h2>
+<a href="#" style="font-size: 14px; font-weight: 600; text-decoration: none">Ver todas</a>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid #ecece7">
+<div style="min-width: 0"><div style="font-weight: 600; font-size: 14px">Demo Logística 12 SL</div><div style="font-size: 12px; color: #5b6660">TB-2026-01018 · 03/12/2026</div></div>
+<div style="text-align: right; flex: none"><div style="font-weight: 600; font-size: 14px">302,50 €</div><span style="font-size: 11px; font-weight: 600; background: #fff4e0; color: #8a4b00; border-radius: 5px; padding: 2px 6px">Pendiente</span></div>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid #ecece7">
+<div style="min-width: 0"><div style="font-weight: 600; font-size: 14px">Demo Industrial 11 SL</div><div style="font-size: 12px; color: #5b6660">TB-2026-01017 · 03/12/2026</div></div>
+<div style="text-align: right; flex: none"><div style="font-weight: 600; font-size: 14px">592,90 €</div><span style="font-size: 11px; font-weight: 600; background: #fff4e0; color: #8a4b00; border-radius: 5px; padding: 2px 6px">Pendiente</span></div>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 10px; padding: 12px 0 2px">
+<div style="min-width: 0"><div style="font-weight: 600; font-size: 14px">Demo Medios 06 SL</div><div style="font-size: 12px; color: #5b6660">TB-2026-01005 · 23/11/2026</div></div>
+<div style="text-align: right; flex: none"><div style="font-weight: 600; font-size: 14px">1.185,80 €</div><span style="font-size: 11px; font-weight: 600; background: #e7f3ec; color: #1f6b4a; border-radius: 5px; padding: 2px 6px">Cobro parcial</span></div>
+</div>
+</section>
+
+</div>
+
+<nav aria-label="Menú principal" style="margin-top: auto; background: #ffffff; border-top: 1px solid #e3e4df; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 4px 18px">
+<a href="#" style="text-decoration: none; color: #1f6b4a; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Inicio</a>
+<a href="#" style="text-decoration: none; color: #5b6660; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21c0-4 3-6 7-6s7 2 7 6"></path></svg>Clientes</a>
+<a href="#" style="text-decoration: none; color: #5b6660; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 12h7M9 16h7"></path></svg>Facturas</a>
+<a href="#" style="text-decoration: none; color: #5b6660; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4z"></path><path d="M4 13h5l1 2h4l1-2h5"></path></svg>Bandeja</a>
+<a href="#" style="text-decoration: none; color: #5b6660; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>Más</a>
+</nav>
+
+</div>
+
+</body>
+</html>
