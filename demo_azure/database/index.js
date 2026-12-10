@@ -16,6 +16,7 @@ import {
   emitirFactura, pdfVerificado, registrarCobro, recalcularCobro, relacionVigente, importeRecurrente,
   generarRecurrentes, enviarFactura, cerrarAsignacion, asignarCliente, generarPaquete, sha256,
   SIN_APLICAR_SQL, devolverExcedente
+  , PENDIENTES_USUARIO_SQL, comprobarCambioRol, cederSuperadministracion, clientesDe, solicitarReasignacion, resolverReasignacion
 } from './dominio.js';
 import { cargarDatosBase } from './datos_base.js';
 import { cargarDatosDemo, crearClienteDemo, crearFacturaDemo } from './seed.js';
@@ -654,7 +655,7 @@ fastify.post('/api/clients/:id/commercial', async (request) => {
 // ---------------------------------------------------------------- usuarios, asignaciones y delegaciones (área 9)
 fastify.get('/api/users', async (request) => {
   requireRole(request, ['administrador', 'superadministrador']);
-  return (await pool.query('SELECT id,nombre,email,rol,activo FROM usuario ORDER BY nombre')).rows;
+  return (await pool.query(`SELECT u.id,u.nombre,u.email,u.rol,u.activo,${PENDIENTES_USUARIO_SQL('u')} FROM usuario u ORDER BY u.nombre`)).rows;
 });
 
 fastify.post('/api/users', async (request) => {
@@ -664,7 +665,7 @@ fastify.post('/api/users', async (request) => {
   const newRole = mayus(request.body?.role || request.body?.rol || 'operativo');
   if (!name || !email) throw { statusCode: 422, message: 'Nombre y correo son obligatorios' };
   if (!['OPERATIVO', 'ADMINISTRADOR', 'SUPERADMINISTRADOR'].includes(newRole)) throw { statusCode: 422, message: 'Rol no válido' };
-  if (newRole === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'Solo existe una cuenta Superadministradora protegida en esta demostración' };
+  if (newRole === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'Solo hay un Superadministrador: el rol se obtiene cuando él lo cede (RB-39, RB-42)' };
   if ((await pool.query('SELECT id FROM usuario WHERE lower(email)=$1', [email])).rows.length) throw { statusCode: 409, message: 'Ya existe un usuario con ese correo' };
   const created = (await pool.query(`INSERT INTO usuario(nombre,email,rol,activo,credencial_hash,creado_por)
     VALUES ($1,$2,$3,true,$4,$5) RETURNING id,nombre,email,rol,activo`, [name, email, newRole, await hashCredencial(CLAVE_DEMO), userId(request)])).rows[0];
@@ -677,26 +678,28 @@ fastify.put('/api/users/:id/role', async (request) => {
   const id = Number(request.params.id);
   const newRole = mayus(request.body?.role || request.body?.rol);
   if (!['OPERATIVO', 'ADMINISTRADOR', 'SUPERADMINISTRADOR'].includes(newRole)) throw { statusCode: 422, message: 'Rol no válido' };
-  if (id === 1) throw { statusCode: 403, message: 'La cuenta Superadministradora principal está protegida' };
-  if (newRole === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'Solo existe una cuenta Superadministradora protegida' };
+  if (newRole === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'Solo hay un Superadministrador: el rol se obtiene cuando él lo cede (RB-39, RB-42)' };
   if (id === userId(request)) throw { statusCode: 403, message: 'No puedes cambiar tu propio rol' };
   const target = (await pool.query('SELECT id,nombre,email,rol,activo FROM usuario WHERE id=$1', [id])).rows[0];
   if (!target) throw { statusCode: 404, message: 'Usuario no encontrado' };
   if (!target.activo) throw { statusCode: 409, message: 'No se puede cambiar el rol de un usuario desactivado' };
-  if (role(request) === 'administrador' && target.rol === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'Un Administrador no puede modificar a un Superadministrador' };
-  await pool.query(`UPDATE usuario SET rol=$1, modificado_por=$2, modificado_en=${AHORA} WHERE id=$3`, [newRole, userId(request), id]);
-  await audit(userId(request), 'CAMBIAR_ROL_USUARIO', 'usuario', { rol: target.rol }, { rol: newRole, usuario_id: id });
+  if (target.rol === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'El Superadministrador solo deja de serlo cediendo su rol (RB-39)' };
+  if (target.rol === newRole) return target;
+  await enTransaccion(pool, async (db) => {
+    await comprobarCambioRol(db, target, newRole);  // RB-42
+    await db.query(`UPDATE usuario SET rol=$1, modificado_por=$2, modificado_en=${AHORA} WHERE id=$3`, [newRole, userId(request), id]);
+    await audit(userId(request), 'CAMBIAR_ROL_USUARIO', 'usuario', { rol: target.rol }, { rol: newRole, usuario_id: id }, db);
+  });
   return { ...target, rol: newRole };
 });
 
 fastify.post('/api/users/:id/deactivate', async (request) => {
   requireRole(request, ['administrador', 'superadministrador']);
   const id = Number(request.params.id);
-  if (id === 1) throw { statusCode: 403, message: 'La cuenta Superadministradora principal no puede desactivarse' };
   if (id === userId(request)) throw { statusCode: 403, message: 'No puedes desactivar tu propia cuenta' };
   const target = (await pool.query('SELECT id,nombre,email,rol,activo FROM usuario WHERE id=$1', [id])).rows[0];
   if (!target) throw { statusCode: 404, message: 'Usuario no encontrado' };
-  if (role(request) === 'administrador' && target.rol === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'Un Administrador no puede desactivar a un Superadministrador' };
+  if (target.rol === 'SUPERADMINISTRADOR') throw { statusCode: 403, message: 'El Superadministrador no se desactiva: puede ceder su rol y dejar la aplicación (RB-39, RB-42)' };
   await enTransaccion(pool, async (db) => {
     await db.query(`UPDATE usuario SET activo=false, modificado_por=$2, modificado_en=${AHORA} WHERE id=$1`, [id, userId(request)]);
     const open = (await db.query(`SELECT id FROM asignacion_cliente WHERE usuario_id=$1 AND (hasta IS NULL OR hasta > ${HOY})`, [id])).rows;
@@ -705,6 +708,19 @@ fastify.post('/api/users/:id/deactivate', async (request) => {
     await audit(userId(request), 'DESACTIVAR_USUARIO', 'usuario', { activo: true }, { activo: false, usuario_id: id }, db);
   });
   return { ...target, activo: false };
+});
+
+// CU-49 FA-2: el Superadministrador cede su rol a un Administrador y elige su destino (Q-13, RB-42).
+fastify.post('/api/users/cede-superadmin', async (request) => {
+  requireRole(request, ['superadministrador']);
+  const nuevoId = Number(request.body?.nuevo_superadministrador_id);
+  const destino = mayus(request.body?.destino);
+  if (!nuevoId) throw { statusCode: 422, message: 'Elige al Administrador que te sustituye' };
+  return await enTransaccion(pool, async (db) => {
+    const resultado = await cederSuperadministracion(db, userId(request), nuevoId, destino);
+    await audit(userId(request), 'CEDER_SUPERADMINISTRACION', 'usuario', { superadministrador_id: userId(request) }, { superadministrador_id: nuevoId, destino }, db);
+    return { ok: true, ...resultado, destino: destino.toLowerCase() };
+  });
 });
 
 fastify.get('/api/assignments', async () => (await pool.query(`SELECT ac.id, ac.usuario_id, ac.cliente_id, ac.desde, u.nombre usuario_nombre, c.razon_social
@@ -717,12 +733,19 @@ fastify.put('/api/clients/:id/assignment', async (request) => {
   if (!operative) throw { statusCode: 422, message: 'Seleccione un usuario operativo' };
   if (!(await pool.query("SELECT id FROM usuario WHERE id=$1 AND rol='OPERATIVO' AND activo", [operative])).rows.length) throw { statusCode: 422, message: 'El usuario seleccionado no es operativo' };
   if (!(await pool.query('SELECT id FROM cliente WHERE id=$1', [clientId])).rows.length) throw { statusCode: 404, message: 'Cliente no encontrado' };
-  // Un cliente tiene un único responsable (ex_asignacion_solape): asignar a otro cierra la asignación anterior.
-  await enTransaccion(pool, async (db) => {
+  // Un cliente tiene un único responsable (ex_asignacion_solape). Si ya lo tiene, pasarlo a otro es una
+  // reasignación: la aprueba otro Administrador o el Superadministrador (CU-50 FA-1, Q-10, RB-41).
+  return await enTransaccion(pool, async (db) => {
+    const actual = (await db.query(`SELECT usuario_id FROM asignacion_cliente WHERE cliente_id=$1 AND (hasta IS NULL OR hasta > ${HOY})`, [clientId])).rows[0];
+    if (actual && Number(actual.usuario_id) !== operative) {
+      const resultado = await solicitarReasignacion(db, { solicitanteId: userId(request), clientes: [clientId], nuevoResponsableId: operative, motivo: request.body?.motivo });
+      await audit(userId(request), resultado.estado === 'APLICADA' ? 'REASIGNAR_CLIENTES' : 'SOLICITAR_REASIGNACION', 'peticion_reasignacion', { usuario_id: Number(actual.usuario_id) }, { cliente_id: clientId, usuario_id: operative, ...resultado }, db);
+      return { ok: true, pendiente: resultado.estado === 'PENDIENTE', ...resultado, estado: resultado.estado.toLowerCase() };
+    }
     await asignarCliente(db, clientId, operative, userId(request));
     await audit(userId(request), 'ASIGNAR_CLIENTE', 'asignacion_cliente', null, { cliente_id: clientId, usuario_id: operative }, db);
+    return { ok: true, pendiente: false };
   });
-  return { ok: true };
 });
 
 fastify.delete('/api/clients/:id/assignment/:usuarioId', async (request) => {
@@ -733,6 +756,40 @@ fastify.delete('/api/clients/:id/assignment/:usuarioId', async (request) => {
     await audit(userId(request), 'DESASIGNAR_CLIENTE', 'asignacion_cliente', { usuario_id: operative, cliente_id: clientId }, null, db);
   });
   return { ok: true };
+});
+
+// Peticiones de reasignación (CU-50 FA-1, Q-10, RB-41): las pendientes y las 20 últimas resueltas.
+const PETICION_SQL = `SELECT p.id, p.estado, p.motivo, p.comentario_aprobador, p.fecha, p.fecha_resolucion,
+    p.solicitante_id, us.nombre AS solicitante, p.nuevo_responsable_id, un.nombre AS nuevo_responsable, ua.nombre AS aprobador,
+    (SELECT json_agg(json_build_object('id', c.id, 'razon_social', c.razon_social,
+       'responsable', (SELECT u.nombre FROM asignacion_cliente ac JOIN usuario u ON u.id=ac.usuario_id
+                        WHERE ac.cliente_id=c.id AND (ac.hasta IS NULL OR ac.hasta > ${HOY}) LIMIT 1)) ORDER BY c.razon_social)
+       FROM peticion_reasignacion_cliente pc JOIN cliente c ON c.id=pc.cliente_id WHERE pc.peticion_reasignacion_id=p.id) AS clientes
+  FROM peticion_reasignacion p JOIN usuario us ON us.id=p.solicitante_id JOIN usuario un ON un.id=p.nuevo_responsable_id
+  LEFT JOIN usuario ua ON ua.id=p.aprobador_id`;
+fastify.get('/api/reassignments', async () => (await pool.query(`SELECT * FROM ((${PETICION_SQL} WHERE p.estado='PENDIENTE')
+  UNION ALL (${PETICION_SQL} WHERE p.estado<>'PENDIENTE' ORDER BY p.fecha_resolucion DESC LIMIT 20)) x ORDER BY (estado='PENDIENTE') DESC, fecha DESC`)).rows);
+
+// Pasar a otro operativo varios clientes o toda la cartera de un usuario (por ejemplo, antes de que suba de rol, RB-42).
+fastify.post('/api/reassignments', async (request) => {
+  const desde = Number(request.body?.desde_usuario_id || 0);
+  return await enTransaccion(pool, async (db) => {
+    const clientes = desde ? await clientesDe(db, desde) : (Array.isArray(request.body?.clientes) ? request.body.clientes : []);
+    if (desde && Number(request.body?.nuevo_responsable_id) === desde) throw { statusCode: 422, message: 'Elige a otro usuario' };
+    const resultado = await solicitarReasignacion(db, { solicitanteId: userId(request), clientes, nuevoResponsableId: Number(request.body?.nuevo_responsable_id), motivo: request.body?.motivo });
+    await audit(userId(request), resultado.estado === 'APLICADA' ? 'REASIGNAR_CLIENTES' : 'SOLICITAR_REASIGNACION', 'peticion_reasignacion', desde ? { usuario_id: desde } : null, { clientes, usuario_id: Number(request.body?.nuevo_responsable_id), ...resultado }, db);
+    return { ok: true, pendiente: resultado.estado === 'PENDIENTE', ...resultado, estado: resultado.estado.toLowerCase() };
+  });
+});
+
+fastify.post('/api/reassignments/:id/:decision', async (request) => {
+  const decision = String(request.params.decision);
+  if (!['aprobar', 'rechazar'].includes(decision)) throw { statusCode: 422, message: 'Decisión no válida' };
+  return await enTransaccion(pool, async (db) => {
+    const resultado = await resolverReasignacion(db, Number(request.params.id), { aprobadorId: userId(request), aprobar: decision === 'aprobar', comentario: request.body?.comment ?? request.body?.comentario });
+    await audit(userId(request), decision === 'aprobar' ? 'APROBAR_REASIGNACION' : 'RECHAZAR_REASIGNACION', 'peticion_reasignacion', { estado: 'PENDIENTE' }, { peticion_id: Number(request.params.id), ...resultado }, db);
+    return { ok: true, ...resultado, estado: resultado.estado.toLowerCase() };
+  });
 });
 
 fastify.get('/api/delegations', async () => (await pool.query(`SELECT d.*, d.origen_id AS usuario_origen_id, d.suplente_id AS usuario_suplente_id,

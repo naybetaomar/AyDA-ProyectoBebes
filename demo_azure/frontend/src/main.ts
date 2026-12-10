@@ -368,16 +368,19 @@ function showContactForm(client:JsonRecord,contact:JsonRecord|null) {
   modal.querySelector('#contactForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);const body={name:data.get('name'),email:data.get('email'),phone:data.get('phone'),language:data.get('language'),channel:data.get('channel'),es_facturacion:data.get('billing')==='on',consentimiento_whatsapp:data.get('consent')==='on'};try{await api(contact?`/api/contacts/${contact.id}`:`/api/clients/${client.id}/contacts`,{method:contact?'PUT':'POST',body:JSON.stringify(body)});modal.hidden=true;toast('Contacto guardado');await loadClients()}catch(error){toast((error as Error).message)}});
 }
 
+const currentRole=()=>(document.querySelector('#roleSelect') as HTMLSelectElement)?.value||'';
+
 function showAssignmentModal(client:JsonRecord,users:JsonRecord[],assignments:JsonRecord[]) {
   const operatives=users.filter(user=>user.rol==='operativo');
   const assigned=assignments.filter(a=>String(a.cliente_id)==String(client.id));
   const modal=document.querySelector('#modal') as HTMLElement;
   modal.innerHTML=`<div class="modal-card"><div class="modal-head"><h2>Asignación · ${client.razon_social}</h2><button class="icon-btn" data-close>×</button></div>
-    <form id="assignmentForm" class="form-grid"><label class="span-2">Usuario operativo<select name="usuario_id">${operatives.map(u=>`<option value="${u.id}">${u.nombre}</option>`).join('')}</select></label>
-    <div class="form-actions span-2"><button type="submit">Asignar</button></div></form>
+    <form id="assignmentForm" class="form-grid"><label class="span-2">${assigned.length?'Nuevo responsable':'Usuario operativo'}<select name="usuario_id">${operatives.filter(u=>!assigned.some(a=>String(a.usuario_id)===String(u.id))).map(u=>`<option value="${u.id}">${u.nombre}</option>`).join('')}</select></label>
+    ${assigned.length?`<label class="span-2">Motivo de la reasignación<textarea name="motivo" rows="2" required></textarea></label><p class="span-2 muted">${currentRole()==='superadministrador'?'Como Superadministrador, se aplica directamente (Q-11).':'Ya tiene responsable: la reasignación la aprueba otro Administrador o el Superadministrador (RB-41).'}</p>`:''}
+    <div class="form-actions span-2"><button type="submit">${assigned.length?(currentRole()==='superadministrador'?'Reasignar':'Pedir reasignación'):'Asignar'}</button></div></form>
     ${assigned.length?`<div class="assignment-list"><p class="eyebrow">Asignaciones actuales</p>${assigned.map(a=>`<div><span>${a.usuario_nombre}</span><button class="secondary" data-unassign="${a.usuario_id}">Desasignar</button></div>`).join('')}</div>`:''}</div>`;
   modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modal.hidden=true));
-  modal.querySelector('#assignmentForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);try{await api(`/api/clients/${client.id}/assignment`,{method:'PUT',body:JSON.stringify({usuario_id:Number(data.get('usuario_id'))})});toast('Cliente asignado');modal.hidden=true;await loadClients()}catch(error){toast((error as Error).message)}});
+  modal.querySelector('#assignmentForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);try{const r=await api(`/api/clients/${client.id}/assignment`,{method:'PUT',body:JSON.stringify({usuario_id:Number(data.get('usuario_id')),motivo:String(data.get('motivo')||'')})}) as JsonRecord;toast(r.pendiente?'Reasignación enviada a aprobación':assigned.length?'Cliente reasignado':'Cliente asignado');modal.hidden=true;await loadClients()}catch(error){toast((error as Error).message)}});
   modal.querySelectorAll('[data-unassign]').forEach(button=>button.addEventListener('click',async()=>{try{await api(`/api/clients/${client.id}/assignment/${button.getAttribute('data-unassign')}`,{method:'DELETE'});toast('Asignación eliminada');modal.hidden=true;await loadClients()}catch(error){toast((error as Error).message)}}));
 }
 
@@ -547,10 +550,37 @@ async function loadUsers() {
   const users=await api('/api/users') as JsonRecord[];
   const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
   document.querySelector('#users')!.innerHTML=`<div class="section-head"><div><p class="eyebrow">Control de acceso</p><h2>Usuarios internos</h2></div><button id="newUser">Nuevo usuario</button></div>
-    <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${users.map(u=>`<tr><td data-label="Usuario"><strong>${u.nombre}</strong></td><td data-label="Correo">${u.email}</td><td data-label="Rol"><span class="status">${u.rol}</span></td><td data-label="Estado"><span class="status ${statusTone(u.activo?'activo':'desactivado')}">${u.activo?'Activo':'Desactivado'}</span></td><td data-label="Acciones" class="actions">${u.activo&&String(u.id)!=='1'&&String(u.id)!==String(activeUserId)?`<button class="icon-action" data-role-user="${u.id}" data-current-role="${u.rol}">Cambiar rol</button><button class="icon-action danger" data-deactivate-user="${u.id}">Desactivar</button>`:'-'}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th>A su nombre</th><th>Acciones</th></tr></thead><tbody>${users.map(u=>{const me=String(u.id)===String(activeUserId), superadmin=u.rol==='superadministrador';
+      const pend=[u.clientes_asignados?`${u.clientes_asignados} cliente${u.clientes_asignados===1?'':'s'}`:'',u.tareas_abiertas?`${u.tareas_abiertas} tarea${u.tareas_abiertas===1?'':'s'}`:'',u.incidencias_abiertas?`${u.incidencias_abiertas} incidencia${u.incidencias_abiertas===1?'':'s'}`:''].filter(Boolean).join(' · ');
+      const actions=!u.activo?'-':superadmin?(me?'<button class="icon-action" id="cedeSuperadmin">Ceder mi rol</button>':'-'):me?'-':`<button class="icon-action" data-role-user="${u.id}" data-current-role="${u.rol}">Cambiar rol</button>${u.clientes_asignados?`<button class="icon-action" data-move-portfolio="${u.id}" data-user-name="${u.nombre}">Reasignar cartera</button>`:''}<button class="icon-action danger" data-deactivate-user="${u.id}">Desactivar</button>`;
+      return `<tr><td data-label="Usuario"><strong>${u.nombre}</strong></td><td data-label="Correo">${u.email}</td><td data-label="Rol"><span class="status">${u.rol}</span></td><td data-label="Estado"><span class="status ${statusTone(u.activo?'activo':'desactivado')}">${u.activo?'Activo':'Desactivado'}</span></td><td data-label="A su nombre">${u.activo&&pend?pend:'-'}</td><td data-label="Acciones" class="actions">${actions}</td></tr>`}).join('')}</tbody></table></div>`;
   document.querySelector('#newUser')?.addEventListener('click',()=>showNewUserModal(role));
   document.querySelectorAll('[data-role-user]').forEach(button=>button.addEventListener('click',()=>showRoleModal(Number(button.getAttribute('data-role-user')),String(button.getAttribute('data-current-role')),role)));
+  document.querySelector('#cedeSuperadmin')?.addEventListener('click',()=>showCedeModal(users));
+  document.querySelectorAll('[data-move-portfolio]').forEach(button=>button.addEventListener('click',async()=>{
+    const fromId=Number(button.getAttribute('data-move-portfolio')), name=String(button.getAttribute('data-user-name'));
+    const targets=users.filter(u=>u.rol==='operativo'&&u.activo&&Number(u.id)!==fromId);
+    if(!targets.length){toast('No hay otro Usuario operativo activo al que pasar los clientes');return}
+    const values=await showFormDialog(`Reasignar la cartera de ${name}`,[{name:'to',label:'Nuevo responsable',type:'select',options:targets.map(u=>({value:String(u.id),label:u.nombre}))},{name:'reason',label:'Motivo',type:'textarea',placeholder:'Ej.: pasa a administración',required:true}],role==='superadministrador'?'Reasignar':'Pedir aprobación',role==='superadministrador'?'Como Superadministrador, la reasignación se aplica directamente (Q-11).':'La aprobará otro Administrador o el Superadministrador (RB-41). Se trasladan también las tareas e incidencias abiertas de esos clientes.');
+    if(!values?.reason.trim())return;
+    try{const r=await api('/api/reassignments',{method:'POST',body:JSON.stringify({desde_usuario_id:fromId,nuevo_responsable_id:Number(values.to),motivo:values.reason.trim()})}) as JsonRecord;toast(r.pendiente?'Reasignación enviada a aprobación':'Clientes reasignados');await refreshAll()}catch(error){toast((error as Error).message)}
+  }));
   document.querySelectorAll('[data-deactivate-user]').forEach(button=>button.addEventListener('click',async()=>{if(!await showConfirmDialog('Desactivar usuario','El usuario perderá acceso, pero se conservará su historial. ¿Continuar?','Desactivar',true))return;try{await api(`/api/users/${button.getAttribute('data-deactivate-user')}/deactivate`,{method:'POST',body:'{}'});toast('Usuario desactivado');await loadUsers()}catch(error){toast((error as Error).message)}}));
+}
+
+// CU-49 FA-2: el Superadministrador cede su rol a un Administrador y elige qué hace después (Q-13, RB-42).
+async function showCedeModal(users:JsonRecord[]) {
+  const admins=users.filter(u=>u.rol==='administrador'&&u.activo);
+  if(!admins.length){toast('No hay ningún Administrador activo al que ceder el rol');return}
+  const values=await showFormDialog('Ceder el rol de Superadministrador',[{name:'to',label:'Administrador que te sustituye',type:'select',options:admins.map(u=>({value:String(u.id),label:u.nombre}))},{name:'destino',label:'Qué haces tú después',type:'select',options:[{value:'administrador',label:'Quedarme como Administrador'},{value:'usuario_operativo',label:'Pasar a Usuario operativo'},{value:'dejar_aplicacion',label:'Dejar la aplicación (mi cuenta se desactiva)'}]}],'Ceder rol','Siempre hay un único Superadministrador (RB-39): el cambio se hace de una vez. Ni tú ni él podéis tener tareas o incidencias abiertas.');
+  if(!values)return;
+  const target=admins.find(u=>String(u.id)===values.to);
+  if(!await showConfirmDialog('Confirmar cesión',`${target?.nombre} pasará a ser el Superadministrador${values.destino==='dejar_aplicacion'?' y tu cuenta se desactivará':''}. ¿Continuar?`,'Ceder rol',true))return;
+  try{
+    await api('/api/users/cede-superadmin',{method:'POST',body:JSON.stringify({nuevo_superadministrador_id:Number(values.to),destino:values.destino})});
+    if(values.destino==='dejar_aplicacion'){storeToken('');showLoginModal('Has cedido el rol y tu cuenta se ha desactivado.');return}
+    const me=await api('/api/auth/me') as JsonRecord;applySession(me.usuario);updateRoleNavigation();toast(`Rol cedido a ${target?.nombre}`);await refreshAll();
+  }catch(error){toast((error as Error).message)}
 }
 
 function showNewUserModal(role:string) {
@@ -569,14 +599,26 @@ function showRoleModal(userId:number,currentRole:string,role:string) {
   modal.querySelector('#roleForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);try{await api(`/api/users/${userId}/role`,{method:'PUT',body:JSON.stringify({role:data.get('role')})});modal.hidden=true;toast('Rol actualizado');await loadUsers()}catch(error){toast((error as Error).message)}});
 }
 
+// CU-50 FA-1 (Q-10, RB-41): peticiones de reasignación de clientes. Quien la pide no puede aprobarla.
+function reassignmentsPanel(items:JsonRecord[]):string{
+  const pending=items.filter(p=>p.estado==='pendiente'), done=items.filter(p=>p.estado!=='pendiente');
+  const clientsOf=(p:JsonRecord)=>(Array.isArray(p.clientes)?p.clientes:[]) as JsonRecord[];
+  const fromOf=(p:JsonRecord)=>[...new Set(clientsOf(p).map(c=>c.responsable||'sin responsable'))].join(', ');
+  return `<div class="panel"><div class="panel-head"><div><p class="eyebrow">Asignación de clientes</p><h2>Reasignaciones</h2></div></div>
+    ${pending.length?`<div class="approval-list">${pending.map(p=>{const cl=clientsOf(p);return `<article class="approval approval-pending"><div><p class="eyebrow">Reasignación · pedida por ${p.solicitante}</p><h3>De ${fromOf(p)} a ${p.nuevo_responsable}</h3><p>${p.motivo}</p><small>${cl.slice(0,6).map(c=>c.razon_social).join(', ')}${cl.length>6?` y ${cl.length-6} más`:''}</small></div><strong>${cl.length} cliente${cl.length===1?'':'s'}</strong><div class="approval-actions">${String(p.solicitante_id)===String(activeUserId)?'<p class="muted">Esperando a otro Administrador o al Superadministrador.</p>':`<textarea data-reassign-comment="${p.id}" placeholder="Comentario obligatorio al rechazar"></textarea><button class="danger secondary" data-reassign-reject="${p.id}">Rechazar</button><button data-reassign-approve="${p.id}">Aprobar</button>`}</div></article>`}).join('')}</div>`:'<div class="empty">No hay reasignaciones pendientes.</div>'}
+    ${done.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Clientes</th><th>Nuevo responsable</th><th>Pedida por</th><th>Resuelta por</th><th>Estado</th><th>Comentario</th></tr></thead><tbody>${done.map(p=>`<tr><td data-label="Clientes">${clientsOf(p).length}</td><td data-label="Nuevo responsable">${p.nuevo_responsable}</td><td data-label="Pedida por">${p.solicitante}</td><td data-label="Resuelta por">${p.aprobador||'-'}</td><td data-label="Estado"><span class="status ${statusTone(p.estado)}">${p.estado}</span></td><td data-label="Comentario">${p.comentario_aprobador||'-'}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`;
+}
+
 async function loadApprovals() {
   const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
-  const [data,requests]=await Promise.all([api('/api/approvals') as Promise<JsonRecord[]>,api('/api/my-requests') as Promise<JsonRecord[]>]);
+  const [data,requests,reassignments]=await Promise.all([api('/api/approvals') as Promise<JsonRecord[]>,api('/api/my-requests') as Promise<JsonRecord[]>,api('/api/reassignments') as Promise<JsonRecord[]>]);
   const pending=role==='operativo'||role==='administrador'||role==='superadministrador'?data:[];
   document.querySelector('#approvals')!.innerHTML=`<div class="section-head"><div><p class="eyebrow">Revisión económica</p><h2>Aprobaciones pendientes</h2></div></div>
     ${pending.length?`<div class="approval-list">${pending.map(s=>`<article class="approval approval-pending"><div><p class="eyebrow">${s.tipo}</p><h3>${s.razon_social||'Solicitud extraordinaria'}</h3><p>${s.motivo||'Sin motivo detallado'}</p></div><strong class="text-danger">${money(s.importe)}</strong><div class="approval-actions"><textarea data-comment="${s.id}" placeholder="Comentario obligatorio al rechazar"></textarea><button class="danger secondary" data-reject="${s.id}">Rechazar</button><button data-approve="${s.id}">Aprobar</button></div></article>`).join('')}</div>`:'<div class="empty">No hay solicitudes pendientes.</div>'}
+    ${reassignmentsPanel(reassignments)}
     <div class="panel"><div class="panel-head"><div><p class="eyebrow">Mis solicitudes</p><h2>Histórico económico</h2></div></div>${requests.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Factura</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Comentario</th></tr></thead><tbody>${requests.map(r=>`<tr><td data-label="Factura">${r.numero_factura||'-'}</td><td data-label="Tipo">${r.tipo}</td><td data-label="Importe">${money(r.importe)}</td><td data-label="Estado"><span class="status ${statusTone(r.estado)}">${r.estado}</span></td><td data-label="Comentario">${r.comentario_aprobador||'-'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No has realizado solicitudes económicas.</div>'}</div>`;
   document.querySelectorAll('[data-approve],[data-reject]').forEach(el=>el.addEventListener('click',async()=>{const approve=el.hasAttribute('data-approve');const id=approve?el.getAttribute('data-approve'):el.getAttribute('data-reject');const comment=(document.querySelector(`[data-comment="${id}"]`) as HTMLTextAreaElement)?.value||'';try{await api(`/api/approvals/${id}/${approve?'aprobar':'rechazar'}`,{method:'POST',body:JSON.stringify({comment})});toast(approve?'Solicitud aprobada':'Solicitud rechazada');await refreshAll()}catch(e){toast((e as Error).message)}}));
+  document.querySelectorAll('[data-reassign-approve],[data-reassign-reject]').forEach(el=>el.addEventListener('click',async()=>{const approve=el.hasAttribute('data-reassign-approve');const id=el.getAttribute(approve?'data-reassign-approve':'data-reassign-reject');const comment=(document.querySelector(`[data-reassign-comment="${id}"]`) as HTMLTextAreaElement)?.value||'';try{await api(`/api/reassignments/${id}/${approve?'aprobar':'rechazar'}`,{method:'POST',body:JSON.stringify({comment})});toast(approve?'Reasignación aprobada':'Reasignación rechazada');await refreshAll()}catch(e){toast((e as Error).message)}}));
 }
 
 async function loadReconciliation() {

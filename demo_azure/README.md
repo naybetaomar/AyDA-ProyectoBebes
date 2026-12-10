@@ -80,7 +80,7 @@ El diseño responsive también es bastante mejorable. Podéis probar distintos c
 
 ### Pruebas automáticas
 
-79 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
+89 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
 
 ### Publicar la demo en internet
 
@@ -90,7 +90,13 @@ Guía paso a paso para dejarla accesible a cualquiera (Azure for Students, HTTPS
 
 La base de datos es el **script físico actualizado en la Entrega 3** (`database/script.sql`, 67 tablas; es el mismo de `Entrega3_GrupoBebes/entrega2_updated/`). Al arrancar, si la base de datos todavía tiene el esquema antiguo (sin la tabla `devolucion`), se vuelve a crear sola con los datos de demostración.
 
-**Devolver lo cobrado de más (Q-12, RB-40, CU-35 FA-3).** En *Cobros*, los cobros con dinero sin aplicar a ninguna factura muestran el botón **Devolver** (solo Administrador y Superadministrador). El dinero vuelve por el mismo medio y a la misma cuenta de la que vino (reembolso en la pasarela o transferencia al ordenante); no se puede elegir otra cuenta, para que la aplicación no sirva para mover dinero de un sitio a otro. El motivo es obligatorio, no se puede devolver más de lo que sobra y queda auditado. En el diálogo se puede simular que el proveedor rechace la devolución: queda como fallida, se avisa a los administradores y el importe sigue disponible para reintentar. Qué cambió en la API para usarlo y qué se ha simplificado: [MIGRACION_E2.md](MIGRACION_E2.md). Los estados se guardan en MAYÚSCULAS, como en el script (`EMITIDA`, `PAGADA`…).
+**Devolver lo cobrado de más (Q-12, RB-40, CU-35 FA-3).** En *Cobros*, los cobros con dinero sin aplicar a ninguna factura muestran el botón **Devolver** (solo Administrador y Superadministrador). El dinero vuelve por el mismo medio y a la misma cuenta de la que vino (reembolso en la pasarela o transferencia al ordenante); no se puede elegir otra cuenta, para que la aplicación no sirva para mover dinero de un sitio a otro. El motivo es obligatorio, no se puede devolver más de lo que sobra y queda auditado. En el diálogo se puede simular que el proveedor rechace la devolución: queda como fallida, se avisa a los administradores y el importe sigue disponible para reintentar.
+
+**Usuarios: cambio de rol, cesión y reasignación (Q-10, Q-11, Q-13; RB-39, RB-41, RB-42).**
+- *Usuarios* muestra lo que cada uno tiene a su nombre (clientes, tareas e incidencias abiertas). No se cambia el rol de quien tiene tareas o incidencias abiertas, ni sube de Usuario operativo quien tiene clientes: el aviso dice qué falta.
+- **Reasignar cartera** (o *Gestionar asignación* en un cliente que ya tiene responsable) crea una petición con motivo. La aprueba o rechaza otro Administrador o el Superadministrador en *Aprobaciones*; quien la pide no puede aprobarla. Al aprobarse pasan los clientes con sus tareas e incidencias abiertas, y se avisa al nuevo responsable, al anterior y a quien la pidió. Lo que pide el Superadministrador se aplica sin aprobación.
+- El Superadministrador ya no es una cuenta protegida: deja de serlo con **Ceder mi rol**, eligiendo a un Administrador y qué hace él después (Administrador, Usuario operativo o dejar la aplicación, que desactiva su cuenta). Siempre queda exactamente uno; lo garantiza también la base de datos.
+- En los datos de demostración hay una reasignación pendiente (Carlos pide pasar un cliente de Elena a Miguel) para aprobarla entrando como Ana. Qué cambió en la API para usarlo y qué se ha simplificado: [MIGRACION_E2.md](MIGRACION_E2.md). Los estados se guardan en MAYÚSCULAS, como en el script (`EMITIDA`, `PAGADA`…).
 
 Una vez rellenada con datos falsos, si queréis echar un ojo al contenido de las tablas, podéis usar: `docker compose exec postgres psql -U turbine -d turbine_billing`
 

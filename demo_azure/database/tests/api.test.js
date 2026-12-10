@@ -56,7 +56,16 @@ test('Clientes', () => seccion(async () => {
 
 test('Asignaciones y delegaciones', () => seccion(async () => {
   r = await call(A2, 'PUT', `/api/clients/${cli}/assignment`, { usuario_id: 4 });
-  check('reasignar (un responsable por cliente)', r.status === 200 && (await q(`SELECT usuario_id FROM asignacion_cliente WHERE cliente_id=$1 AND hasta IS NULL`, [cli])).map((x) => x.usuario_id).join() === '4');
+  check('reasignar sin motivo se rechaza', r.status === 422, String(r.status));
+  r = await call(A2, 'PUT', `/api/clients/${cli}/assignment`, { usuario_id: 4, motivo: 'Laura cambia de cartera' });
+  check('reasignar queda pendiente de aprobación (Q-10)', r.status === 200 && r.data.pendiente === true, JSON.stringify(r.data));
+  const peticion = r.data.peticionId;
+  r = await call(A2, 'POST', `/api/reassignments/${peticion}/aprobar`, {});
+  check('quien la pide no la aprueba (RB-41)', r.status === 403, String(r.status));
+  r = await call(S2, 'GET', '/api/reassignments');
+  check('la petición aparece en la lista', r.status === 200 && r.data.some((p) => String(p.id) === String(peticion) && p.estado === 'pendiente'), JSON.stringify(r.data).slice(0, 200));
+  r = await call(S2, 'POST', `/api/reassignments/${peticion}/aprobar`, {});
+  check('reasignar (un responsable por cliente)', r.status === 200 && (await q(`SELECT usuario_id FROM asignacion_cliente WHERE cliente_id=$1 AND hasta IS NULL`, [cli])).map((x) => x.usuario_id).join() === '4', JSON.stringify(r.data));
   r = await call(O2, 'GET', `/api/clients/${cli}/contacts`);
   check('Laura ya no ve el cliente (salvo delegación)', r.status === 200 || r.status === 403, String(r.status));
   r = await call(A2, 'POST', '/api/delegations', { usuario_origen_id: 4, usuario_suplente_id: 5, hasta: '2027-01-15T10:00:00' });

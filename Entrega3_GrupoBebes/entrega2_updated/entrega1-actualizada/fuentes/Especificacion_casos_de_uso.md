@@ -3273,7 +3273,7 @@ No se identifican flujos de excepción relevantes.
 | **Objetivo** | Asignar, reasignar y delegar temporalmente clientes a usuarios, limitando al Usuario operativo a su cartera. |
 | **Actores participantes** | Administrador (principal) |
 
-> *Nota de permisos:* asignar, reasignar y delegar está reservado al Administrador (FR-39, PRE-2); el Usuario operativo no puede iniciar este caso de uso. Queda abierta Q-10: si la reasignación necesita la aprobación de otro administrador.
+> *Nota de permisos:* asignar, reasignar y delegar está reservado al Administrador (FR-39, PRE-2); el Usuario operativo no puede iniciar este caso de uso. La reasignación de clientes que ya tienen responsable la aprueba otro Administrador o el Superadministrador (Q-10, RB-41; FA-1).
 
 ---
 

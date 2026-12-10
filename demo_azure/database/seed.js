@@ -5,7 +5,7 @@ import pg from 'pg';
 import { pathToFileURL } from 'node:url';
 import {
   AHORA, HOY, crearBorrador, emitirFactura, registrarCobro, solicitarAprobacion, enviarFactura,
-  asignarCliente, generarRecurrentes, generarPaquete, recalcularCobro
+  asignarCliente, generarRecurrentes, generarPaquete, recalcularCobro, solicitarReasignacion
 } from './dominio.js';
 import { cargarDatosBase } from './datos_base.js';
 
@@ -132,6 +132,9 @@ export async function cargarDatosDemo(db) {
 
   const periodoAnterior = (await db.query(`SELECT id FROM periodo_contable WHERE tipo='MES' AND $1::date BETWEEN inicio AND fin`, [`${mesAnterior}-01`])).rows[0];
   if (periodoAnterior) await generarPaquete(db, periodoAnterior.id, 2);
+
+  // Una reasignación pendiente (CU-50 FA-1, RB-41): Carlos pide pasar un cliente de Elena a Miguel; la aprueba Ana.
+  await solicitarReasignacion(db, { solicitanteId: 2, clientes: [clientes[4].id], nuevoResponsableId: 4, motivo: 'Elena reduce su cartera este trimestre' });
 
   const copia = (await db.query(`INSERT INTO copia_seguridad(fecha,estado,creado_por) VALUES (${AHORA},'CORRECTA',1) RETURNING id`)).rows[0];
   await db.query(`INSERT INTO ejecucion_proceso(tipo,fecha_inicio,fecha_fin,procesados,estado) VALUES

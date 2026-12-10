@@ -67,6 +67,30 @@ describe('Concurrencia', () => {
     assert.equal(devuelto, 79);
   });
 
+  test('10 aprobaciones simultáneas de la misma reasignación la aplican una sola vez (RB-41)', async () => {
+    const cliente = (await q(`SELECT cliente_id FROM asignacion_cliente WHERE usuario_id=3 AND hasta IS NULL ORDER BY cliente_id DESC LIMIT 1`))[0].cliente_id;
+    const pedida = await http.llamar(AD, 'PUT', `/api/clients/${cliente}/assignment`, { usuario_id: 5, motivo: 'Prueba de concurrencia' });
+    assert.equal(pedida.status, 200, JSON.stringify(pedida.datos));
+    assert.equal(pedida.datos.pendiente, true);
+    const respuestas = await Promise.all(Array.from({ length: 10 }, () =>
+      http.llamar(SA, 'POST', `/api/reassignments/${pedida.datos.peticionId}/aprobar`, {})));
+    respuestas.forEach((r, i) => sin5xx(r, `aprobación ${i}`));
+    assert.equal(respuestas.filter((r) => r.status === 200).length, 1);
+    assert.equal((await q('SELECT count(*)::int n FROM asignacion_cliente WHERE cliente_id=$1 AND hasta IS NULL', [cliente]))[0].n, 1);
+    assert.equal((await q('SELECT usuario_id FROM asignacion_cliente WHERE cliente_id=$1 AND hasta IS NULL', [cliente]))[0].usuario_id, '5');
+  });
+
+  test('5 cesiones simultáneas del Superadministrador dejan exactamente uno (RB-39)', async () => {
+    const respuestas = await Promise.all(Array.from({ length: 5 }, () =>
+      http.llamar(SA, 'POST', '/api/users/cede-superadmin', { nuevo_superadministrador_id: 2, destino: 'administrador' })));
+    respuestas.forEach((r, i) => sin5xx(r, `cesión ${i}`));
+    assert.equal(respuestas.filter((r) => r.status === 200).length, 1);
+    assert.deepEqual((await q("SELECT id FROM usuario WHERE rol='SUPERADMINISTRADOR' AND activo")).map((u) => u.id), ['2']);
+    // Se devuelve el rol para no afectar a las demás pruebas.
+    const vuelta = await http.llamar(AD, 'POST', '/api/users/cede-superadmin', { nuevo_superadministrador_id: 1, destino: 'administrador' });
+    assert.equal(vuelta.status, 200, JSON.stringify(vuelta.datos));
+  });
+
   test('20 emisiones simultáneas dan números correlativos, únicos y sin huecos', async () => {
     const borradores = [];
     for (let i = 0; i < 20; i++) borradores.push(await borrador());

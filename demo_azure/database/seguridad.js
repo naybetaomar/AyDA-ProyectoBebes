@@ -101,11 +101,15 @@ export const OPERACIONES = {
   'POST /api/users': ['INVITAR_USUARIO', ADMIN],
   'PUT /api/users/:id/role': ['CAMBIAR_ROL', ADMIN],
   'POST /api/users/:id/deactivate': ['DESACTIVAR_USUARIO', ADMIN],
+  'POST /api/users/cede-superadmin': ['CEDER_SUPERADMINISTRACION', SUPER],   // CU-49 FA-2, Q-13, RB-42
   'GET /api/assignments': ['CONSULTAR_ASIGNACIONES', TODOS],
   'GET /api/tariff-ranges': ['CONSULTAR_RANGOS_TARIFA', TODOS],
   'GET /api/invoice-categories': ['CONSULTAR_CATEGORIAS_FACTURA', TODOS],
   'PUT /api/clients/:id/assignment': ['ASIGNAR_CLIENTE', ADMIN],
   'DELETE /api/clients/:id/assignment/:usuarioId': ['DESASIGNAR_CLIENTE', ADMIN],
+  'GET /api/reassignments': ['CONSULTAR_REASIGNACIONES', ADMIN],
+  'POST /api/reassignments': ['SOLICITAR_REASIGNACION', ADMIN],                   // CU-50 FA-1, Q-10, RB-41
+  'POST /api/reassignments/:id/:decision': ['RESOLVER_REASIGNACION', ADMIN],
   'GET /api/delegations': ['CONSULTAR_DELEGACIONES', TODOS],
   'POST /api/delegations': ['DELEGAR_CLIENTES', ADMIN],
 

@@ -475,6 +475,137 @@ export async function asignarCliente(db, clienteId, usuarioId, realizadoPor) {
   await db.query(`INSERT INTO asignacion_cliente(usuario_id,cliente_id,desde,creado_por) VALUES ($1,$2,${HOY},$3)`, [usuarioId, clienteId, realizadoPor || null]);
 }
 
+// ---------------------------------------------------------------- cambio de rol, cesión y reasignación (área 9; Q-10, Q-11, Q-13)
+const TAREAS_ABIERTAS = "('PENDIENTE','EN_PROCESO')";
+const INCIDENCIAS_ABIERTAS = "('ABIERTA','EN_PROCESO')";
+
+// Lo que un usuario tiene a su nombre sin cerrar (RB-42): tareas, incidencias y clientes asignados.
+export const PENDIENTES_USUARIO_SQL = (u = 'u') => `
+  (SELECT count(*) FROM tarea t WHERE t.responsable_id=${u}.id AND t.estado IN ${TAREAS_ABIERTAS})::int AS tareas_abiertas,
+  (SELECT count(*) FROM incidencia i WHERE i.responsable_id=${u}.id AND i.estado IN ${INCIDENCIAS_ABIERTAS})::int AS incidencias_abiertas,
+  (SELECT count(*) FROM asignacion_cliente ac WHERE ac.usuario_id=${u}.id AND (ac.hasta IS NULL OR ac.hasta > ${HOY}))::int AS clientes_asignados`;
+
+export async function pendientesDeUsuario(db, usuarioId) {
+  return (await db.query(`SELECT ${PENDIENTES_USUARIO_SQL('u')} FROM usuario u WHERE u.id=$1`, [usuarioId])).rows[0];
+}
+
+// RB-42: no cambia de rol con tareas o incidencias abiertas, ni sube de Usuario operativo con clientes.
+export async function comprobarCambioRol(db, usuario, nuevoRol) {
+  const p = await pendientesDeUsuario(db, usuario.id);
+  const falta = [];
+  if (p.tareas_abiertas) falta.push(`${p.tareas_abiertas} tarea(s) abierta(s)`);
+  if (p.incidencias_abiertas) falta.push(`${p.incidencias_abiertas} incidencia(s) abierta(s)`);
+  if (usuario.rol === 'OPERATIVO' && nuevoRol !== 'OPERATIVO' && p.clientes_asignados) falta.push(`${p.clientes_asignados} cliente(s) asignado(s)`);
+  if (falta.length) throw fallo(409, `${usuario.nombre} tiene ${falta.join(', ')}: ciérralas o reasígnalas antes de cambiar su rol (RB-42)`);
+}
+
+export const DESTINOS_CESION = ['USUARIO_OPERATIVO', 'ADMINISTRADOR', 'DEJAR_APLICACION'];
+
+// CU-49 FA-2: el Superadministrador cede su rol a un Administrador y elige qué hace él después.
+// Todo en la misma transacción; al final se comprueba que queda exactamente uno (RB-39).
+export async function cederSuperadministracion(db, superId, nuevoId, destino) {
+  if (!DESTINOS_CESION.includes(destino)) throw fallo(422, 'Elige qué haces tras la cesión: Usuario operativo, Administrador o dejar la aplicación');
+  if (Number(superId) === Number(nuevoId)) throw fallo(422, 'Elige a otro usuario');
+  const filas = (await db.query('SELECT id,nombre,rol,activo FROM usuario WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE', [[superId, nuevoId]])).rows;
+  const yo = filas.find((u) => Number(u.id) === Number(superId)), nuevo = filas.find((u) => Number(u.id) === Number(nuevoId));
+  if (!yo || yo.rol !== 'SUPERADMINISTRADOR' || !yo.activo) throw fallo(403, 'Solo el Superadministrador puede ceder su rol');
+  if (!nuevo) throw fallo(404, 'Usuario no encontrado');
+  if (nuevo.rol !== 'ADMINISTRADOR' || !nuevo.activo) throw fallo(422, 'El rol solo se cede a un Administrador activo');
+  await comprobarCambioRol(db, nuevo, 'SUPERADMINISTRADOR');
+  await comprobarCambioRol(db, yo, destino === 'USUARIO_OPERATIVO' ? 'OPERATIVO' : 'ADMINISTRADOR');
+  await db.query(`UPDATE usuario SET rol='SUPERADMINISTRADOR', modificado_por=$1, modificado_en=${AHORA} WHERE id=$2`, [superId, nuevoId]);
+  if (destino === 'DEJAR_APLICACION') {
+    // La cuenta se desactiva, no se borra; queda como Administrador desactivado y sin sesiones abiertas.
+    await db.query(`UPDATE usuario SET rol='ADMINISTRADOR', activo=false, modificado_por=$1, modificado_en=${AHORA} WHERE id=$1`, [superId]);
+    await db.query(`UPDATE sesion SET cerrada_en=${AHORA} WHERE usuario_id=$1 AND cerrada_en IS NULL`, [superId]);
+  } else {
+    await db.query(`UPDATE usuario SET rol=$2, modificado_por=$1, modificado_en=${AHORA} WHERE id=$1`, [superId, destino === 'USUARIO_OPERATIVO' ? 'OPERATIVO' : 'ADMINISTRADOR']);
+  }
+  await db.query('SET CONSTRAINTS ex_un_superadministrador IMMEDIATE');
+  await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,creado_por)
+    VALUES ('SOLICITUD_RESUELTA','ALTA','Ahora eres el Superadministrador',$1,$2,$3)`,
+  [`${yo.nombre} te ha cedido el rol de Superadministrador.`, nuevoId, superId]);
+  return { anterior: { id: Number(yo.id), nombre: yo.nombre }, nuevo: { id: Number(nuevo.id), nombre: nuevo.nombre }, destino };
+}
+
+// Clientes que ahora tiene asignados un usuario (para pedir que pase toda su cartera a otro).
+export async function clientesDe(db, usuarioId) {
+  return (await db.query(`SELECT cliente_id FROM asignacion_cliente WHERE usuario_id=$1 AND (hasta IS NULL OR hasta > ${HOY}) ORDER BY cliente_id`, [usuarioId])).rows.map((r) => Number(r.cliente_id));
+}
+
+// Pasa los clientes al nuevo responsable, con sus tareas e incidencias abiertas, y avisa de a quién pasan (RB-42).
+async function aplicarReasignacion(db, clientes, nuevoId, realizadoPor) {
+  const anteriores = (await db.query(`SELECT ac.usuario_id, u.nombre, count(*)::int AS n FROM asignacion_cliente ac JOIN usuario u ON u.id=ac.usuario_id
+    WHERE ac.cliente_id = ANY($1::bigint[]) AND (ac.hasta IS NULL OR ac.hasta > ${HOY}) AND ac.usuario_id<>$2 GROUP BY ac.usuario_id, u.nombre`, [clientes, nuevoId])).rows;
+  for (const c of clientes) await asignarCliente(db, c, nuevoId, realizadoPor);
+  await db.query(`UPDATE tarea SET responsable_id=$1, modificado_por=$2, modificado_en=${AHORA}
+    WHERE cliente_id = ANY($3::bigint[]) AND estado IN ${TAREAS_ABIERTAS} AND responsable_id IS DISTINCT FROM $1`, [nuevoId, realizadoPor, clientes]);
+  await db.query(`UPDATE incidencia SET responsable_id=$1, modificado_por=$2, modificado_en=${AHORA}
+    WHERE cliente_id = ANY($3::bigint[]) AND estado IN ${INCIDENCIAS_ABIERTAS} AND responsable_id IS NOT NULL AND responsable_id<>$1`, [nuevoId, realizadoPor, clientes]);
+  const nuevo = (await db.query('SELECT nombre FROM usuario WHERE id=$1', [nuevoId])).rows[0];
+  await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,creado_por)
+    VALUES ('TAREA_ASIGNADA','MEDIA','Clientes reasignados',$1,$2,$3)`,
+  [`Te han asignado ${clientes.length} cliente(s), con sus tareas e incidencias abiertas.`, nuevoId, realizadoPor]);
+  for (const a of anteriores) {
+    await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,creado_por)
+      VALUES ('SOLICITUD_RESUELTA','MEDIA','Tus clientes cambian de responsable',$1,$2,$3)`,
+    [`${a.n} de tus clientes pasan a ${nuevo.nombre}.`, a.usuario_id, realizadoPor]);
+  }
+}
+
+// CU-50 FA-1 (Q-10, RB-41): un Administrador pide reasignar clientes que ya tienen responsable; la aprueba otro.
+// Lo que pide el Superadministrador no necesita aprobación (Q-11): se aplica directamente y queda en la auditoría.
+export async function solicitarReasignacion(db, { solicitanteId, clientes, nuevoResponsableId, motivo }) {
+  const ids = [...new Set((clientes || []).map(Number).filter((n) => n > 0))];
+  if (!ids.length) throw fallo(422, 'No hay clientes que reasignar');
+  if (!String(motivo || '').trim()) throw fallo(422, 'Indica el motivo de la reasignación');
+  const solicitante = (await db.query('SELECT id,rol FROM usuario WHERE id=$1', [solicitanteId])).rows[0];
+  if (!solicitante || !['ADMINISTRADOR', 'SUPERADMINISTRADOR'].includes(solicitante.rol)) throw fallo(403, 'Solo un Administrador puede pedir una reasignación');
+  if (!(await db.query("SELECT 1 FROM usuario WHERE id=$1 AND rol='OPERATIVO' AND activo", [nuevoResponsableId])).rows.length) {
+    throw fallo(422, 'El nuevo responsable debe ser un Usuario operativo activo');
+  }
+  if ((await db.query('SELECT count(*)::int AS n FROM cliente WHERE id = ANY($1::bigint[])', [ids])).rows[0].n !== ids.length) throw fallo(404, 'Cliente no encontrado');
+  // Una sola petición pendiente por cliente.
+  const ocupados = (await db.query(`SELECT DISTINCT c.razon_social FROM peticion_reasignacion_cliente pc
+    JOIN peticion_reasignacion p ON p.id=pc.peticion_reasignacion_id JOIN cliente c ON c.id=pc.cliente_id
+    WHERE p.estado='PENDIENTE' AND pc.cliente_id = ANY($1::bigint[])`, [ids])).rows;
+  if (ocupados.length) throw fallo(409, `Ya hay una reasignación pendiente para ${ocupados.map((o) => o.razon_social).join(', ')}`);
+  if (solicitante.rol === 'SUPERADMINISTRADOR') {
+    await aplicarReasignacion(db, ids, nuevoResponsableId, solicitanteId);
+    return { estado: 'APLICADA', clientes: ids.length };
+  }
+  const p = (await db.query(`INSERT INTO peticion_reasignacion(solicitante_id,nuevo_responsable_id,motivo,creado_por)
+    VALUES ($1,$2,$3,$1) RETURNING id`, [solicitanteId, nuevoResponsableId, String(motivo).trim()])).rows[0];
+  for (const c of ids) await db.query('INSERT INTO peticion_reasignacion_cliente(peticion_reasignacion_id,cliente_id) VALUES ($1,$2)', [p.id, c]);
+  await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,creado_por)
+    VALUES ('REVISION_PENDIENTE','MEDIA','Reasignación pendiente de aprobación',$1,NULL,$2)`,
+  [`Hay una petición para reasignar ${ids.length} cliente(s). La aprueba otro Administrador o el Superadministrador.`, solicitanteId]);
+  return { estado: 'PENDIENTE', peticionId: Number(p.id), clientes: ids.length };
+}
+
+export async function resolverReasignacion(db, peticionId, { aprobadorId, aprobar, comentario }) {
+  const p = (await db.query('SELECT * FROM peticion_reasignacion WHERE id=$1 FOR UPDATE', [peticionId])).rows[0];
+  if (!p) throw fallo(404, 'Petición no encontrada');
+  if (p.estado !== 'PENDIENTE') throw fallo(409, 'La petición ya está resuelta');
+  if (Number(p.solicitante_id) === Number(aprobadorId)) throw fallo(403, 'Quien pide la reasignación no puede aprobarla (RB-41)');
+  const texto = String(comentario || '').trim() || null;
+  if (!aprobar && !texto) throw fallo(422, 'El comentario es obligatorio al rechazar');
+  const clientes = (await db.query('SELECT cliente_id FROM peticion_reasignacion_cliente WHERE peticion_reasignacion_id=$1', [p.id])).rows.map((r) => Number(r.cliente_id));
+  if (aprobar) {
+    if (!(await db.query("SELECT 1 FROM usuario WHERE id=$1 AND rol='OPERATIVO' AND activo", [p.nuevo_responsable_id])).rows.length) {
+      throw fallo(409, 'El nuevo responsable ya no es un Usuario operativo activo: rechaza la petición');
+    }
+    await aplicarReasignacion(db, clientes, Number(p.nuevo_responsable_id), aprobadorId);
+  }
+  const estado = aprobar ? 'APROBADA' : 'RECHAZADA';
+  await db.query(`UPDATE peticion_reasignacion SET estado=$1, aprobador_id=$2, comentario_aprobador=$3, fecha_resolucion=${AHORA},
+    modificado_por=$2, modificado_en=${AHORA} WHERE id=$4`, [estado, aprobadorId, texto, p.id]);
+  await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,creado_por)
+    VALUES ('SOLICITUD_RESUELTA','MEDIA',$1,$2,$3,$4)`,
+  [`Reasignación ${aprobar ? 'aprobada' : 'rechazada'}`, `Tu petición de reasignar ${clientes.length} cliente(s) ha sido ${aprobar ? 'aprobada' : 'rechazada'}${texto ? `: ${texto}` : '.'}`, p.solicitante_id, aprobadorId]);
+  return { estado, clientes: clientes.length };
+}
+
 // ---------------------------------------------------------------- paquete contable (área 8)
 // Un paquete por periodo contable y versión; el fichero queda en disco con su hash (ruta_zip, hash_fichero).
 export async function generarPaquete(db, periodoId, usuarioId) {
