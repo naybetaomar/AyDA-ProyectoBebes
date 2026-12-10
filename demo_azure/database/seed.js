@@ -8,6 +8,7 @@ import {
   asignarCliente, generarRecurrentes, generarPaquete, recalcularCobro, solicitarReasignacion
 } from './dominio.js';
 import { cargarDatosBase } from './datos_base.js';
+import { conCorreoSimulado } from './correo.js';
 
 const sectores = ['Energía', 'Tecnología', 'Industrial', 'Logística', 'Servicios', 'Medios', 'Construcción', 'Salud'];
 const paises = [['ES', 'EUR', 'España'], ['PT', 'EUR', 'Portugal'], ['FR', 'EUR', 'Francia'], ['DE', 'EUR', 'Alemania'], ['GB', 'GBP', 'Reino Unido']];
@@ -50,7 +51,12 @@ export async function crearFacturaDemo(db, cliente, { importe, escenario, emitid
   return emitida;
 }
 
+// Los datos de demostración nunca envían correos reales, aunque SendGrid esté configurado.
 export async function cargarDatosDemo(db) {
+  return conCorreoSimulado(() => cargarDatosDemoSinCorreo(db));
+}
+
+async function cargarDatosDemoSinCorreo(db) {
   const anio = Number(desplazar(0).slice(0, 4));
   const clientes = [];
   for (let i = 1; i <= 50; i++) {

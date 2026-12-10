@@ -86,6 +86,32 @@ cd ~/AyDA-ProyectoBebes/demo_azure && git pull && turbine up -d --build
 
 Los datos se conservan; solo se recompila el código.
 
+## 5 bis. Correo real con SendGrid (opcional)
+
+Sin configurar nada, los envíos se simulan. Para que la demo envíe correos de verdad (Q-05):
+
+1. En SendGrid (https://app.sendgrid.com): **Settings → Sender Authentication → Single Sender Verification** y verifica tu correo como remitente.
+2. **Settings → API Keys → Create API Key**, con *Restricted Access* y solo **Mail Send**. Copia la clave: no se vuelve a mostrar.
+3. En el servidor, añade a `.env` (nunca al repositorio):
+
+```bash
+SENDGRID_API_KEY=SG.xxxxx              # la clave del paso 2
+CORREO_REMITENTE=tu-correo@gmail.com   # el remitente verificado del paso 1
+CORREO_DESTINO_DEMO=tu-correo@gmail.com  # TODOS los correos de la demo llegan aquí
+CORREO_LIMITE_DIARIO=20                # máximo de correos reales al día
+```
+
+4. Reinicia la API para que lea el `.env`: `turbine up -d`.
+5. Comprueba que está activo: `curl -s https://<DOMINIO>/api/health` debe mostrar `"correo":"sendgrid"`. Después, en la web, abre una factura emitida y pulsa **Enviar**: debe decir «Factura enviada por correo (SendGrid)» y llegarte el correo con el PDF adjunto.
+
+Notas:
+- Los correos llevan «[Demo]» en el asunto e indican a qué contacto ficticio iban. Ningún correo va a los clientes de la demo (sus direcciones son inventadas).
+- La carga de datos (`npm run seed`) y el reinicio diario nunca envían correos.
+- Al superar `CORREO_LIMITE_DIARIO`, los envíos vuelven a ser simulados hasta el día siguiente (la prueba gratuita permite 100 al día).
+- Si SendGrid rechaza el envío (clave mal copiada, remitente sin verificar…), la factura queda en «fallo de envío» con el motivo y se abre una incidencia (CU-28).
+- Sin dominio propio, los primeros correos pueden llegar a la carpeta de spam: márcalos como «no es spam».
+- Si la cuenta tiene residencia de datos en la UE, añade `SENDGRID_API_URL=https://api.eu.sendgrid.com`.
+
 ## 6. Coste y apagado
 
 - En **Cost Management** del portal se ve cuánto crédito queda.

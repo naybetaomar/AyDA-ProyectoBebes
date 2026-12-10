@@ -80,7 +80,7 @@ El diseño responsive también es bastante mejorable. Podéis probar distintos c
 
 ### Pruebas automáticas
 
-89 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
+94 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
 
 ### Publicar la demo en internet
 
@@ -96,7 +96,9 @@ La base de datos es el **script físico actualizado en la Entrega 3** (`database
 - *Usuarios* muestra lo que cada uno tiene a su nombre (clientes, tareas e incidencias abiertas). No se cambia el rol de quien tiene tareas o incidencias abiertas, ni sube de Usuario operativo quien tiene clientes: el aviso dice qué falta.
 - **Reasignar cartera** (o *Gestionar asignación* en un cliente que ya tiene responsable) crea una petición con motivo. La aprueba o rechaza otro Administrador o el Superadministrador en *Aprobaciones*; quien la pide no puede aprobarla. Al aprobarse pasan los clientes con sus tareas e incidencias abiertas, y se avisa al nuevo responsable, al anterior y a quien la pidió. Lo que pide el Superadministrador se aplica sin aprobación.
 - El Superadministrador ya no es una cuenta protegida: deja de serlo con **Ceder mi rol**, eligiendo a un Administrador y qué hace él después (Administrador, Usuario operativo o dejar la aplicación, que desactiva su cuenta). Siempre queda exactamente uno; lo garantiza también la base de datos.
-- En los datos de demostración hay una reasignación pendiente (Carlos pide pasar un cliente de Elena a Miguel) para aprobarla entrando como Ana. Qué cambió en la API para usarlo y qué se ha simplificado: [MIGRACION_E2.md](MIGRACION_E2.md). Los estados se guardan en MAYÚSCULAS, como en el script (`EMITIDA`, `PAGADA`…).
+- En los datos de demostración hay una reasignación pendiente (Carlos pide pasar un cliente de Elena a Miguel) para aprobarla entrando como Ana.
+
+**Correo real con SendGrid (Q-05, PD-03).** `database/correo.js` es el adaptador del canal de correo: sin configuración simula los envíos; con `SENDGRID_API_KEY`, `CORREO_REMITENTE` y `CORREO_DESTINO_DEMO` en el `.env` envía de verdad por SendGrid, con la factura en PDF adjunta, pero siempre a la dirección de pruebas. Los datos de demostración nunca envían correos y hay un máximo diario. Un rechazo de SendGrid deja la factura en «fallo de envío» y abre una incidencia (CU-28). Pasos en [DESPLIEGUE_AZURE.md](DESPLIEGUE_AZURE.md#5-bis-correo-real-con-sendgrid-opcional). Qué cambió en la API para usarlo y qué se ha simplificado: [MIGRACION_E2.md](MIGRACION_E2.md). Los estados se guardan en MAYÚSCULAS, como en el script (`EMITIDA`, `PAGADA`…).
 
 Una vez rellenada con datos falsos, si queréis echar un ojo al contenido de las tablas, podéis usar: `docker compose exec postgres psql -U turbine -d turbine_billing`
 

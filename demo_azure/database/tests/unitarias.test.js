@@ -11,6 +11,7 @@ import {
   guardarConfiguracion, asignarCliente, cerrarAsignacion, generarRecurrentes, enviarFactura, pdfVerificado, sha256,
   devolverExcedente, SIN_APLICAR_SQL, comprobarCambioRol, cederSuperadministracion, solicitarReasignacion, resolverReasignacion
 } from '../dominio.js';
+import { crearCanalCorreo, AdaptadorSendGrid, CanalCorreoSimulado, usarCanalCorreo, canalCorreo, conCorreoSimulado } from '../correo.js';
 
 let pool;
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -499,5 +500,92 @@ describe('Envíos', () => {
     assert.equal(m.estado_entrega, 'FALLIDO');
     assert.ok(m.motivo_fallo);
     assert.equal((await db.query('SELECT estado_envio FROM factura WHERE id=$1', [f.id])).rows[0].estado_envio, 'FALLO_ENVIO');
+    // CU-28: abre una incidencia de envío y avisa.
+    assert.equal((await db.query("SELECT count(*)::int n FROM incidencia WHERE factura_id=$1 AND tipo='ENVIO'", [f.id])).rows[0].n, 1);
+    assert.equal((await db.query("SELECT count(*)::int n FROM notificacion WHERE factura_id=$1 AND tipo='ALERTA_INCIDENCIA_ENVIO'", [f.id])).rows[0].n, 1);
+  }));
+});
+
+describe('Correo real con SendGrid (Q-05, PD-03)', () => {
+  // fetch falso: guarda la petición y responde lo que se le diga. Nunca sale a internet.
+  const fetchFalso = (status, cuerpo = null) => {
+    const llamadas = [];
+    const f = async (url, opciones) => { llamadas.push({ url, opciones, cuerpo: JSON.parse(opciones.body) });
+      return { status, headers: { get: (k) => (k === 'x-message-id' ? 'sg-123' : null) }, json: async () => cuerpo }; };
+    f.llamadas = llamadas;
+    return f;
+  };
+  const env = { SENDGRID_API_KEY: 'SG.clave-secreta', CORREO_REMITENTE: 'remitente@example.com', CORREO_DESTINO_DEMO: 'pruebas@example.com' };
+
+  test('sin clave, o con la configuración incompleta, el envío se simula', () => {
+    assert.ok(crearCanalCorreo({}) instanceof CanalCorreoSimulado);
+    const incompleto = crearCanalCorreo({ SENDGRID_API_KEY: 'x' });
+    assert.ok(incompleto instanceof CanalCorreoSimulado);
+    assert.match(incompleto.nota, /CORREO_REMITENTE y CORREO_DESTINO_DEMO/);
+    assert.ok(crearCanalCorreo(env) instanceof AdaptadorSendGrid);
+  });
+
+  test('todo va a la dirección de pruebas, desde el remitente verificado, con la factura adjunta', async () => {
+    const fetch = fetchFalso(202);
+    const canal = crearCanalCorreo({ ...env, SENDGRID_API_URL: 'https://api.eu.sendgrid.com/' }, fetch);
+    const r = await canal.enviar({ para: 'cliente@demo.example', nombre: 'Cliente', asunto: 'Factura TB-1', texto: 'Hola', adjunto: { nombre: 'TB-1.pdf', contenido: Buffer.from('%PDF') } });
+    assert.deepEqual(r, { ok: true, real: true, idExterno: 'sg-123' });
+    const [{ url, opciones, cuerpo }] = fetch.llamadas;
+    assert.equal(url, 'https://api.eu.sendgrid.com/v3/mail/send');
+    assert.equal(opciones.headers.Authorization, 'Bearer SG.clave-secreta');
+    assert.deepEqual(cuerpo.personalizations[0].to, [{ email: 'pruebas@example.com' }]);
+    assert.equal(cuerpo.from.email, 'remitente@example.com');
+    assert.match(cuerpo.content[0].value, /cliente@demo\.example/);
+    assert.equal(cuerpo.attachments[0].filename, 'TB-1.pdf');
+  });
+
+  test('un rechazo de SendGrid se devuelve como fallo con el motivo, sin la clave', async () => {
+    const canal = crearCanalCorreo(env, fetchFalso(401, { errors: [{ message: 'The provided authorization grant is invalid' }] }));
+    const r = await canal.enviar({ para: 'a@b.example', asunto: 'x', texto: 'y' });
+    assert.equal(r.ok, false);
+    assert.match(r.motivo, /401: The provided authorization grant is invalid/);
+    assert.doesNotMatch(r.motivo, /clave-secreta/);
+    const caido = crearCanalCorreo(env, async () => { throw new Error('getaddrinfo ENOTFOUND'); });
+    assert.match((await caido.enviar({ para: 'a@b.example', asunto: 'x', texto: 'y' })).motivo, /No se pudo contactar con SendGrid/);
+  });
+
+  test('al pasar el límite diario deja de gastar envíos reales', async () => {
+    const fetch = fetchFalso(202);
+    const canal = crearCanalCorreo({ ...env, CORREO_LIMITE_DIARIO: '2' }, fetch);
+    const rs = [];
+    for (let i = 0; i < 3; i++) rs.push(await canal.enviar({ para: 'a@b.example', asunto: 'x', texto: 'y' }));
+    assert.deepEqual(rs.map((r) => r.real), [true, true, false]);
+    assert.equal(fetch.llamadas.length, 2);
+  });
+
+  test('enviar una factura usa el canal: si SendGrid falla, queda FALLIDO con incidencia; los datos de demo nunca envían', () => enAislado(async (db) => {
+    const previo = canalCorreo();
+    try {
+      const f = await facturaEmitida(db);
+      await db.query(`INSERT INTO contacto(cliente_id,nombre,email,telefono,idioma,canal_preferido,es_contacto_facturacion)
+        VALUES ($1,'Contacto','c@x.example','','es','EMAIL',true)`, [f.cliente_id]);
+      const ok = fetchFalso(202);
+      usarCanalCorreo(crearCanalCorreo(env, ok));
+      const m = await enviarFactura(db, f.id, 2);
+      assert.equal(m.estado_entrega, 'ENVIADO');
+      assert.equal(m.real, true);
+      assert.match(ok.llamadas[0].cuerpo.subject, /^\[Demo\] Factura TB-/);
+      assert.match(ok.llamadas[0].cuerpo.content[0].value, /Hola Contacto: adjuntamos la factura TB-/);
+
+      usarCanalCorreo(crearCanalCorreo(env, fetchFalso(500)));
+      const fallido = await enviarFactura(db, f.id, 2);
+      assert.equal(fallido.estado_entrega, 'FALLIDO');
+      assert.match(fallido.motivo_fallo, /SendGrid respondió 500/);
+      assert.equal((await db.query("SELECT count(*)::int n FROM incidencia WHERE factura_id=$1 AND tipo='ENVIO'", [f.id])).rows[0].n, 1);
+
+      const espia = fetchFalso(202);
+      usarCanalCorreo(crearCanalCorreo(env, espia));
+      const dentro = await conCorreoSimulado(async () => enviarFactura(db, f.id, 2));
+      assert.equal(dentro.real, false);
+      assert.equal(espia.llamadas.length, 0);
+      assert.ok(canalCorreo().real, 'después vuelve el canal real');
+    } finally {
+      usarCanalCorreo(previo);
+    }
   }));
 });

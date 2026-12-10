@@ -1,12 +1,12 @@
 # La demo sobre el script de la Entrega 2
 
-La base de datos de la demo ya **es** el script físico de la E2 (`database/script.sql`, 64 tablas), copiado tal cual, sin tocar ni una línea. La API (`database/index.js`) y los datos de ejemplo se han reescrito para trabajar sobre él.
+La base de datos de la demo ya **es** el script físico (`database/script.sql`), copiado tal cual, sin tocar ni una línea. Primero fue el de la E2 (64 tablas); desde el 10/12/2026 es el actualizado en la E3 con las decisiones del cliente (`Entrega3_GrupoBebes/entrega2_updated/`, 67 tablas). La API (`database/index.js`) y los datos de ejemplo se han reescrito para trabajar sobre él.
 
 ## Qué ha cambiado
 
 | Fichero | Cambio |
 |---|---|
-| `database/script.sql` | Es el script de la E2, idéntico byte a byte al del repositorio. |
+| `database/script.sql` | Es el script físico del repositorio, idéntico byte a byte (ahora, el actualizado en la E3). |
 | `database/dominio.js` (nuevo) | Reglas compartidas por la API y los datos de ejemplo: emisión, cobros y conciliación, saldo, configuración con vigencias, facturación recurrente, envíos y paquete contable. |
 | `database/datos_base.js` (nuevo) | Datos mínimos al crear la base: los 5 usuarios demo, una entidad emisora **ficticia**, las series TB/TR, los impuestos, los rangos de tarifa, las plantillas, la regla de recordatorio, la configuración y las tareas del Planificador. |
 | `database/seed.js` | Reescrito: 50 clientes con relación comercial, contactos, consentimientos y asignación, y facturas en todos los estados. Todo pasa por las mismas reglas que la API. |

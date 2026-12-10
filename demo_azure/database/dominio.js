@@ -4,6 +4,7 @@
 // (factura emitida inalterable, auditoría inalterable, un responsable por cliente, etc.).
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { canalCorreo, rellenarPlantilla } from './correo.js';
 import crypto from 'node:crypto';
 import pg from 'pg';
 import PDFDocument from 'pdfkit';
@@ -445,17 +446,44 @@ export async function enviarFactura(db, facturaId, usuarioId, { tipo = 'FACTURA'
     [tipo, contacto.idioma])).rows[0];
   if (!plantilla) throw fallo(409, 'No hay plantilla de comunicación activa');
   const canal = contacto.canal_preferido === 'WHATSAPP' && (await db.query(`SELECT 1 FROM consentimiento_canal WHERE contacto_id=$1 AND canal='WHATSAPP' AND otorgado`, [contacto.id])).rows.length ? 'WHATSAPP' : 'EMAIL';
+
+  // Envío por el canal (PD-03): el correo sale por SendGrid si está configurado (Q-05); WhatsApp se simula.
+  let resultado;
+  if (simularFallo) resultado = { ok: false, real: false, motivo: 'Buzón no disponible (simulado)' };
+  else if (canal === 'EMAIL' && contacto.email) {
+    const valores = {
+      numero_factura: f.numero_factura, contacto: contacto.nombre,
+      importe: `${Number(f.total).toFixed(2)} ${f.moneda}`,
+      fecha_vencimiento: f.fecha_vencimiento ? new Date(f.fecha_vencimiento).toISOString().slice(0, 10) : '-'
+    };
+    let adjunto = null;
+    if (tipo === 'FACTURA') {
+      try { adjunto = { nombre: `${f.numero_factura}.pdf`, contenido: (await pdfVerificado(db, f)).buffer }; } catch { /* se envía sin adjunto */ }
+    }
+    resultado = await canalCorreo().enviar({ para: contacto.email, nombre: contacto.nombre,
+      asunto: rellenarPlantilla(plantilla.asunto, valores), texto: rellenarPlantilla(plantilla.cuerpo, valores), adjunto });
+  } else resultado = { ok: true, real: false, nota: canal === 'WHATSAPP' ? 'WhatsApp simulado' : 'Contacto sin correo: envío simulado' };
+
   const mensaje = (await db.query(`INSERT INTO mensaje(factura_id,contacto_id,plantilla_comunicacion_id,canal,estado_entrega,intentos,fecha_envio,motivo_fallo,creado_por)
     VALUES ($1,$2,$3,$4,$5,1,${AHORA},$6,$7) RETURNING *`,
-  [facturaId, contacto.id, plantilla.id, canal, simularFallo ? 'FALLIDO' : 'ENVIADO', simularFallo ? 'Buzón no disponible (simulado)' : null, usuarioId || null])).rows[0];
+  [facturaId, contacto.id, plantilla.id, canal, resultado.ok ? 'ENVIADO' : 'FALLIDO', resultado.ok ? null : resultado.motivo, usuarioId || null])).rows[0];
   if (tipo === 'FACTURA') {
-    const envio = simularFallo ? 'FALLO_ENVIO' : 'ENVIADA';
+    const envio = resultado.ok ? 'ENVIADA' : 'FALLO_ENVIO';
     if (f.estado_envio !== envio) {
       await db.query(`UPDATE factura SET estado_envio=$1, modificado_por=$2, modificado_en=${AHORA} WHERE id=$3`, [envio, usuarioId || null, facturaId]);
       await registrarHistorial(db, facturaId, 'ENVIO', f.estado_envio, envio, usuarioId);
     }
+    // CU-28: un envío fallido abre una incidencia para el responsable del cliente y avisa.
+    if (!resultado.ok) {
+      const responsable = (await db.query(`SELECT usuario_id FROM asignacion_cliente WHERE cliente_id=$1 AND (hasta IS NULL OR hasta > ${HOY}) LIMIT 1`, [f.cliente_id])).rows[0];
+      await db.query(`INSERT INTO incidencia(tipo,prioridad,descripcion,cliente_id,factura_id,responsable_id,creado_por) VALUES ('ENVIO','ALTA',$1,$2,$3,$4,$5)`,
+        [`No se pudo enviar la factura ${f.numero_factura}: ${resultado.motivo}`.slice(0, 1000), f.cliente_id, facturaId, responsable?.usuario_id || null, usuarioId || null]);
+      await db.query(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id,cliente_id,factura_id,creado_por)
+        VALUES ('ALERTA_INCIDENCIA_ENVIO','ALTA','Envío fallido',$1,$2,$3,$4,$5)`,
+      [`La factura ${f.numero_factura} no se pudo enviar: ${resultado.motivo}`, responsable?.usuario_id || null, f.cliente_id, facturaId, usuarioId || null]);
+    }
   }
-  return mensaje;
+  return { ...mensaje, real: resultado.real, nota: resultado.nota || null, motivo: resultado.motivo || null, id_externo: resultado.idExterno || null };
 }
 
 // ---------------------------------------------------------------- asignaciones (área 9)

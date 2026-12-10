@@ -1,15 +1,129 @@
 # Implementación opcional con IA
-Usar únicamente si se realiza, conforme a las condiciones que establezca el profesorado. No sustituye a los artefactos obligatorios.
+**Equipo:** Bebés · **Versión:** borrador 0.1 (10/12/2026)
+
+> **Estado del borrador.** Los apartados 1, 2, 4 y 5 salen del código y de las pruebas de la demo. El apartado 3 tiene que revisarlo el grupo: describe cómo hemos trabajado y solo nosotros podemos confirmarlo (los puntos marcados con **[confirmar]**).
+
+Es una implementación de apoyo: **no sustituye** a los artefactos obligatorios de la Entrega 3 ni a los de entregas anteriores. Sirve para comprobar que el diseño se puede llevar a código y que sus reglas se sostienen.
 
 ## 1. Alcance
-[Casos de uso y partes del diseño implementadas; exclusiones.]
+
+La implementación es la demo web **`demo_azure`**: una aplicación con interfaz, API y base de datos que funciona sobre el **script físico actualizado** (`Entrega3_GrupoBebes/entrega2_updated/`, 67 tablas, con las decisiones del cliente del 09/12). Se apoya en la demo inicial de Cristóbal (`demo`), que se conserva sin cambios.
+
+**Casos de uso del núcleo (29).** Los 29 tienen implementación; en 4 parte del flujo es simulada (detalle en el apartado 4):
+
+| Área | Casos de uso |
+|---|---|
+| Clientes | CU-01, CU-02, CU-03, CU-09 (simulado) |
+| Relación comercial | CU-10, CU-12, CU-14 (solo consulta y elección de rangos) |
+| Facturación | CU-15, CU-16, CU-17, CU-19, CU-21 |
+| Aprobaciones | CU-22, CU-23, CU-24 |
+| Envío y recordatorios | CU-27, CU-28, CU-29, CU-30 (correo real con SendGrid, si se configura) |
+| Cobros | CU-33, CU-34, CU-35 (pasarela y banco simulados) |
+| Notificaciones | CU-37 |
+| Usuarios y auditoría | CU-48, CU-49, CU-50, CU-52, CU-53 (copia simulada) |
+| Configuración | CU-54 |
+
+**Decisiones del cliente del 09/12 ya implementadas:** devolución de lo cobrado de más por el mismo medio y a la misma cuenta (Q-12, RB-40, CU-35 FA-3); reasignación de clientes con aprobación de otro Administrador (Q-10, RB-41, CU-50 FA-1); cambio de rol con lo pendiente cerrado y cesión del Superadministrador (Q-11, Q-13, RB-39, RB-42, CU-49 FA-1 y FA-2); cuatro ojos salvo el Superadministrador (RB-04).
+
+**Además**, sin ser del núcleo: pausas y reactivación, revisión anual del plan, etiquetas, comentarios internos, disputas, incidencias, bajas contables, periodos contables con cierre y reapertura, paquete contable, informes y objetivos, búsqueda e importación de un CSV de ejemplo.
+
+**Fuera del alcance:**
+- Integraciones reales: WhatsApp, pasarela de pago, banco y copias de seguridad se **simulan** (se registran como si hubieran ocurrido). El correo puede salir de verdad por Twilio SendGrid (Q-05) si se configura la clave; si no, también se simula.
+- API para sistemas externos (PD-05), calendario laboral, tipos de cambio, informes programados y recuperación de contraseña: las tablas existen, pero la demo no las usa.
+- Reintento automático de envíos (RB-43) y plazos de conservación (RB-45).
+
 ## 2. Código e instrucciones de ejecución
-[Enlace al código, dependencias, configuración y pasos para ejecutar. No incluir secretos.]
+
+- **Código:** carpeta [`demo_azure`](../../demo_azure) del repositorio (`https://github.com/naybetaomar/AyDA-ProyectoBebes`).
+- **Demo publicada:** `https://turbine-bebes.spaincentral.cloudapp.azure.com`. Aviso de demostración visible y datos restablecidos cada noche.
+- **Tecnología:** Node.js 22 con Fastify (API), PostgreSQL 17 (base de datos), TypeScript sin framework (interfaz), pdfkit (PDF de las facturas), Nginx y Docker Compose. En Azure, Caddy delante para el HTTPS.
+
+**Ejecutar en local** (Linux o WSL con Docker, Docker Compose, Node.js 22 y Make):
+
+```bash
+cd demo_azure
+make build up       # construye y levanta los contenedores
+make seed           # carga los datos de demostración
+# web en http://localhost:8080
+docker compose exec -T database npm test   # 94 pruebas
+```
+
+**Cuentas de prueba** (contraseña `demo`, datos ficticios): `ana@turbine.local` (Superadministradora), `carlos@turbine.local` (Administrador), `laura@`, `miguel@` y `elena@turbine.local` (Usuarios operativos).
+
+**Publicar en Azure:** guía paso a paso en [`DESPLIEGUE_AZURE.md`](../../demo_azure/DESPLIEGUE_AZURE.md). Las contraseñas de la base de datos van en un `.env` del servidor que no se sube al repositorio; la clave SSH (`.pem`) tampoco se comparte.
+
 ## 3. Uso de herramientas de IA
-[Herramientas utilizadas, tareas delegadas, decisiones y revisiones humanas.]
+
+| Parte | Herramienta | Qué se le pidió | Qué decidió y revisó el equipo |
+|---|---|---|---|
+| Demo inicial (`demo`) | **[confirmar]** | Base de la aplicación: contenedores, API, interfaz y datos de ejemplo. Su README avisa de que gran parte del código está generado con IA y viene de otro proyecto. | Cristóbal la adaptó a Turbine y la usamos en el póster. **[confirmar]** |
+| Paso al script de la E2 y despliegue (`demo_azure`) | Claude (Anthropic) | Reescribir la API sobre el script físico, inicio de sesión real con el proxy de permisos, despliegue en Azure y pruebas automáticas. | Naybet decidió hacerla independiente de `demo`, revisó cada cambio, hizo los commits y el despliegue, y comprobó la demo en el navegador. |
+| Decisiones del cliente (E3) | Claude (Anthropic) | Llevar a la base de datos, la API, la interfaz y las pruebas la devolución, la reasignación con aprobación y la cesión. | Las respuestas del cliente las obtuvo el equipo en la defensa del póster y en la sesión del 09/12. El equipo fijó el criterio de que la demo siga lo que dice el diseño («tenemos que ser coherentes con lo que tenemos»). El diseño se actualizó primero (`entrega2_updated/`) y el código después. |
+| Documentación de apoyo | Claude (Anthropic) | Borradores de los README de la demo, de este documento y de las fichas de patrones. | Revisión y aprobación del equipo antes de cada entrega. **[confirmar]** |
+
+**Cómo controlamos lo que hacía la IA:**
+- Las reglas de negocio no se inventan en el código: cada una sale de un requisito, un caso de uso o una respuesta del cliente (RB-xx, CU-xx, Q-xx), y el código lo indica en un comentario.
+- Las reglas importantes también las comprueba la base de datos (triggers y restricciones del script). Así, un error en la API no deja datos incoherentes.
+- Las pruebas automáticas, incluidas las de concurrencia y ataques, encontraron 4 fallos reales del código generado, que se corrigieron (tabla en [`PRUEBAS.md`](../../demo_azure/PRUEBAS.md)).
+- Nada se publica sin que un miembro del equipo lo revise: los commits y el despliegue los hace una persona.
+
 ## 4. Coherencia y validación
+
+Evidencias: las **94 pruebas automáticas** de `demo_azure` (todas correctas en local; las 89 anteriores al correo, también en el servidor de Azure el 10/12/2026) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (57), de integración (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
-| CU-XX | [...] | [...] | [...] |
+| CU-01 Registrar cliente | Integración «Clientes»; locas «textos enormes, emojis…» | Correcto | — |
+| CU-02 Consultar cliente e historial | Integración «Clientes»; permisos «un operativo no ve clientes… fuera de su cartera» | Correcto | — |
+| CU-03 Contactos y preferencias | Integración «Clientes» | Correcto | — |
+| CU-09 Privacidad de datos | Botón «Simular anonimización» (Planificador) | Simulado | No modifica datos; RB-45 no está implementada. |
+| CU-10 Relación comercial | Integración «Clientes» (relación, pausas) | Correcto | Una pausa a mitad de mes no se prorratea (apartado 5). |
+| CU-12 Dar de baja a un cliente | Integración «Usuarios, etiquetas, revisión anual, búsqueda, auditoría» (solicitud de baja) | Correcto | — |
+| CU-14 Tarifas globales | Revisión anual con la lista de rangos | Parcial | Los rangos se consultan y se eligen; no se editan desde la interfaz. |
+| CU-15 Emitir factura puntual | Unitarias «Emisión» (6); locas «20 emisiones simultáneas…» y «10 emisiones de la misma factura…» | Correcto | — |
+| CU-16 Borradores | Unitarias «solo se borran borradores»; integración «Facturas» | Correcto | — |
+| CU-17 Facturación recurrente | Unitarias «Facturación recurrente» (5) | Correcto | Excepción sin prorrateo marcada directamente (apartado 5). |
+| CU-19 Rectificativa | Unitarias «una rectificativa va a la serie TR…»; integración «Aprobaciones, rectificativas y bajas» | Correcto | — |
+| CU-21 Serie y numeración | Integración «Informes, objetivos, paquetes, configuración»; numeración correlativa sin huecos | Correcto | — |
+| CU-22 Proponer excepción | Integración «Aprobaciones, rectificativas y bajas» | Correcto | — |
+| CU-23 Resolver o autorizar | Unitarias «cuatro ojos» y «salvo el Superadministrador»; locas «aprobando y rechazando a la vez» | Correcto | — |
+| CU-24 Mis solicitudes | Pantalla Aprobaciones («Mis solicitudes»); barrido de permisos | Correcto | Sin prueba propia: solo entra en el barrido de permisos y en el recorrido en el navegador. |
+| CU-27 Enviar factura | Unitarias «Correo real con SendGrid» (5): destinatario, remitente, PDF adjunto, rechazos y límite diario | Correcto | Correo real solo con la clave configurada, y siempre a la dirección de pruebas (los clientes son ficticios). WhatsApp simulado. |
+| CU-28 Fallo de envío | Unitarias «un envío fallido marca FALLO_ENVIO…» y rechazo de SendGrid: incidencia de envío y aviso | Correcto | Sin reintento automático (RB-43). |
+| CU-29 Recordatorios automáticos | Integración «Planificador y periodos» | Correcto | Se lanzan desde el Planificador; salen por el mismo canal de correo (real si está configurado, hasta el límite diario). |
+| CU-30 Recordatorios y plantillas | Pantalla Configuración; barrido de permisos | Correcto | Sin prueba propia: solo entra en el barrido de permisos y en el recorrido en el navegador. |
+| CU-33 Estado de cobro y saldo | Unitarias «Cobros» (7) | Correcto | — |
+| CU-34 Cobro de la pasarela | Locas «25 pagos con la misma clave…» y «20 pagos distintos…» | Correcto | Pasarela simulada. |
+| CU-35 Conciliar cobros | Unitarias «deshacer una conciliación»; «Devoluciones» (4); locas «10 devoluciones simultáneas…» | Correcto | Devolución simulada (identificador `re_demo_N`). |
+| CU-37 Pantalla de trabajo y avisos | Integración «Informes, objetivos, paquetes, configuración» (panel y tareas) y «Facturas» (mensajes) | Correcto | — |
+| CU-48 Acceder al sistema | Locas: sesión que caduca (A-06), bloqueo por fuerza bruta (A-07), tokens falsos | Correcto | Sin recuperación de contraseña. |
+| CU-49 Gestionar usuarios | Unitarias «Usuarios: cambio de rol, cesión…» (8); locas «5 cesiones simultáneas…» | Correcto | La invitación no envía correo. |
+| CU-50 Asignar y delegar | Unitarias «Asignaciones» y reasignación; integración «Asignaciones y delegaciones»; locas «10 aprobaciones simultáneas…» | Correcto | — |
+| CU-52 Auditoría | Unitarias «la auditoría no se modifica…»; permisos «los accesos denegados quedan en la auditoría» | Correcto | — |
+| CU-53 Copias de seguridad | Planificador «Simular backup» | Simulado | Registra la copia; no copia datos. |
+| CU-54 Configuración global | Unitarias «Configuración con vigencias» (3) | Correcto | — |
+
+**Permisos.** Una prueba recorre **todas las rutas** de la API con los tres roles a partir de la matriz `OPERACIONES` del proxy de permisos (PD-04). Los roles no autorizados reciben 403 y queda en la auditoría; sin sesión, 401; ninguna consulta da error 500.
+
 ## 5. Desviaciones del diseño y limitaciones
-[Qué difiere del diseño y por qué; qué queda sin implementar.]
+
+**Respecto a los modelos:**
+
+| Tema | En el diseño | En la demo | Motivo |
+|---|---|---|---|
+| Estructura del código | Clases por área (servicios, repositorios, patrones) | Funciones de dominio (`dominio.js`) y rutas de la API (`index.js`) | Es una demo; las reglas sí son las del diseño. |
+| Patrones | PD-01 a PD-08 | Siguen la estructura del diseño PD-04 (proxy de permisos: `ServicioAcceso`, `ControlAcceso`, `ProxyPermisos`) y PD-03 para el correo (`correo.js`: `CanalCorreoSimulado` y `AdaptadorSendGrid` con la misma operación `enviar()`). El estado de la factura (PD-07) lo garantizan los triggers del script. Las tareas del Planificador (PD-08) son una tabla de nombres a funciones. | El resto de patrones aíslan integraciones que la demo simula. |
+| Sesión | `sesion` no fija cómo se identifica | Columna añadida `sesion.token_hash` | Hace falta para localizar la sesión desde el navegador. Es la única ampliación del esquema. |
+| Pausa a mitad de mes | Prorrateo por días de pausa | Un mes solo se omite si la pausa lo cubre entero | Simplificación. |
+| Excepción sin prorrateo | Solicitud `EXCEPCION_PRORRATEO` | Se marca directamente en la configuración recurrente | Simplificación. |
+| Paquete contable | ZIP (`ruta_zip`) | CSV con su hash | Basta para la demo. |
+| Destinatario del correo | El contacto de facturación del cliente | Con SendGrid, todos los correos van a una dirección de pruebas (`CORREO_DESTINO_DEMO`) y el cuerpo indica a qué contacto iban | Los clientes de la demo son ficticios y la demo es pública: así no se puede usar para escribir a terceros. |
+| Cesión con destino «dejar la aplicación» | La cuenta se desactiva | Además queda con rol Administrador | Así solo hay un Superadministrador registrado, activo o no. |
+
+**Pendiente de implementar:** reintento automático de envíos (RB-43); plazos de conservación, bloqueo y anonimización (RB-45); edición de rangos de tarifa (CU-14); API para sistemas externos (PD-05).
+
+**Limitaciones conocidas:**
+- La interfaz es la de la demo, no la de los bocetos de Figma (ver [DisenoInterfaz.md](DisenoInterfaz.md)).
+- No se ha medido la carga sostenida.
+- Las pruebas en el navegador (Playwright) se hicieron aparte y no están en el repositorio.
+- En la demo pública, cualquier visitante puede cambiar datos, incluido ceder el rol de Ana. El reinicio diario lo deja todo como al principio.

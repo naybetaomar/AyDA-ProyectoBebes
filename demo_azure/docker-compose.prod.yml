@@ -12,6 +12,12 @@ services:
       DATABASE_URL: postgres://turbine:${POSTGRES_PASSWORD}@postgres:5432/turbine_billing
       DEMO_PUBLICA: "1"
       DEMO_REINICIO_DIARIO: ${DEMO_REINICIO_DIARIO:-04:00}
+      # Correo real con SendGrid (Q-05). Sin SENDGRID_API_KEY, los envíos se simulan.
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+      CORREO_DESTINO_DEMO: ${CORREO_DESTINO_DEMO:-}
+      CORREO_LIMITE_DIARIO: ${CORREO_LIMITE_DIARIO:-20}
+      SENDGRID_API_URL: ${SENDGRID_API_URL:-https://api.sendgrid.com}
 
   # Caddy: HTTPS automático (Let's Encrypt) delante de nginx. Es lo único que se abre a internet.
   caddy:

@@ -18,6 +18,7 @@ import {
   SIN_APLICAR_SQL, devolverExcedente
   , PENDIENTES_USUARIO_SQL, comprobarCambioRol, cederSuperadministracion, clientesDe, solicitarReasignacion, resolverReasignacion
 } from './dominio.js';
+import { canalCorreo } from './correo.js';
 import { cargarDatosBase } from './datos_base.js';
 import { cargarDatosDemo, crearClienteDemo, crearFacturaDemo } from './seed.js';
 
@@ -46,7 +47,12 @@ async function initializeDatabase() {
   const estado = (await pool.query(`SELECT to_regclass('public.usuario') AS usuario, to_regclass('public.devolucion') AS e3`)).rows[0];
   if (estado.e3) return;
   // Un esquema anterior (sin la tabla devolucion) se sustituye por el script actualizado: los datos son de demostración.
-  if (estado.usuario) fastify.log.warn('Esquema anterior de la demo detectado: se sustituye por el script actualizado (Entrega 3)');
+  // Si ya había una demo, se vuelve a cargar con sus datos de demostración (no solo los datos base).
+  if (estado.usuario) {
+    fastify.log.warn('Esquema anterior de la demo detectado: se sustituye por el script actualizado (Entrega 3) con sus datos de demostración');
+    await restablecerDemo(null);
+    return;
+  }
   await enTransaccion(pool, crearEsquema);
 }
 
@@ -111,7 +117,8 @@ fastify.setErrorHandler((error, request, reply) => {
 fastify.get('/api/health', async () => ({
   ok: true, service: 'turbine-billing', esquema: 'E3',
   // La interfaz lo usa para mostrar el aviso de demostración pública.
-  demo: { publica: process.env.DEMO_PUBLICA === '1', reinicioDiario: process.env.DEMO_REINICIO_DIARIO || null }
+  demo: { publica: process.env.DEMO_PUBLICA === '1', reinicioDiario: process.env.DEMO_REINICIO_DIARIO || null },
+  correo: canalCorreo().real ? 'sendgrid' : 'simulado'
 }));
 
 // ---------------------------------------------------------------- incidencias y comentarios (área 7)
@@ -955,8 +962,10 @@ fastify.post('/api/invoices/:id/send', async (request) => {
   await requireInvoiceAccess(request, id);
   return await enTransaccion(pool, async (db) => {
     const message = await enviarFactura(db, id, userId(request));
-    await audit(userId(request), 'SIMULAR_ENVIO', 'factura', null, { factura_id: id, mensaje_id: message.id, canal: message.canal }, db);
-    return { ok: true, estado: 'enviada', canal: message.canal };
+    const enviado = message.estado_entrega === 'ENVIADO';
+    await audit(userId(request), message.real ? (enviado ? 'ENVIAR_FACTURA' : 'ENVIO_FALLIDO') : 'SIMULAR_ENVIO', 'factura', null,
+      { factura_id: id, mensaje_id: message.id, canal: message.canal, real: message.real, id_externo: message.id_externo, motivo: message.motivo }, db);
+    return { ok: enviado, estado: enviado ? 'enviada' : 'fallo_envio', canal: message.canal, real: message.real, nota: message.nota, motivo: message.motivo };
   });
 });
 
