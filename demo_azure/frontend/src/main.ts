@@ -191,55 +191,23 @@ async function loadDashboard() {
     </div>
     <div class="panel-grid">
       <article class="panel"><div class="panel-head"><div><p class="eyebrow">Trabajo diario · ${alertCount} pendientes</p><h2>Bandeja de trabajo</h2></div></div>
-        <div class="workboard-list">${Object.entries(workboard.alerts||{}).map(([kind,items]:[string,any])=>items.map((item:JsonRecord)=>`<div><span><strong>${kind==='overdue'?'Factura vencida':kind==='failed'?'Fallo de envío':kind==='debt'?'Deuda sobre umbral':kind==='incidents'?'Incidencia abierta':kind==='stale'?'Revisión atrasada':'Solicitud pendiente'}</strong><small>${item.razon_social||item.numero_factura||item.descripcion||item.motivo||'Revisión requerida'}${item.numero_factura?' · '+item.numero_factura:''}</small></span><span class="status ${kind==='overdue'||kind==='failed'||kind==='debt'||kind==='stale'?'status-danger':'status-warning'}">${kind==='overdue'?'Vencida':kind==='failed'?'Error':kind==='debt'?'Umbral':kind==='incidents'?'Incidencia':kind==='stale'?'Atrasada':'Aprobación'}</span><button class="icon-action" data-work-tab="${kind==='incidents'?'incidents':kind==='approvals'||kind==='stale'?'approvals':'invoices'}">Abrir</button></div>`).join('')).join('')||'<p class="muted">Sin tareas pendientes.</p>'}</div>
+        <div class="workboard-list">${Object.entries(workboard.alerts||{}).map(([kind,items]:[string,any])=>items.map((item:JsonRecord)=>`<div><span><strong>${kind==='overdue'?'Factura vencida':kind==='failed'?'Fallo de envío':kind==='debt'?'Deuda sobre umbral':kind==='incidents'?'Incidencia abierta':kind==='stale'?'Revisión atrasada':'Solicitud pendiente'}</strong><small>${item.razon_social||item.numero_factura||item.descripcion||item.motivo||'Revisión requerida'}${item.numero_factura?' · '+item.numero_factura:''}</small></span><span class="status ${kind==='overdue'||kind==='failed'||kind==='debt'||kind==='stale'?'status-danger':kind==='incidents'?'status-warning':'status-review'}">${kind==='overdue'?'Vencida':kind==='failed'?'Error':kind==='debt'?'Umbral':kind==='incidents'?'Incidencia':kind==='stale'?'Atrasada':'Aprobación'}</span><button class="icon-action" data-work-tab="${kind==='incidents'?'incidents':kind==='approvals'||kind==='stale'?'approvals':'invoices'}">Abrir</button></div>`).join('')).join('')||'<p class="muted">Sin tareas pendientes.</p>'}</div>
       </article>
-      <article class="panel"><div class="panel-head"><div><p class="eyebrow">Planificador</p><h2>Estado de tareas</h2></div></div>
-        <div class="task-list"><div><span>Última generación recurrente</span><strong>${recurring?new Date(recurring.fecha).toLocaleString('es-ES'):'Pendiente'}</strong></div><div><span>Último backup</span><strong>${backup?new Date(backup.fecha).toLocaleString('es-ES'):'Pendiente'}</strong></div></div><div class="planner-history">${recentProcesses.map((process:JsonRecord)=>`<div><span><strong>${process.tipo}</strong><small>${process.mensaje||''}</small></span><time>${new Date(process.fecha).toLocaleString('es-ES')}</time></div>`).join('')||'<p class="muted">Sin ejecuciones registradas.</p>'}</div>
-        ${role==='administrador'||role==='superadministrador'?`<div class="planner-actions"><button class="secondary" data-planner="generacion_recurrente">Generar recurrentes</button><button class="secondary" data-planner="emisiones_programadas">Emitir programadas</button><button class="secondary" data-planner="recordatorios">Enviar recordatorios</button><button class="secondary" data-planner="acciones_masivas">Simular acción masiva</button><button class="secondary" data-planner="revision_vencimientos">Actualizar vencimientos</button><button class="secondary" data-planner="caducidad_delegaciones">Caducar delegaciones</button><button class="secondary" data-planner="campana_anual">Campaña anual</button>${role==='superadministrador'?'<button class="secondary" data-planner="backup">Simular backup</button><button class="danger secondary" data-planner="restaurar_backup">Simular restauración</button>':''}</div>`:''}
-      </article>
-      ${role!=='operativo'?`<article class="panel"><div class="panel-head"><div><p class="eyebrow">Demostración</p><h2>Datos ficticios</h2></div><div class="section-actions"><button class="secondary" id="downloadCsv">Descargar CSV</button><button id="importCsv">Importar CSV</button></div></div>
-        <p class="muted">Carga 30 clientes con facturas pagadas, vencidas, parciales, borradores y pendientes de aprobación.</p>
-        <button class="secondary" id="resetDemo">Restaurar datos base</button></article>`:''}
-      <article class="panel"><div class="panel-head"><div><p class="eyebrow">Informes · ${report.rows.length} facturas</p><h2>Facturación y cobros</h2></div><div class="section-actions"><button id="exportReport" class="secondary">Exportar CSV</button><button id="exportReportPdf" class="secondary">PDF</button></div></div>
+      <details class="panel fold-panel"><summary><span><p class="eyebrow">Informes · ${report.rows.length} facturas</p><h2>Facturación y cobros</h2><small>Facturado ${money(report.summary.facturado)} · Cobrado ${money(report.summary.cobrado)}</small></span></summary><div class="section-actions fold-actions"><button id="exportReport" class="secondary">Exportar CSV</button><button id="exportReportPdf" class="secondary">PDF</button></div>
         <form id="reportFilter" class="form-grid"><label>Desde<input id="reportFrom" type="date" value="${monthStart}"></label><label>Hasta<input id="reportTo" type="date" value="${todayValue}"></label><div class="form-actions"><button type="submit">Aplicar filtros</button></div></form>
         <p class="muted">Total facturado ${money(report.summary.facturado)} · Cobrado ${money(report.summary.cobrado)} · Incidencias de envío ${report.summary.fallidas}</p>
         <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Fecha</th><th>Factura</th><th>Cliente</th><th>Estado</th><th>Total</th></tr></thead><tbody id="reportRows">${report.rows.slice(0,20).map((row:JsonRecord)=>`<tr><td data-label="Fecha">${row.fecha_emision||'-'}</td><td data-label="Factura">${row.numero_factura||'Borrador'}</td><td data-label="Cliente">${row.razon_social}</td><td data-label="Estado">${row.estado_cobro||row.estado_documental}</td><td data-label="Total">${money(row.total,row.moneda)}</td></tr>`).join('')||'<tr><td colspan="5">No hay datos para el periodo.</td></tr>'}</tbody></table></div>
-      </article>
-      ${role!=='operativo'?`<article class="panel"><div class="panel-head"><div><p class="eyebrow">Objetivos mensuales</p><h2>Facturación y cobro</h2></div></div><p>Facturado ${money(goals.totals.facturado)} · Objetivo ${money(goal?.importe_objetivo_facturado)} · Cobrado ${money(goals.totals.cobrado)} · Objetivo ${money(goal?.importe_objetivo_cobrado)}</p><form id="goalForm" class="form-grid"><label>Objetivo facturado<input name="billed" type="number" min="0" step="0.01" value="${goal?.importe_objetivo_facturado||0}" required></label><label>Objetivo cobrado<input name="collected" type="number" min="0" step="0.01" value="${goal?.importe_objetivo_cobrado||0}" required></label><div class="form-actions"><button type="submit">Guardar objetivos</button></div></form></article>
-      <article class="panel"><div class="panel-head"><div><p class="eyebrow">Gestoría</p><h2>Paquetes contables</h2></div></div><form id="packageForm" class="form-grid"><label>Desde<input name="from" type="date" value="${monthStart}" required></label><label>Hasta<input name="to" type="date" value="${todayValue}" required></label><div class="form-actions"><button type="submit">Generar CSV del periodo</button></div></form><div class="assignment-list">${packages.map((item:JsonRecord)=>`<div><span>${item.periodo_inicio} a ${item.periodo_fin}<small>Versión ${item.version} · ${item.numero_facturas} facturas · ${money(item.total_facturado)}</small></span><a class="button-link" href="/api/accounting-packages/${item.id}.csv">Descargar CSV</a></div>`).join('')||'<p class="muted">Todavía no hay paquetes.</p>'}</div></article>`:''}
-      ${efficiency?`<article class="panel"><div class="panel-head"><div><p class="eyebrow">Superadministración</p><h2>Eficiencia operativa</h2></div></div><div class="task-list"><div><span>Tareas completadas / total</span><strong>${efficiency.processes.completadas} / ${efficiency.processes.total}</strong></div><div><span>Tareas fallidas</span><strong>${efficiency.processes.fallidas}</strong></div><div><span>Facturas emitidas</span><strong>${efficiency.invoices.emitidas}</strong></div><div><span>Envíos fallidos</span><strong>${efficiency.invoices.envios_fallidos}</strong></div><div><span>Deuda vencida</span><strong>${money(efficiency.invoices.deuda_vencida)}</strong></div><div><span>Incidencias abiertas</span><strong>${efficiency.incidents.abiertas}</strong></div></div></article>`:''}
+      </details>
+      ${role!=='operativo'?`<article class="panel"><div class="panel-head"><div><p class="eyebrow">Objetivos del mes</p><h2>Facturación y cobro</h2></div></div>${[['Facturado',goals.totals.facturado,goal?.importe_objetivo_facturado],['Cobrado',goals.totals.cobrado,goal?.importe_objetivo_cobrado]].map(([label,value,target])=>{const pct=Number(target)>0?Math.min(100,Math.round(Number(value)/Number(target)*100)):0;return `<div class="goal-row"><div><span>${label}</span><span><strong>${pct} %</strong> de ${money(target)}</span></div><div class="goal-bar" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div></div>`}).join('')}<details class="goal-edit"><summary>Cambiar objetivos</summary><form id="goalForm" class="form-grid"><label>Objetivo facturado<input name="billed" type="number" min="0" step="0.01" value="${goal?.importe_objetivo_facturado||0}" required></label><label>Objetivo cobrado<input name="collected" type="number" min="0" step="0.01" value="${goal?.importe_objetivo_cobrado||0}" required></label><div class="form-actions"><button type="submit">Guardar objetivos</button></div></form></details></article>
+      <details class="panel fold-panel"><summary><span><p class="eyebrow">Gestoría</p><h2>Paquetes contables</h2><small>${packages.length} paquete${packages.length===1?'':'s'} generado${packages.length===1?'':'s'}</small></span></summary><form id="packageForm" class="form-grid"><label>Desde<input name="from" type="date" value="${monthStart}" required></label><label>Hasta<input name="to" type="date" value="${todayValue}" required></label><div class="form-actions"><button type="submit">Generar CSV del periodo</button></div></form><div class="assignment-list">${packages.map((item:JsonRecord)=>`<div><span>${item.periodo_inicio} a ${item.periodo_fin}<small>Versión ${item.version} · ${item.numero_facturas} facturas · ${money(item.total_facturado)}</small></span><a class="button-link" href="/api/accounting-packages/${item.id}.csv">Descargar CSV</a></div>`).join('')||'<p class="muted">Todavía no hay paquetes.</p>'}</div></details>`:''}
+      ${efficiency?`<details class="panel fold-panel"><summary><span><p class="eyebrow">Superadministración</p><h2>Eficiencia operativa</h2><small>${efficiency.processes.fallidas} tareas fallidas · ${efficiency.incidents.abiertas} incidencias abiertas</small></span></summary><div class="task-list"><div><span>Tareas completadas / total</span><strong>${efficiency.processes.completadas} / ${efficiency.processes.total}</strong></div><div><span>Tareas fallidas</span><strong>${efficiency.processes.fallidas}</strong></div><div><span>Facturas emitidas</span><strong>${efficiency.invoices.emitidas}</strong></div><div><span>Envíos fallidos</span><strong>${efficiency.invoices.envios_fallidos}</strong></div><div><span>Deuda vencida</span><strong>${money(efficiency.invoices.deuda_vencida)}</strong></div><div><span>Incidencias abiertas</span><strong>${efficiency.incidents.abiertas}</strong></div></div></details>`:''}
     </div>`;
-  document.querySelectorAll('[data-planner]').forEach(button=>button.addEventListener('click',async()=>{
-    const task=button.getAttribute('data-planner');
-    let body:JsonRecord={};
-    if(task==='acciones_masivas'){
-      const values=await showFormDialog('Simular acción masiva',[{name:'action',label:'Acción',value:'Revisar clientes y facturas',required:true},{name:'count',label:'Número de registros',type:'number',value:'25',min:'1',required:true}],'Registrar simulación');
-      if(!values)return;const count=Number(values.count);if(!Number.isInteger(count)||count<1){toast('Indique un número de registros válido');return}body={action:values.action.trim(),count};
-    }
-    try{const result=await api(`/api/planner/${task}/run`,{method:'POST',body:JSON.stringify(body)}) as JsonRecord;toast(result.procesos?.[0]?.mensaje||'Tarea del Planificador completada');await refreshAll()}catch(error){toast((error as Error).message)}
-  }));
   document.querySelectorAll('[data-work-tab]').forEach(button=>button.addEventListener('click',()=>activateTab(button.getAttribute('data-work-tab')||'dashboard')));
   document.querySelector('#reportFilter')?.addEventListener('submit',async event=>{event.preventDefault();try{const from=(document.querySelector('#reportFrom') as HTMLInputElement).value,to=(document.querySelector('#reportTo') as HTMLInputElement).value;const filtered=await api(`/api/reports?from=${from}&to=${to}`) as JsonRecord;const tbody=document.querySelector('#reportRows');if(tbody)tbody.innerHTML=filtered.rows.map((row:JsonRecord)=>`<tr><td data-label="Fecha">${row.fecha_emision||'-'}</td><td data-label="Factura">${row.numero_factura||'Borrador'}</td><td data-label="Cliente">${row.razon_social}</td><td data-label="Estado">${row.estado_cobro||row.estado_documental}</td><td data-label="Total">${money(row.total,row.moneda)}</td></tr>`).join('')||'<tr><td colspan="5">No hay datos para el periodo.</td></tr>';toast(`Informe: ${filtered.rows.length} facturas`)}catch(error){toast((error as Error).message)}});
   document.querySelector('#exportReport')?.addEventListener('click',()=>{const from=(document.querySelector('#reportFrom') as HTMLInputElement).value,to=(document.querySelector('#reportTo') as HTMLInputElement).value;openAuthenticated(`/api/reports/export.csv?from=${from}&to=${to}`)});
   document.querySelector('#exportReportPdf')?.addEventListener('click',()=>{const from=(document.querySelector('#reportFrom') as HTMLInputElement).value,to=(document.querySelector('#reportTo') as HTMLInputElement).value;openAuthenticated(`/api/reports/export.pdf?from=${from}&to=${to}`)});
   document.querySelector('#goalForm')?.addEventListener('submit',async event=>{event.preventDefault();const form=new FormData(event.target as HTMLFormElement);try{await api('/api/goals',{method:'PUT',body:JSON.stringify({type:'mensual',period:todayValue.slice(0,7),billed:Number(form.get('billed')),collected:Number(form.get('collected'))})});toast('Objetivos guardados');await loadDashboard()}catch(error){toast((error as Error).message)}});
   document.querySelector('#packageForm')?.addEventListener('submit',async event=>{event.preventDefault();const form=new FormData(event.target as HTMLFormElement);try{const item=await api('/api/accounting-packages',{method:'POST',body:JSON.stringify({from:form.get('from'),to:form.get('to')})}) as JsonRecord;toast(`Paquete CSV v${item.version} generado`);openAuthenticated(`/api/accounting-packages/${item.id}.csv`);await loadDashboard()}catch(error){toast((error as Error).message)}});
-  const resetButton = document.querySelector('#resetDemo') as HTMLButtonElement | null;
-  if (resetButton) resetButton.hidden = false;
-  document.querySelector('#downloadCsv')?.addEventListener('click',()=>openAuthenticated('/api/demo/emulation-csv'));
-  document.querySelector('#importCsv')?.addEventListener('click', async () => {
-    try {
-      const preview=await api('/api/demo/csv-preview') as JsonRecord;
-      if(!await showConfirmDialog('Importar CSV demo',`Se cargarán ${preview.total} clientes ficticios. ¿Continuar?`,'Importar'))return;
-      const result=await api('/api/demo/import-csv',{method:'POST',body:'{}'}) as JsonRecord;
-      toast(`CSV: ${result.created} clientes, ${result.invoicesCreated} facturas, ${result.duplicated} duplicados`);
-      await refreshAll();
-    } catch(error){toast((error as Error).message)}
-  });
-  document.querySelector('#resetDemo')?.addEventListener('click', async () => {
-    try { await api('/api/demo/reset',{method:'POST',body:'{}'}); storeToken(''); showLoginModal('Datos de demostración restaurados. Las sesiones se han cerrado: vuelve a iniciar sesión.'); }
-    catch (error) { toast((error as Error).message); }
-  });
 }
 
 const CLIENT_GROUPS=[
@@ -727,6 +695,52 @@ async function loadMessages() {
     ${messages.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Factura</th><th>Cliente</th><th>Canal</th><th>Destinatario</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>${messages.map(m=>`<tr><td data-label="Factura">${m.numero_factura||'-'}</td><td data-label="Cliente">${m.razon_social||'-'}</td><td data-label="Canal">${m.canal||m.canal_preferido||'email'}</td><td data-label="Destinatario">${m.contacto_nombre||m.contacto_email||'-'}</td><td data-label="Estado"><span class="status ${statusTone(m.estado_entrega)}">${m.estado_entrega}</span></td><td data-label="Fecha">${new Date(m.fecha).toLocaleString('es-ES')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay envíos registrados.</div>'}`;
 }
 
+// Herramientas de demostración (Planificador y datos ficticios): en Configuración, como en los bocetos v2,
+// para que el Dashboard quede para el trabajo diario.
+async function renderDemoTools() {
+  const slot=document.querySelector('#demoToolsSlot'); if(!slot) return;
+  const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
+  const data=await api('/api/dashboard') as JsonRecord;
+  const recurring=data.procesos?.find((process:JsonRecord)=>process.tipo==='facturacion_recurrente');
+  const backup=data.procesos?.find((process:JsonRecord)=>process.tipo==='copia_seguridad'||process.tipo==='carga_datos_demo');
+  const recentProcesses=(data.procesos||[]).slice(0,8);
+  slot.innerHTML=`<div class="section-head"><div><p class="eyebrow">Solo superadministración</p><h2>Herramientas de demostración</h2></div></div>
+    <div class="panel-grid">
+      <article class="panel"><div class="panel-head"><div><p class="eyebrow">Planificador</p><h2>Estado de tareas</h2></div></div>
+        <div class="task-list"><div><span>Última generación recurrente</span><strong>${recurring?new Date(recurring.fecha).toLocaleString('es-ES'):'Pendiente'}</strong></div><div><span>Último backup</span><strong>${backup?new Date(backup.fecha).toLocaleString('es-ES'):'Pendiente'}</strong></div></div><div class="planner-history">${recentProcesses.map((process:JsonRecord)=>`<div><span><strong>${process.tipo}</strong><small>${process.mensaje||''}</small></span><time>${new Date(process.fecha).toLocaleString('es-ES')}</time></div>`).join('')||'<p class="muted">Sin ejecuciones registradas.</p>'}</div>
+        ${true?`<div class="planner-actions"><button class="secondary" data-planner="generacion_recurrente">Generar recurrentes</button><button class="secondary" data-planner="emisiones_programadas">Emitir programadas</button><button class="secondary" data-planner="recordatorios">Enviar recordatorios</button><button class="secondary" data-planner="acciones_masivas">Simular acción masiva</button><button class="secondary" data-planner="revision_vencimientos">Actualizar vencimientos</button><button class="secondary" data-planner="caducidad_delegaciones">Caducar delegaciones</button><button class="secondary" data-planner="campana_anual">Campaña anual</button>${role==='superadministrador'?'<button class="secondary" data-planner="backup">Simular backup</button><button class="danger secondary" data-planner="restaurar_backup">Simular restauración</button>':''}</div>`:''}
+      </article>
+      ${role!=='operativo'?`<article class="panel"><div class="panel-head"><div><p class="eyebrow">Demostración</p><h2>Datos ficticios</h2></div><div class="section-actions"><button class="secondary" id="downloadCsv">Descargar CSV</button><button id="importCsv">Importar CSV</button></div></div>
+        <p class="muted">Carga 30 clientes con facturas pagadas, vencidas, parciales, borradores y pendientes de aprobación.</p>
+        <button class="secondary" id="resetDemo">Restaurar datos base</button></article>`:''}
+    </div>`;
+  document.querySelectorAll('[data-planner]').forEach(button=>button.addEventListener('click',async()=>{
+    const task=button.getAttribute('data-planner');
+    let body:JsonRecord={};
+    if(task==='acciones_masivas'){
+      const values=await showFormDialog('Simular acción masiva',[{name:'action',label:'Acción',value:'Revisar clientes y facturas',required:true},{name:'count',label:'Número de registros',type:'number',value:'25',min:'1',required:true}],'Registrar simulación');
+      if(!values)return;const count=Number(values.count);if(!Number.isInteger(count)||count<1){toast('Indique un número de registros válido');return}body={action:values.action.trim(),count};
+    }
+    try{const result=await api(`/api/planner/${task}/run`,{method:'POST',body:JSON.stringify(body)}) as JsonRecord;toast(result.procesos?.[0]?.mensaje||'Tarea del Planificador completada');await refreshAll()}catch(error){toast((error as Error).message)}
+  }));
+  const resetButton = document.querySelector('#resetDemo') as HTMLButtonElement | null;
+  if (resetButton) resetButton.hidden = false;
+  document.querySelector('#downloadCsv')?.addEventListener('click',()=>openAuthenticated('/api/demo/emulation-csv'));
+  document.querySelector('#importCsv')?.addEventListener('click', async () => {
+    try {
+      const preview=await api('/api/demo/csv-preview') as JsonRecord;
+      if(!await showConfirmDialog('Importar CSV demo',`Se cargarán ${preview.total} clientes ficticios. ¿Continuar?`,'Importar'))return;
+      const result=await api('/api/demo/import-csv',{method:'POST',body:'{}'}) as JsonRecord;
+      toast(`CSV: ${result.created} clientes, ${result.invoicesCreated} facturas, ${result.duplicated} duplicados`);
+      await refreshAll();
+    } catch(error){toast((error as Error).message)}
+  });
+  document.querySelector('#resetDemo')?.addEventListener('click', async () => {
+    try { await api('/api/demo/reset',{method:'POST',body:'{}'}); storeToken(''); showLoginModal('Datos de demostración restaurados. Las sesiones se han cerrado: vuelve a iniciar sesión.'); }
+    catch (error) { toast((error as Error).message); }
+  });
+}
+
 async function loadConfig() {
   const [config,audit,series,periods,alertRows]=await Promise.all([api('/api/config'),api('/api/audit'),api('/api/series'),api('/api/accounting-periods'),api('/api/alert-config')]) as [JsonRecord[],JsonRecord[],JsonRecord[],JsonRecord[],JsonRecord[]];
   const alerts=Object.fromEntries(alertRows.map(row=>[row.clave,Number(row.valor)]));
@@ -777,6 +791,11 @@ async function loadConfig() {
   document.querySelector('#closePeriod')?.addEventListener('click',async()=>{try{await api(`/api/accounting-periods/${year}/${month}/close`,{method:'POST',body:'{}'});toast('Periodo cerrado');await loadConfig()}catch(error){toast((error as Error).message)}});
   document.querySelectorAll('[data-reopen-period]').forEach(button=>button.addEventListener('click',async()=>{const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;if(role!=='superadministrador'){toast('Solo Superadministrador puede reabrir');return}const values=await showFormDialog('Reabrir periodo',[{name:'reason',label:'Motivo obligatorio',type:'textarea',value:'Corrección contable',required:true}],'Reabrir', 'La acción quedará registrada en auditoría.');if(!values?.reason.trim())return;try{await api(`/api/accounting-periods/${button.getAttribute('data-reopen-period')}/reopen`,{method:'POST',body:JSON.stringify({reason:values.reason.trim()})});toast('Periodo reabierto');await loadConfig()}catch(error){toast((error as Error).message)}}));
   document.querySelector('#seriesForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);if(!ordinary.id)return;try{await api(`/api/series/${ordinary.id}`,{method:'PUT',body:JSON.stringify({prefijo:data.get('prefijo'),siguiente_numero:Number(data.get('siguiente_numero')),activa:data.get('activa')==='on'})});toast('Serie actualizada');await loadConfig()}catch(e){toast((e as Error).message)}});
+  // Las herramientas de demostración van antes de la auditoría, que es larga.
+  const auditPanel=document.querySelector('#config .audit-panel');
+  if(auditPanel) auditPanel.insertAdjacentHTML('beforebegin','<div id="demoToolsSlot" class="demo-tools"></div>');
+  else document.querySelector('#config')!.insertAdjacentHTML('beforeend','<div id="demoToolsSlot" class="demo-tools"></div>');
+  await renderDemoTools();
 }
 
 // Abrir desde la búsqueda: se cargan los datos completos, como si se abriera desde su pantalla.

@@ -103,9 +103,10 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Búsquedas guardadas | Filtros guardados por el usuario | Aplica el filtro en UI-03 o UI-06 | — |
 | Bandeja de trabajo | Tareas, avisos y alertas, por prioridad | Abre el elemento (UI-08, UI-11, UI-04); marcar como leído o resuelto | Contador de pendientes; desaparece al resolverse |
 | Indicadores del mes | Facturado, cobrado, pendiente, vencido | — | Cada cifra indica de dónde sale |
-| Objetivos | Objetivo mensual y avance | — | Barra de progreso con texto |
+| Objetivos | Objetivo mensual y avance de lo facturado y lo cobrado | «Cambiar objetivos» despliega el formulario | Barra de progreso con el porcentaje en texto |
 | Últimas facturas | Fecha, número, cliente, estado, total | Abre UI-08 | Estado como etiqueta con texto |
 | Exportar | — | Descarga las cifras en CSV o PDF | Aviso al terminar la descarga |
+| Paneles secundarios plegables | Informes de facturación y cobro, paquetes contables y eficiencia operativa | Empiezan plegados; la cabecera resume el dato principal y se despliegan al pulsarla | Las herramientas de demostración no están aquí, sino en UI-14 |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
 |---|---|---|
