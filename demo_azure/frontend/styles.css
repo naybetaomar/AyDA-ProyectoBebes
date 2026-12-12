@@ -534,3 +534,4 @@ table td,table th{vertical-align:middle}
 @media(min-width:651px){.invoice-group table th,.invoice-group table td{white-space:nowrap}}
 @media(max-width:1200px){.topbar .global-search{width:220px}.identity-chip{padding-right:6px}.identity-chip span:last-child{display:none!important}}
 @media(max-width:900px) and (min-width:761px){.topbar #identityButton{display:none!important}.topbar-tools{flex:1;justify-content:flex-end}.topbar .global-search{flex:1;width:auto;max-width:360px}}
+@media(max-width:760px){.topbar .global-search{width:100%!important;max-width:none!important}}

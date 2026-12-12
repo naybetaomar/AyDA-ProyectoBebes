@@ -123,7 +123,8 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
-| Tabla de clientes | Empresa (país y moneda), NIF, contacto, estado, saldo pendiente; ordenada por saldo | Pulsar una fila abre UI-04 | Estado como etiqueta con texto |
+| Grupos por situación **(pendiente en el boceto)** | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
+| Tabla de clientes (dentro de cada grupo) | Empresa (país y moneda), NIF, contacto, estado, saldo pendiente | Pulsar una fila abre UI-04 | Estado como etiqueta con texto |
 | Filtros | Estado, país, responsable, con saldo | Filtra la tabla; los filtros activos se ven como etiquetas que se pueden quitar **(pendiente en el boceto)** | — |
 | Nuevo cliente | País, NIF, moneda, razón social, dirección, contacto | Abre el formulario de alta (CU-01) | Errores por campo; aviso de posible duplicado (A-10); resumen de lo que falta para facturar |
 | Selección de filas + Reasignar **(pendiente en el boceto)** | Clientes elegidos | Abre UI-19 | — |
@@ -424,7 +425,8 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
-| Tabla | Empresa, NIF, contacto, estado, saldo pendiente; los delegados, señalados | Abre UI-04 | — |
+| Grupos por situación **(pendiente en el boceto)**, los mismos que en UI-03 | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
+| Tabla (dentro de cada grupo) | Empresa, NIF, contacto, estado, saldo pendiente; los delegados, señalados | Abre UI-04 | — |
 | Nuevo cliente | Igual que en UI-03 | Alta (CU-01); queda asignado a él | Igual que en UI-03 |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
@@ -569,7 +571,7 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 
 **Revisión informal con personas ajenas al proyecto.** Se enseñaron los bocetos a varias personas ajenas al proyecto. Señalaron que el listado de facturas sobrecarga visualmente porque muestra todas a la vez, y sugirieron poder plegarlas y filtrarlas, además de un índice para saltar entre secciones. Decisiones del equipo:
 
-- **Agrupar las facturas en grupos plegables** (decisión revisada el 12/12/2026 sobre la versión 2 de los bocetos). Se agrupan **por estado**, no por mes, porque así lo que hay que atender queda a la vista. Los grupos son Borradores, Pendientes, Cobro parcial, Vencidas, En disputa, Pagadas y Cerradas sin cobro. Las facturas en disputa van aparte porque tienen los recordatorios parados y necesitan resolverse. Las de baja contable o rectificadas a cero ya no se cobran. «Pendientes» empieza abierto. Cada cabecera muestra el total real del grupo y cada grupo carga más filas por su cuenta, sin paginación general. En Clientes queda por decidir si se aplica el mismo criterio.
+- **Agrupar las facturas en grupos plegables** (decisión revisada el 12/12/2026 sobre la versión 2 de los bocetos). Se agrupan **por estado**, no por mes, porque así lo que hay que atender queda a la vista. Los grupos son Borradores, Pendientes, Cobro parcial, Vencidas, En disputa, Pagadas y Cerradas sin cobro. Las facturas en disputa van aparte porque tienen los recordatorios parados y necesitan resolverse. Las de baja contable o rectificadas a cero ya no se cobran. «Pendientes» empieza abierto. Cada cabecera muestra el total real del grupo y cada grupo carga más filas por su cuenta, sin paginación general. Clientes (UI-03) y Mi cartera (UI-16) siguen el mismo criterio, agrupando por situación: Con deuda (abierto), Al corriente, Pausados, Pendientes de activación y De baja. Un cliente con deuda va siempre a «Con deuda», porque es lo que hay que reclamar.
 - **Filtros:** las pestañas se sustituyen por «Todas» y dos desplegables, «Documento» y «Cobro». Un botón «Filtros» añade cliente, fechas, importe, estado de envío y responsable, y los filtros activos se muestran como etiquetas que se pueden quitar.
 - **Ficha del cliente en el móvil con secciones plegables** (datos de facturación, relación comercial, facturas y acciones). La pantalla pasa de unos 1.650 a unos 1.000 px de alto. «Solicitar baja» sigue visible al final, porque es una acción que se usa, y pide confirmación (CU-12).
 - **Índice de secciones en las pantallas largas:** la ficha del cliente, el detalle de la factura y el panel en el móvil. En los listados no hace falta: las pestañas ya cumplen esa función.

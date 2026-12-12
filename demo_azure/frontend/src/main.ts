@@ -242,6 +242,14 @@ async function loadDashboard() {
   });
 }
 
+const CLIENT_GROUPS=[
+  {id:'deuda',label:'Con deuda',color:'#c62828'},{id:'corriente',label:'Al corriente',color:'#1f8a4c'},
+  {id:'pausados',label:'Pausados',color:'#d98a00'},{id:'activacion',label:'Pendientes de activación',color:'#2f7de1'},
+  {id:'baja',label:'De baja',color:'#5b6b82'}
+];
+const clientGroupsOpen=new Set<string>(['deuda']);
+const clientGroupLimit:Record<string,number>={};
+
 async function loadClients() {
   const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
   const requests=[api('/api/clients') as Promise<JsonRecord[]>];
@@ -253,10 +261,26 @@ async function loadClients() {
   const users=(results[1]||[]) as JsonRecord[];
   const assignments=(results[2]||[]) as JsonRecord[];
   const delegations=(results[3]||[]) as JsonRecord[];
+  // Clientes agrupados por situación en grupos plegables (12/12/2026): primero los que tienen deuda, que es lo que hay que atender.
+  const clientRow=(c:JsonRecord)=>`<tr data-client-id="${c.id}" class="clickable-row"><td data-label="Empresa"><strong>${c.razon_social}</strong><small>${c.pais} · ${c.moneda}</small></td><td data-label="NIF">${c.identificador_fiscal}</td><td data-label="Contacto">${c.contacto_nombre||'Sin contacto'}<small>${c.contacto_email||''}</small></td><td data-label="Estado"><span class="status ${statusTone(c.estado_cliente)}">${c.estado_cliente}</span></td><td data-label="Saldo pendiente" class="${Number(c.saldo_pendiente)>0?'text-danger':''}">${money(c.saldo_pendiente,c.moneda)}</td></tr>`;
+  const clientGroupOf=(c:JsonRecord)=>{
+    if(Number(c.saldo_pendiente)>0) return 'deuda';
+    const estado=String(c.estado_cliente||'');
+    if(estado.startsWith('baja')) return 'baja';
+    if(estado==='pausado') return 'pausados';
+    if(estado==='pendiente_activacion'||estado==='sin_relacion') return 'activacion';
+    return 'corriente';
+  };
+  const clientGroupsHtml=CLIENT_GROUPS.map(g=>{
+    const items=clients.filter(c=>clientGroupOf(c)===g.id), open=clientGroupsOpen.has(g.id)&&items.length>0, shown=clientGroupLimit[g.id]||10;
+    return `<section class="invoice-group${open?' open':''}"><button type="button" class="invoice-group-head" data-toggle-cgroup="${g.id}" aria-expanded="${open}" ${items.length?'':'disabled'}><span class="group-dot" style="background:${g.color}"></span><strong>${g.label}</strong><span class="group-count">${items.length}</span><span class="group-chevron" aria-hidden="true">${open?'▴':'▾'}</span></button>
+      ${open?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Saldo pendiente</th></tr></thead><tbody>${items.slice(0,shown).map(clientRow).join('')}</tbody></table></div>${items.length>shown?`<button type="button" class="link-button" data-more-cgroup="${g.id}">Ver más (${items.length-shown} más)</button>`:''}`:''}</section>`;
+  }).join('');
   document.querySelector('#clients')!.innerHTML = `
     <div class="section-head"><div><p class="eyebrow">Cartera</p><h2>Clientes</h2></div><div class="section-actions">${role==='administrador'||role==='superadministrador'?'<button class="secondary" id="manageDelegations">Delegaciones</button>':''}<button id="newClient">Nuevo cliente</button></div></div>
-    <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Saldo pendiente</th></tr></thead>
-    <tbody>${clients.map(c=>`<tr data-client-id="${c.id}" class="clickable-row"><td data-label="Empresa"><strong>${c.razon_social}</strong><small>${c.pais} · ${c.moneda}</small></td><td data-label="NIF">${c.identificador_fiscal}</td><td data-label="Contacto">${c.contacto_nombre||'Sin contacto'}<small>${c.contacto_email||''}</small></td><td data-label="Estado"><span class="status ${statusTone(c.estado_cliente)}">${c.estado_cliente}</span></td><td data-label="Saldo pendiente" class="${Number(c.saldo_pendiente)>0?'text-danger':''}">${money(c.saldo_pendiente,c.moneda)}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="panel invoice-groups"><div class="panel-head"><h2>${role==='operativo'?'Mi cartera':'Clientes'} por situación</h2><small>${clients.length} clientes</small></div>${clients.length?clientGroupsHtml:'<div class="empty">Aún no tienes clientes asignados.</div>'}</div>`;
+  document.querySelectorAll('[data-toggle-cgroup]').forEach(el=>el.addEventListener('click',()=>{const id=String(el.getAttribute('data-toggle-cgroup'));if(clientGroupsOpen.has(id))clientGroupsOpen.delete(id);else clientGroupsOpen.add(id);loadClients()}));
+  document.querySelectorAll('[data-more-cgroup]').forEach(el=>el.addEventListener('click',()=>{const id=String(el.getAttribute('data-more-cgroup'));clientGroupLimit[id]=(clientGroupLimit[id]||10)+10;loadClients()}));
   document.querySelector('#newClient')?.addEventListener('click', showClientModal);
   document.querySelector('#manageDelegations')?.addEventListener('click',()=>showDelegationModal(users,delegations));
   document.querySelectorAll('[data-client-id]').forEach(row=>row.addEventListener('click',()=>{
