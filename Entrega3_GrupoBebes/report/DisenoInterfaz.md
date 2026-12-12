@@ -195,16 +195,17 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
-| Pestañas por estado | Todas, borradores, pendientes, vencidas, pagadas | Filtro rápido | Contador en cada pestaña |
-| Grupos por mes **(pendiente en el boceto)** | Mes de emisión: nº de facturas, importe y vencidas; grupo «Sin emitir» | Plegar / desplegar; el mes actual empieza abierto | — |
-| Filtros **(pendiente en el boceto)** | Cliente, fechas, importe, estado de envío, en disputa, responsable | Filtra; etiquetas que se pueden quitar | — |
-| Tabla | Número, cliente, emisión, estado documental, estado de cobro, total; avisos «cobro excesivo» y «en disputa» | Abre UI-08 | Estados como etiquetas con texto |
+| «Todas» y desplegables «Documento» y «Cobro» | Estado documental y estado de cobro | Filtro rápido | Contador total |
+| Grupos por estado | Borradores · **Pendientes** · Cobro parcial · Vencidas · En disputa · Pagadas · Cerradas sin cobro (baja contable o rectificada a cero) | Plegar / desplegar; «Pendientes» empieza abierto; «Ver más» dentro de cada grupo en lugar de una paginación general | Cada cabecera muestra el **total real** del grupo, no el de la página. Punto de color y nombre del grupo. Pendiente en el boceto: los grupos «En disputa» y «Cerradas sin cobro», el total real, «Ver más» y «Pendientes» abierto |
+| Filtros adicionales **(pendiente en el boceto)** | Cliente, fechas, importe, estado de envío, responsable | Filtra; etiquetas que se pueden quitar | — |
+| Tabla de cada grupo | Número, cliente, emisión, estado documental, estado de cobro, total; aviso «cobro excesivo» | Abre UI-08 | Cada estado en su columna (en el boceto, «En aprobación» aparece en la columna de cobro: hay que corregirlo) |
 | Nueva factura | — | Abre UI-07 | — |
 | Exportar | Filtro actual | Descarga CSV o PDF | Aviso al terminar |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
 |---|---|---|
-| Éxito | Lista filtrada | — |
+| Éxito | Lista filtrada y agrupada | — |
+| Grupo vacío | El grupo aparece con «0» y no se puede desplegar | UI-06 |
 | Sin resultados | «No hay facturas con estos filtros» y botón para quitarlos | UI-06 |
 
 ### UI-07 — Nueva factura (panel lateral)
@@ -511,7 +512,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Prevención de errores | Las acciones delicadas están separadas («Zona de riesgo», «Más acciones») y piden confirmación; ceder el rol pide una segunda confirmación con el resumen; cambiar de cuenta pide la contraseña | UI-04, UI-08, UI-18, UI-15 |
 | Prevención de errores | Las opciones imposibles no se ofrecen: la devolución no deja elegir otra cuenta, las acciones no permitidas en el estado de la factura no aparecen y el menú solo muestra lo que el rol puede usar | UI-17, UI-08, menú |
 | Prevención de errores | Los bloqueos explican qué falta: un cambio de rol bloqueado dice cuántas tareas, incidencias y clientes tiene la persona y ofrece reasignar su cartera | UI-10, UI-19 |
-| Eficiencia y simplicidad | Pestañas por estado como filtro rápido; facturas y clientes agrupados por mes en grupos plegables; filtros como etiquetas que se quitan con un clic; aprobación por lotes; búsquedas guardadas | UI-06, UI-03, UI-11, cabecera |
+| Eficiencia y simplicidad | Facturas agrupadas por estado en grupos plegables, con el grupo que hay que atender («Pendientes») abierto y el total real de cada grupo; secciones plegables en la ficha del cliente en el móvil; filtros como etiquetas que se quitan con un clic; aprobación por lotes; búsquedas guardadas | UI-06, UI-03, UI-11, cabecera |
 | Eficiencia y simplicidad | Valores por defecto en las altas frecuentes (país, moneda, condiciones) y en la devolución (todo lo sin aplicar); el borrador se guarda solo | UI-03, UI-17, UI-07 |
 | Eficiencia y simplicidad | Índice de secciones en las pantallas largas para saltar directamente | UI-04, UI-08, UI-02 (móvil) |
 | Accesibilidad | El estado nunca se indica solo con color; todos los campos tienen etiqueta visible; los errores se escriben con texto junto al campo | Todas |
@@ -568,8 +569,9 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 
 **Revisión informal con personas ajenas al proyecto.** Se enseñaron los bocetos a varias personas ajenas al proyecto. Señalaron que el listado de facturas sobrecarga visualmente porque muestra todas a la vez, y sugirieron poder plegarlas y filtrarlas, además de un índice para saltar entre secciones. Decisiones del equipo:
 
-- **Agrupar las facturas por mes de emisión en grupos plegables:** el mes actual abierto, los anteriores plegados y un grupo «Sin emitir» para borradores y pendientes de aprobación. Cada cabecera de grupo resume el número de facturas, el importe y las vencidas. Lo mismo para Clientes.
-- **Filtros:** las pestañas por estado se mantienen como filtro rápido. Un botón «Filtros» añade cliente, fechas, importe, estado de envío, en disputa y responsable, y los filtros activos se muestran como etiquetas que se pueden quitar.
+- **Agrupar las facturas en grupos plegables** (decisión revisada el 12/12/2026 sobre la versión 2 de los bocetos). Se agrupan **por estado**, no por mes, porque así lo que hay que atender queda a la vista. Los grupos son Borradores, Pendientes, Cobro parcial, Vencidas, En disputa, Pagadas y Cerradas sin cobro. Las facturas en disputa van aparte porque tienen los recordatorios parados y necesitan resolverse. Las de baja contable o rectificadas a cero ya no se cobran. «Pendientes» empieza abierto. Cada cabecera muestra el total real del grupo y cada grupo carga más filas por su cuenta, sin paginación general. En Clientes queda por decidir si se aplica el mismo criterio.
+- **Filtros:** las pestañas se sustituyen por «Todas» y dos desplegables, «Documento» y «Cobro». Un botón «Filtros» añade cliente, fechas, importe, estado de envío y responsable, y los filtros activos se muestran como etiquetas que se pueden quitar.
+- **Ficha del cliente en el móvil con secciones plegables** (datos de facturación, relación comercial, facturas y acciones). La pantalla pasa de unos 1.650 a unos 1.000 px de alto. «Solicitar baja» sigue visible al final, porque es una acción que se usa, y pide confirmación (CU-12).
 - **Índice de secciones en las pantallas largas:** la ficha del cliente, el detalle de la factura y el panel en el móvil. En los listados no hace falta: las pestañas ya cumplen esa función.
 
 **Revisión interna del documento (10/12/2026).** Se retiró de la tabla anterior una supuesta errata: el importe en libras (£) de la factura TB-2026-01016 es correcto, porque es de un cliente del Reino Unido que factura en GBP (BR-12). También se corrigió el modelo de navegación: las opciones de Clientes, Aprobaciones, Cobros y Usuarios son para el Administrador **o** el Superadministrador; UI-19 se abre desde UI-04, UI-03 y UI-10, y UI-17 y UI-19 tienen ya sus salidas de éxito, error y cancelación.

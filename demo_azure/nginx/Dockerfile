@@ -12,5 +12,7 @@ COPY nginx/00-nginx.conf /etc/nginx/conf.d/default.conf
 COPY frontend/index.html /usr/share/nginx/html/index.html
 COPY frontend/styles.css /usr/share/nginx/html/styles.css
 COPY frontend/favicon.svg /usr/share/nginx/html/favicon.svg
+COPY frontend/mascota.png /usr/share/nginx/html/mascota.png
+COPY frontend/mascota_cara.png /usr/share/nginx/html/mascota_cara.png
 COPY --from=build /build/dist/main.js /usr/share/nginx/html/main.js
 CMD ["nginx", "-g", "daemon off;"]

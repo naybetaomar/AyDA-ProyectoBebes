@@ -36,6 +36,14 @@ function escaparHtml(valor: unknown): any {
   return valor;
 }
 // Para los pocos sitios que usan textContent (no interpretan HTML): se deshace el escape para no ver &amp; en pantalla.
+// Cabecera: avatar, nombre y rol en dos líneas (bocetos v2).
+const ROL_ETIQUETA:Record<string,string>={superadministrador:'Superadministrador',administrador:'Administrador',operativo:'Usuario operativo'};
+function renderIdentity(button:HTMLButtonElement,name:string|null,role:string){
+  const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
+  if(!name){button.innerHTML='<span class="account-avatar">?</span><span><strong>Iniciar sesión</strong><small>Demostración</small></span>';return}
+  button.innerHTML=`<span class="account-avatar">${esc(name.charAt(0).toUpperCase())}</span><span><strong>${esc(name)}</strong><small>${esc(ROL_ETIQUETA[role.toLowerCase()]||role)}</small></span>`;
+}
+
 function textoPlano(valor: unknown): string {
   const t = document.createElement('textarea'); t.innerHTML = String(valor ?? ''); return t.value;
 }
@@ -151,9 +159,11 @@ function money(value: any, currency = 'EUR') {
 
 function statusTone(value: unknown): string {
   const status=String(value||'').toLowerCase();
-  if(['pendiente','pendiente_aprobacion','vencida','rechazada','fallido','fallida','fallo_envio','cobro_excesivo','incobrable','baja_solicitada','baja_efectiva','desactivado','inactivo'].some(term=>status.includes(term))) return 'status-danger';
-  if(['parcial','revision','pausado','pausada','disputa'].some(term=>status.includes(term))) return 'status-warning';
-  if(['pagada','aprobada','emitida','completada','activo','cerrada'].some(term=>status.includes(term))) return 'status-good';
+  // Colores de los bocetos v2: «pendiente» en ámbar, «en aprobación» en violeta y solo lo que falla o vence en rojo.
+  if(['pendiente_aprobacion','en_aprobacion','disputa'].some(term=>status.includes(term))) return 'status-review';
+  if(['vencida','rechazada','fallido','fallida','fallo_envio','cobro_excesivo','incobrable','baja_solicitada','baja_efectiva','desactivado','inactivo'].some(term=>status.includes(term))) return 'status-danger';
+  if(['pendiente','parcial','revision','pausado','pausada'].some(term=>status.includes(term))) return 'status-warning';
+  if(['pagada','aprobada','emitida','completada','activo','cerrada','enviado','enviada','conciliado','ejecutada'].some(term=>status.includes(term))) return 'status-good';
   return '';
 }
 
@@ -414,16 +424,59 @@ function showClientModal() {
   });
 }
 
+const INVOICE_GROUPS=[
+  {id:'borradores',label:'Borradores',color:'#8a94a6'},{id:'pendientes',label:'Pendientes',color:'#d98a00'},
+  {id:'parcial',label:'Cobro parcial',color:'#2f7de1'},{id:'vencidas',label:'Vencidas',color:'#c62828'},
+  {id:'disputa',label:'En disputa',color:'#7b3fc4'},{id:'pagadas',label:'Pagadas',color:'#1f8a4c'},
+  {id:'cerradas',label:'Cerradas sin cobro',color:'#5b6b82'}
+];
+const invoiceGroupsOpen=new Set<string>(['pendientes']);
+const invoiceGroupLimit:Record<string,number>={};
+const invoiceFilters={documento:'',cobro:''};
+
 async function loadInvoices() {
   const [invoices,clients] = await Promise.all([api('/api/invoices'),api('/api/clients')]) as [JsonRecord[],JsonRecord[]];
-  document.querySelector('#invoices')!.innerHTML=`
-    <div class="section-head"><div><p class="eyebrow">Facturación</p><h2>Facturas</h2></div><button id="newInvoice">Nueva factura</button></div>
-    <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Número</th><th>Cliente</th><th>Emisión</th><th>Estado documental</th><th>Cobro</th><th class="right">Total</th><th>Acciones</th></tr></thead>
-    <tbody>${invoices.map(i=>{
+  // Facturas agrupadas por estado en grupos plegables (bocetos v2, 12/12/2026): cada grupo muestra su total real,
+  // carga más filas por su cuenta y «Pendientes» empieza abierto.
+  const rowHtml=(i:JsonRecord)=>{
       const actions=`<button class="icon-action" data-invoice-actions="${i.id}">Acciones</button>`;
       const collectionClass=i.estado_cobro==='vencida'||i.estado_cobro==='pendiente'||i.estado_documental==='pendiente_aprobacion'?'pending':'';
-      return `<tr><td data-label="Número"><strong>${i.numero_factura||'Sin emitir'}</strong>${i.categoria?`<small>${i.categoria}</small>`:''}</td><td data-label="Cliente">${i.razon_social}</td><td data-label="Emisión">${i.fecha_emision?new Date(i.fecha_emision).toLocaleDateString('es-ES'):'-'}</td><td data-label="Estado documental"><span class="status ${statusTone(i.estado_documental)}">${i.estado_documental}</span></td><td data-label="Cobro"><span class="status ${statusTone(i.estado_cobro)}">${i.estado_cobro||'-'}</span>${i.cobro_excesivo?'<span class="status status-danger">cobro excesivo</span>':''}${i.en_disputa?'<span class="status status-warning">en disputa</span>':''}</td><td data-label="Total" class="right">${money(i.total,i.moneda)}</td><td data-label="Acciones" class="actions">${actions}</td></tr>`;
-    }).join('')}</tbody></table></div>`;
+      return `<tr><td data-label="Número"><strong>${i.numero_factura||'Sin emitir'}</strong>${i.categoria?`<small>${i.categoria}</small>`:''}</td><td data-label="Cliente">${i.razon_social}</td><td data-label="Emisión">${i.fecha_emision?new Date(i.fecha_emision).toLocaleDateString('es-ES'):'-'}</td><td data-label="Estado documental"><span class="status ${statusTone(i.estado_documental)}">${i.estado_documental}</span></td><td data-label="Cobro"><span class="status ${statusTone(i.estado_cobro)}">${i.estado_cobro||'-'}</span>${i.cobro_excesivo?'<span class="status status-danger">cobro excesivo</span>':''}${i.en_disputa?'<span class="status status-review">en disputa</span>':''}</td><td data-label="Total" class="right">${money(i.total,i.moneda)}</td><td data-label="Acciones" class="actions">${actions}</td></tr>`;
+  };
+  const groupOf=(i:JsonRecord)=>{
+    const doc=String(i.estado_documental||''), cobro=String(i.estado_cobro||'');
+    if(doc==='borrador'||doc==='pendiente_aprobacion') return 'borradores';
+    if(cobro==='anulada'||cobro==='incobrable') return 'cerradas';
+    if(i.en_disputa) return 'disputa';
+    if(cobro==='vencida') return 'vencidas';
+    if(cobro==='parcialmente_conciliada') return 'parcial';
+    if(cobro==='pagada') return 'pagadas';
+    return 'pendientes';
+  };
+  const docFilter=invoiceFilters.documento, cobroFilter=invoiceFilters.cobro;
+  const visible=invoices.filter(i=>(!docFilter||i.estado_documental===docFilter)&&(!cobroFilter||i.estado_cobro===cobroFilter));
+  const groupsHtml=INVOICE_GROUPS.map(g=>{
+    const items=visible.filter(i=>groupOf(i)===g.id), open=invoiceGroupsOpen.has(g.id)&&items.length>0, shown=invoiceGroupLimit[g.id]||10;
+    return `<section class="invoice-group${open?' open':''}" data-group="${g.id}">
+      <button type="button" class="invoice-group-head" data-toggle-group="${g.id}" aria-expanded="${open}" ${items.length?'':'disabled'}><span class="group-dot" style="background:${g.color}"></span><strong>${g.label}</strong><span class="group-count">${items.length}</span><span class="group-chevron" aria-hidden="true">${open?'▴':'▾'}</span></button>
+      ${open?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Número</th><th>Cliente</th><th>Emisión</th><th>Documento</th><th>Cobro</th><th class="right">Total</th><th>Acciones</th></tr></thead><tbody>${items.slice(0,shown).map(rowHtml).join('')}</tbody></table></div>${items.length>shown?`<button type="button" class="link-button" data-more-group="${g.id}">Ver más (${items.length-shown} más)</button>`:''}`:''}
+    </section>`;
+  }).join('');
+  const option=(value:string,label:string,current:string)=>`<option value="${value}"${value===current?' selected':''}>${label}</option>`;
+  document.querySelector('#invoices')!.innerHTML=`
+    <div class="section-head"><div><p class="eyebrow">Facturación</p><h2>Facturas</h2></div><button id="newInvoice">Nueva factura</button></div>
+    <div class="invoice-filters"><button type="button" class="filter-pill${!docFilter&&!cobroFilter?' active':''}" id="invoiceFilterAll">Todas <span class="group-count">${invoices.length}</span></button>
+      <label>Documento <select id="invoiceFilterDoc">${option('','Todos',docFilter)}${option('borrador','Borrador',docFilter)}${option('pendiente_aprobacion','En aprobación',docFilter)}${option('emitida','Emitida',docFilter)}${option('rectificada','Rectificada',docFilter)}</select></label>
+      <label>Cobro <select id="invoiceFilterCobro">${option('','Todos',cobroFilter)}${option('pendiente','Pendiente',cobroFilter)}${option('parcialmente_conciliada','Cobro parcial',cobroFilter)}${option('vencida','Vencida',cobroFilter)}${option('pagada','Pagada',cobroFilter)}${option('anulada','Anulada',cobroFilter)}${option('incobrable','Incobrable',cobroFilter)}</select></label></div>
+    <div class="panel invoice-groups"><div class="panel-head"><h2>Facturas por estado</h2><small>${visible.length} de ${invoices.length} facturas</small></div>${visible.length?groupsHtml:'<div class="empty">No hay facturas con estos filtros. <button type="button" class="link-button" id="invoiceFilterClear">Quitar filtros</button></div>'}</div>`;
+  document.querySelectorAll('[data-toggle-group]').forEach(el=>el.addEventListener('click',()=>{const id=String(el.getAttribute('data-toggle-group'));if(invoiceGroupsOpen.has(id))invoiceGroupsOpen.delete(id);else invoiceGroupsOpen.add(id);loadInvoices()}));
+  document.querySelectorAll('[data-more-group]').forEach(el=>el.addEventListener('click',()=>{const id=String(el.getAttribute('data-more-group'));invoiceGroupLimit[id]=(invoiceGroupLimit[id]||10)+10;loadInvoices()}));
+  const refilter=()=>{invoiceFilters.documento=(document.querySelector('#invoiceFilterDoc') as HTMLSelectElement).value;invoiceFilters.cobro=(document.querySelector('#invoiceFilterCobro') as HTMLSelectElement).value;loadInvoices()};
+  document.querySelector('#invoiceFilterDoc')?.addEventListener('change',refilter);
+  document.querySelector('#invoiceFilterCobro')?.addEventListener('change',refilter);
+  const clear=()=>{invoiceFilters.documento='';invoiceFilters.cobro='';loadInvoices()};
+  document.querySelector('#invoiceFilterAll')?.addEventListener('click',clear);
+  document.querySelector('#invoiceFilterClear')?.addEventListener('click',clear);
   document.querySelector('#newInvoice')?.addEventListener('click',()=>showInvoiceModal(clients));
   document.querySelectorAll('[data-invoice-actions]').forEach(el=>el.addEventListener('click',()=>{
     const invoice=invoices.find(i=>String(i.id)===el.getAttribute('data-invoice-actions'));
@@ -616,7 +669,7 @@ async function loadApprovals() {
   const [data,requests,reassignments]=await Promise.all([api('/api/approvals') as Promise<JsonRecord[]>,api('/api/my-requests') as Promise<JsonRecord[]>,api('/api/reassignments') as Promise<JsonRecord[]>]);
   const pending=role==='operativo'||role==='administrador'||role==='superadministrador'?data:[];
   document.querySelector('#approvals')!.innerHTML=`<div class="section-head"><div><p class="eyebrow">Revisión económica</p><h2>Aprobaciones pendientes</h2></div></div>
-    ${pending.length?`<div class="approval-list">${pending.map(s=>`<article class="approval approval-pending"><div><p class="eyebrow">${s.tipo}</p><h3>${s.razon_social||'Solicitud extraordinaria'}</h3><p>${s.motivo||'Sin motivo detallado'}</p></div><strong class="text-danger">${money(s.importe)}</strong><div class="approval-actions"><textarea data-comment="${s.id}" placeholder="Comentario obligatorio al rechazar"></textarea><button class="danger secondary" data-reject="${s.id}">Rechazar</button><button data-approve="${s.id}">Aprobar</button></div></article>`).join('')}</div>`:'<div class="empty">No hay solicitudes pendientes.</div>'}
+    ${pending.length?`<div class="approval-list">${pending.map(s=>`<article class="approval approval-pending"><div><p class="eyebrow">${s.tipo}</p><h3>${s.razon_social||'Solicitud extraordinaria'}</h3><p>${s.motivo||'Sin motivo detallado'}</p></div><strong>${money(s.importe)}</strong><div class="approval-actions"><textarea data-comment="${s.id}" placeholder="Comentario obligatorio al rechazar"></textarea><button class="danger secondary" data-reject="${s.id}">Rechazar</button><button data-approve="${s.id}">Aprobar</button></div></article>`).join('')}</div>`:'<div class="empty">No hay solicitudes pendientes.</div>'}
     ${reassignmentsPanel(reassignments)}
     <div class="panel"><div class="panel-head"><div><p class="eyebrow">Mis solicitudes</p><h2>Histórico económico</h2></div></div>${requests.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Factura</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>Comentario</th></tr></thead><tbody>${requests.map(r=>`<tr><td data-label="Factura">${r.numero_factura||'-'}</td><td data-label="Tipo">${r.tipo}</td><td data-label="Importe">${money(r.importe)}</td><td data-label="Estado"><span class="status ${statusTone(r.estado)}">${r.estado}</span></td><td data-label="Comentario">${r.comentario_aprobador||'-'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No has realizado solicitudes económicas.</div>'}</div>`;
   document.querySelectorAll('[data-approve],[data-reject]').forEach(el=>el.addEventListener('click',async()=>{const approve=el.hasAttribute('data-approve');const id=approve?el.getAttribute('data-approve'):el.getAttribute('data-reject');const comment=(document.querySelector(`[data-comment="${id}"]`) as HTMLTextAreaElement)?.value||'';try{await api(`/api/approvals/${id}/${approve?'aprobar':'rechazar'}`,{method:'POST',body:JSON.stringify({comment})});toast(approve?'Solicitud aprobada':'Solicitud rechazada');await refreshAll()}catch(e){toast((e as Error).message)}}));
@@ -717,11 +770,38 @@ async function runGlobalSearch() {
 
 document.querySelector('#searchButton')?.addEventListener('click',runGlobalSearch);
 (document.querySelector('#globalSearch') as HTMLInputElement|null)?.addEventListener('keydown',(event:KeyboardEvent)=>{if(event.key==='Enter')runGlobalSearch()});
-const savedSearchSelect=document.querySelector('#savedSearchSelect') as HTMLSelectElement|null;
-const savedSearches=JSON.parse(localStorage.getItem('turbineSavedSearches')||'[]') as string[];
-savedSearches.forEach(term=>{const option=document.createElement('option');option.value=term;option.textContent=term;savedSearchSelect?.append(option)});
-savedSearchSelect?.addEventListener('change',()=>{const input=document.querySelector('#globalSearch') as HTMLInputElement;input.value=savedSearchSelect.value;if(input.value)runGlobalSearch()});
-document.querySelector('#saveSearchButton')?.addEventListener('click',()=>{const input=document.querySelector('#globalSearch') as HTMLInputElement;const term=input.value.trim();if(!term){toast('Escriba una búsqueda para guardarla');return}const values=JSON.parse(localStorage.getItem('turbineSavedSearches')||'[]') as string[];if(!values.includes(term))values.push(term);localStorage.setItem('turbineSavedSearches',JSON.stringify(values));if(savedSearchSelect&&!Array.from(savedSearchSelect.options).some(option=>option.value===term)){const option=document.createElement('option');option.value=term;option.textContent=term;savedSearchSelect.append(option)}toast('Búsqueda guardada en este navegador')});
+// Búsquedas guardadas: un solo botón con su menú, como en los bocetos v2.
+const savedSearchMenu=document.querySelector('#savedSearchMenu') as HTMLElement|null;
+const savedSearchToggle=document.querySelector('#savedSearchToggle') as HTMLButtonElement|null;
+const readSavedSearches=()=>{try{return JSON.parse(localStorage.getItem('turbineSavedSearches')||'[]') as string[]}catch{return []}};
+function renderSavedSearches(){
+  const list=document.querySelector('#savedSearchList'); if(!list) return;
+  const values=readSavedSearches();
+  list.innerHTML=values.length?values.map((term,i)=>`<button type="button" class="saved-menu-item" data-saved-search="${i}">${textoPlano(term).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string))}</button>`).join(''):'<p class="saved-menu-empty">Aún no hay búsquedas guardadas.</p>';
+  list.querySelectorAll('[data-saved-search]').forEach(el=>el.addEventListener('click',()=>{const term=values[Number(el.getAttribute('data-saved-search'))];const input=document.querySelector('#globalSearch') as HTMLInputElement;input.value=term;closeSavedSearches();runGlobalSearch()}));
+}
+function closeSavedSearches(){if(savedSearchMenu)savedSearchMenu.hidden=true;savedSearchToggle?.setAttribute('aria-expanded','false')}
+savedSearchToggle?.addEventListener('click',event=>{event.stopPropagation();if(!savedSearchMenu)return;const open=savedSearchMenu.hidden;renderSavedSearches();savedSearchMenu.hidden=!open;savedSearchToggle.setAttribute('aria-expanded',String(open))});
+savedSearchMenu?.addEventListener('click',event=>event.stopPropagation());
+document.addEventListener('click',closeSavedSearches);
+document.querySelector('#saveSearchButton')?.addEventListener('click',()=>{const input=document.querySelector('#globalSearch') as HTMLInputElement;const term=input.value.trim();if(!term){toast('Escribe una búsqueda para guardarla');return}const values=readSavedSearches();if(!values.includes(term))values.push(term);try{localStorage.setItem('turbineSavedSearches',JSON.stringify(values))}catch{/* sin almacenamiento */}renderSavedSearches();toast('Búsqueda guardada en este navegador')});
+
+// Barra inferior en el móvil: «Más» abre el resto de secciones que el rol puede usar y el cambio de cuenta.
+const moreMenu=document.querySelector('#moreMenu') as HTMLElement|null;
+const moreButton=document.querySelector('#moreButton') as HTMLButtonElement|null;
+function closeMoreMenu(){if(moreMenu)moreMenu.hidden=true;moreButton?.setAttribute('aria-expanded','false')}
+moreButton?.addEventListener('click',event=>{
+  event.stopPropagation(); if(!moreMenu) return;
+  if(!moreMenu.hidden){closeMoreMenu();return}
+  const main=['dashboard','clients','invoices','incidents'];
+  const items=Array.from(document.querySelectorAll('#tabs [data-tab]')).filter(b=>!(b as HTMLElement).hidden&&!main.includes(String(b.getAttribute('data-tab'))));
+  moreMenu.innerHTML=items.map(b=>`<button type="button" data-more-tab="${b.getAttribute('data-tab')}">${b.textContent}</button>`).join('')+'<button type="button" data-more-account>Cambiar de cuenta</button>';
+  moreMenu.querySelectorAll('[data-more-tab]').forEach(el=>el.addEventListener('click',()=>{closeMoreMenu();activateTab(String(el.getAttribute('data-more-tab')))}));
+  moreMenu.querySelector('[data-more-account]')?.addEventListener('click',()=>{closeMoreMenu();(document.querySelector('#identityButton') as HTMLButtonElement|null)?.click()});
+  moreMenu.hidden=false; moreButton.setAttribute('aria-expanded','true');
+});
+moreMenu?.addEventListener('click',event=>event.stopPropagation());
+document.addEventListener('click',closeMoreMenu);
 
 async function refreshAll(){
   const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
@@ -759,7 +839,7 @@ document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener(
 document.querySelector('#identityButton')?.addEventListener('click',()=>showIdentityModal());
 document.querySelector('#sidebarLogin')?.addEventListener('click',()=>showLoginModal());
 const identityButton=document.querySelector('#identityButton') as HTMLButtonElement|null;
-if(identityButton) identityButton.textContent='Iniciar sesión';
+if(identityButton) renderIdentity(identityButton,null,'');
 
 // Aplica en la interfaz el usuario que devuelve el servidor tras validar la sesión.
 function applySession(user: JsonRecord){
@@ -769,7 +849,7 @@ function applySession(user: JsonRecord){
   const roleSelect=document.querySelector('#roleSelect') as HTMLSelectElement;
   roleSelect.value=String(user.rol);
   const button=document.querySelector('#identityButton') as HTMLButtonElement;
-  button.textContent=`${textoPlano(user.nombre)} · ${user.rol}`;
+  renderIdentity(button,textoPlano(user.nombre),String(user.rol));
   const sidebar=document.querySelector('#sidebarLogin strong');
   if(sidebar) sidebar.textContent=textoPlano(user.nombre);
   const sidebarSmall=document.querySelector('#sidebarLogin small');
@@ -801,14 +881,14 @@ function showLoginModal(message='',presetEmail=''){
   if(!sessionToken){
     document.body.classList.add('no-session');
     const button=document.querySelector('#identityButton') as HTMLButtonElement|null;
-    if(button) button.textContent='Iniciar sesión';
+    if(button) renderIdentity(button,null,'');
     const sidebar=document.querySelector('#sidebarLogin strong'); if(sidebar) sidebar.textContent='Acceso';
     const sidebarSmall=document.querySelector('#sidebarLogin small'); if(sidebarSmall) sidebarSmall.textContent='Iniciar sesión';
   }
   const modal=document.querySelector('#modal') as HTMLElement;
   modal.hidden=false;
   const email=presetEmail||demoUsers[activeUserId]?.email||'ana@turbine.local';
-  modal.innerHTML=`<div class="modal-card login-card"><div class="modal-head"><div><p class="eyebrow">Acceso</p><h2>${presetEmail?'Cambiar de cuenta':'Iniciar sesión'}</h2></div>${sessionToken?'<button class="icon-btn" data-close>×</button>':''}</div>
+  modal.innerHTML=`<div class="modal-card login-card">${sessionToken?'':'<img class="login-mascot" src="mascota.png" alt="Turbine Billing">'}<div class="modal-head"><div><p class="eyebrow">Acceso</p><h2>${presetEmail?'Cambiar de cuenta':'Iniciar sesión'}</h2></div>${sessionToken?'<button class="icon-btn" data-close>×</button>':''}</div>
     <form id="loginForm" class="form-grid"><label class="span-2">Correo<input name="email" type="email" value="${email}" autocomplete="username" required></label><label class="span-2">Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="span-2 login-error" role="alert" ${message?'':'hidden'}>${message}</p>
     <p class="span-2"><small>Demostración: cuentas de <em>@turbine.local</em> con la contraseña <strong>demo</strong>. La cuenta se bloquea 15 minutos tras 5 intentos fallidos.</small></p>

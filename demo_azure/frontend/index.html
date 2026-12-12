@@ -5,13 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Turbine Billing</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="icon" href="/favicon.svg" type="image/x-icon" sizes="any">
-  <link rel="shortcut icon" href="/favicon.svg" type="image/x-icon">
-  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="icon" href="/mascota_cara.png" type="image/png">
+  <link rel="apple-touch-icon" href="/mascota_cara.png">
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">TB</span><div><strong>Turbine</strong><small>Billing</small></div></div>
+    <div class="brand"><span class="brand-mark"><img src="mascota_cara.png" alt="" width="38" height="38"></span><div><strong>Turbine</strong><small>Billing</small></div></div>
     <nav id="tabs" class="tabs" aria-label="Secciones">
       <button data-tab="dashboard" class="active">Dashboard</button>
       <button data-tab="clients">Clientes</button>
@@ -28,8 +27,12 @@
   <main>
     <header class="topbar">
       <div><p class="eyebrow">Gestión interna</p><h1 id="pageTitle">Dashboard</h1></div>
-      <div class="global-search"><input id="globalSearch" type="search" placeholder="Buscar clientes o facturas"><button id="searchButton" class="secondary">Buscar</button><select id="savedSearchSelect" aria-label="Búsquedas guardadas"><option value="">Guardadas</option></select><button id="saveSearchButton" class="secondary" type="button">Guardar</button></div>
-      <button id="identityButton" class="secondary">Cambiar identidad</button>
+      <div class="topbar-tools">
+        <div class="global-search"><svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="globalSearch" type="search" placeholder="Buscar clientes o facturas" aria-label="Buscar clientes o facturas"><button id="searchButton" class="visually-hidden" type="button">Buscar</button></div>
+        <div class="saved-searches"><button id="savedSearchToggle" class="secondary" type="button" aria-haspopup="true" aria-expanded="false">Búsquedas guardadas ▾</button>
+          <div id="savedSearchMenu" class="saved-menu" hidden><div id="savedSearchList"></div><button id="saveSearchButton" class="saved-menu-save" type="button">+ Guardar la búsqueda actual</button></div></div>
+        <button id="identityButton" class="secondary identity-chip">Cambiar identidad</button>
+      </div>
       <select id="roleSelect" hidden aria-hidden="true"><option value="operativo">Operativo</option><option value="administrador">Administrador</option><option value="superadministrador" selected>Superadministrador</option></select>
     </header>
     <section id="dashboard" class="view active"></section>
@@ -42,6 +45,14 @@
     <section id="reconciliation" class="view"></section>
     <section id="config" class="view"></section>
   </main>
+  <nav id="bottomNav" class="bottom-nav" aria-label="Secciones">
+    <button data-tab="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></button>
+    <button data-tab="clients"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Clientes</span></button>
+    <button data-tab="invoices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span>Facturas</span></button>
+    <button data-tab="incidents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M12 7v4M12 13.5v.5"/></svg><span>Incidencias</span></button>
+    <button id="moreButton" type="button" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Más</span></button>
+  </nav>
+  <div id="moreMenu" class="more-menu" hidden></div>
   <div id="modal" class="modal" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="main.js"></script>
