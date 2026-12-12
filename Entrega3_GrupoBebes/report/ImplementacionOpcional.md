@@ -120,10 +120,23 @@ Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en 
 | Destinatario del correo | El contacto de facturación del cliente | Con SendGrid, solo reciben directamente las direcciones de `CORREO_DESTINOS_PERMITIDOS` (los correos del equipo); el resto se desvía a la dirección de pruebas (`CORREO_DESTINO_DEMO`) indicando a qué contacto iba | Los clientes de la demo son ficticios y la demo es pública: así no se puede usar para escribir a terceros. |
 | Cesión con destino «dejar la aplicación» | La cuenta se desactiva | Además queda con rol Administrador | Así solo hay un Superadministrador registrado, activo o no. |
 
+**Respecto a los bocetos de la interfaz.** El 12/12/2026 la demo se adaptó a la versión 2 de los bocetos de Figma: colores, logo, cabecera, menú lateral, colores de estado, facturas agrupadas por estado, barra inferior en el móvil y herramientas de demostración en Configuración. Las diferencias que quedan son de estructura:
+
+| Pantalla | En los bocetos | En la demo |
+|---|---|---|
+| UI-02 Panel principal | Bandeja, objetivos y tabla de «Últimas facturas» | Bandeja y objetivos; informes, paquetes contables y eficiencia operativa en paneles plegados; sin «Últimas facturas» |
+| Barra inferior (móvil) | Inicio, Clientes, Facturas, Bandeja, Más | Inicio, Clientes, Facturas, Incidencias, Más (la bandeja ya está en Inicio) |
+| UI-03 y UI-16 Clientes | Pestañas Todos / Con deuda / Pausados | Grupos plegables por situación, decididos el 12/12 y pendientes de pasar al boceto (ver DisenoInterfaz, apartado 7) |
+| UI-04 Ficha del cliente (móvil) | Secciones plegables | Ficha completa |
+| UI-09, UI-12, UI-13 | Pestañas (Abiertas / Cerradas, Todos / Fallidos, Por conciliar / Conciliados) | Una sola lista con el estado de cada fila |
+| UI-10 Usuarios | «Desactivar» dentro del menú «···» de la fila | Botones visibles en la fila |
+| UI-14 Configuración | Subapartados (General, Cierre mensual, Auditoría, Herramientas) | Todas las secciones en una sola página |
+
+En sentido contrario, la demo ya incluye las decisiones del cliente del 09/12 que los bocetos todavía no recogen (devolución, cesión del rol, reasignación con aprobación, umbral por porcentaje): ver DisenoInterfaz, apartado 7.
+
 **Pendiente de implementar:** reintento automático de envíos (RB-43); plazos de conservación, bloqueo y anonimización (RB-45); edición de rangos de tarifa (CU-14); API para sistemas externos (PD-05).
 
 **Limitaciones conocidas:**
-- La interfaz es la de la demo, no la de los bocetos de Figma (ver [DisenoInterfaz.md](DisenoInterfaz.md)).
 - No se ha medido la carga sostenida.
 - Las pruebas en el navegador (Playwright) se hicieron aparte y no están en el repositorio.
 - En la demo pública, cualquier visitante puede cambiar datos, incluido ceder el rol de Ana. El reinicio diario lo deja todo como al principio.

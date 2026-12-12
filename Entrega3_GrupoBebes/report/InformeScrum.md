@@ -1,36 +1,94 @@
 # Informe Scrum — Entrega 3
-**Equipo:** Bebés · **Periodo:** [inicio – fin]
+**Equipo:** Bebés · **Periodo:** 04/12/2026 – 14/12/2026 (sprint 5)
+
+> **Borrador 0.1.** Pendiente: confirmar si hubo más reuniones aparte de la del 09/12, añadir las capturas del tablero (apartado 3) y revisar la retrospectiva con el grupo.
 
 ## 1. Identificación del equipo
 | Nombre y apellidos | Rol |
 |---|---|
-| [...] | Scrum Master |
-| [...] | Miembro del equipo |
+| Abdelnaybet Aomar Hamed | Scrum Master |
+| Imad El Founti Chaib | Miembro del equipo |
+| Luca Fernández Cordeiro | Miembro del equipo |
+| Ana Guerrero Martín | Miembro del equipo |
+| Guillermo Herrera Lozano | Miembro del equipo |
+| Loraine Meijer Arboleda | Miembro del equipo |
+| Cristóbal Jesús Subires Macías | Miembro del equipo |
+
+**Organización del trabajo.** La Entrega 3 se ha trabajado en un solo sprint, el quinto del proyecto. Empezó el 04/12, el día que se recibieron los resultados de la Entrega 2, y termina con la entrega del 14/12.
+
+- **Objetivo del sprint:**
+  - aplicar el feedback de la Entrega 2;
+  - cerrar las cuestiones pendientes con el cliente y llevar sus respuestas al diseño;
+  - completar los patrones de diseño;
+  - diseñar la interfaz en Figma y documentarla;
+  - redactar el manual de usuario.
+- **Implementación opcional:** se ha mantenido la demo web (`demo_azure`) al día con esas decisiones.
+
+Herramientas: repositorio Git con la estructura de la plantilla, tablero Trello, Figma para los bocetos (plan Education), PlantUML y VS Code para los diagramas, y Discord y WhatsApp para el día a día. La demo usa además Docker, PostgreSQL, una máquina virtual de Azure y Twilio SendGrid para el correo.
 
 ## 2. Reuniones realizadas
 | Fecha | Hora de inicio | Duración o fin | Participantes | Temas | Acuerdos |
 |---|---|---|---|---|---|
-| [...] | [...] | [...] | [...] | [...] | [...] |
+| 09/12 | 10:45 | 12:30 (105 minutos) | Todo el grupo | Resultado de la Entrega 2 y cambios que pedía el feedback; patrones de diseño que quedaban por definir y si eran factibles; cuestiones pendientes del cliente; envío de correos; entorno de Figma para los bocetos | Los cambios del feedback son sencillos y se aplican en este sprint. Se revisan los patrones restantes antes de definirlos. Se cierran las doce cuestiones pendientes del cliente (`cuestiones_pendientes_cliente.md`). Se usará una API de correo (Twilio SendGrid) para enviar correos reales. Los bocetos se hacen en Figma: se presenta el entorno al grupo y cada miembro diseña sus pantallas en escritorio y móvil. |
 
 ## 3. Estado del Product Backlog y tablero
-[Enlace al tablero. Para cada Sprint, insertar capturas legibles del Sprint Planning y Sprint Retrospective donde se identifiquen Product Backlog, Sprint Backlog, tareas, asignaciones y estados.]
+**Tablero:** https://trello.com/b/kKiiBTri/proyecto-ayda-bebes
+
+### Sprint 5: interfaz, patrones y documentación
+- **Fechas:** del 04/12 al 14/12.
+- **Objetivo:** el del apartado 1.
+- **Completado:**
+  - feedback de la Entrega 2;
+  - cuestiones del cliente cerradas y aplicadas a los artefactos de la Entrega 2 (`entrega2_updated/`);
+  - patrones PD-01 a PD-08;
+  - diseño de la interfaz (catálogo, navegación, fichas de pantalla y usabilidad);
+  - manual de usuario;
+  - demo con las decisiones del cliente, correo real y la nueva interfaz.
+- **En curso al cierre de este borrador:**
+  - versión definitiva de los bocetos con las decisiones del 09/12;
+  - las tres pantallas nuevas (UI-17, UI-18 y UI-19);
+  - este informe.
+
+![Lista «Quinto Sprint» del tablero (12/12/2026)](evidencias/sprint5_tablero.png)
 
 ## 4. Información de las tareas
-[Referenciar el tablero y comprobar que las tareas contienen los siguientes campos. Añadir tabla si facilita la revisión.]
+Las tareas están en el tablero con responsable, milestone «Entrega 3», prioridad y etiqueta de tipo. Resumen:
+
 | Tarea | Responsable | Milestone | Prioridad | Etiqueta de tipo | Descripción si necesaria | Estado |
 |---|---|---|---|---|---|---|
-| [...] | [...] | [...] | [...] | [...] | [...] | [...] |
+| Ajustes en la Entrega 2 (feedback) | Naybet | Entrega 3 | Alta | Corrección | Puntos 1 a 3; el punto 4 (Scrum) se aplica en este informe | Completado |
+| Cerrar cuestiones del cliente | Todo el grupo | Entrega 3 | Alta | Análisis | Q-01 a Q-13, cerradas en la reunión del 09/12. Naybet las llevó después a requisitos, casos de uso, clases, E-R, script y secuencias (`entrega2_updated/`) | Completado |
+| Implementación de nuevos patrones de diseño | Naybet | Entrega 3 | Alta | Diseño | PD-01 a PD-08, con diagramas de PD-06 a PD-08 | Completado |
+| Bocetos 01 Inicio de sesión y 02 Panel principal | Naybet | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 04 Ficha del cliente, 05 Relación comercial y 06 Facturas | Imad | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 07 Nueva factura y 08 Detalle de factura | Luca | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 09 Incidencias y 10 Usuarios | Ana | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 03 Clientes, 11 Aprobaciones y 12 Mensajes | Guillermo | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 13 Cobros y 14 Configuración | Loraine | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 15 Cambiar de cuenta y 16 Mi cartera | Cristóbal | Entrega 3 | Alta | Interfaz | Escritorio y móvil; en un archivo propio (ver apartado 5) | En curso |
+| Bocetos UI-17, UI-18 y UI-19 | Naybet | Entrega 3 | Alta | Interfaz | Devolver excedente, ceder el rol y pedir reasignación | En curso |
+| Diseño de interfaz (`DisenoInterfaz.md`) | Naybet | Entrega 3 | Alta | Documentación | — | Completado; se actualiza con los bocetos definitivos |
+| Manual de usuario | Naybet | Entrega 3 | Alta | Documentación | — | En revisión |
+| Mejoras en la demo | Naybet | Entrega 3 | Media | Implementación | Decisiones del cliente (devolución, reasignación con aprobación y cesión del rol), correo real con SendGrid solo a direcciones permitidas, y nueva interfaz con el estilo de la versión 2 de los bocetos | Completado |
+| Pruebas unitarias en la aplicación | Naybet | Entrega 3 | Alta | Pruebas | Batería de pruebas automáticas de la demo: unitarias, de integración, de permisos y «locas» (concurrencia, ataques y datos absurdos). Pasó de más de 70 al inicio del sprint a 95 al final, con las pruebas de las funciones nuevas | Completado |
+| Testeo de funciones básicas de la demo | Todo el grupo | Entrega 3 | Media | Pruebas | Recorridos a mano por las funciones principales, también con personas ajenas a la asignatura sin conocimientos de informática | Completado |
+| Documentar la implementación opcional | Naybet | Entrega 3 | Media | Documentación | Pendiente de que el grupo confirme el apartado 3 | En curso |
+| Informe Scrum | Naybet | Entrega 3 | Alta | Documentación | Markdown y PDF | En curso |
+| Terminar presentación | Todo el grupo | Defensa (16/12) | Alta | Presentación | Diapositivas para la defensa de la Entrega 3 | En curso |
 
 ## 5. Problemas y riesgos
 | Sprint | Problema o riesgo | Impacto | Solución aplicada | Estado |
 |---|---|---|---|---|
-| [...] | [...] | [...] | [...] | [...] |
+| 5 | La fecha de entrega se movió del 11/12 al 14/12 | Hubo que replanificar el sprint | Se ajustó el plan a la nueva fecha | Cerrado |
+| 5 | Doce cuestiones del cliente seguían abiertas al empezar el sprint | Bloqueaban parte del diseño y de los bocetos | Se cerraron en la reunión del 09/12 y se aplicaron enseguida a los artefactos | Cerrado |
+| 5 | Cristóbal no puede editar el archivo de Figma: su verificación de estudiante lleva días sin confirmarse | Retrasa sus pantallas | Diseña en un archivo propio con el tablero exportado como referencia, y se incorporan sus SVG al tablero común | En curso |
+| 5 | Los bocetos aún no recogen las decisiones del 09/12 y tres pantallas nuevas (UI-17 a UI-19) aún no tienen boceto | Diferencias entre los documentos y los bocetos | En `DisenoInterfaz.md` están marcados como «pendiente en el boceto» y listados por pantalla (apartado 7) | En curso |
+| 5 | Al actualizar el esquema, la demo publicada en Azure se quedó sin datos de demostración | La demo estuvo vacía unos minutos | Se recargaron los datos y se corrigió el arranque para que los recargue solo | Cerrado |
+| 5 | La demo y los bocetos difieren en algunas pantallas | Confusión al compararlos | Se adaptó la demo a la versión 2 de los bocetos y las diferencias que quedan están documentadas en `ImplementacionOpcional.md` | Cerrado |
 
 ## 6. Revisión y retrospectiva
-- Resultados conseguidos: [...]
-- Problemas encontrados: [...]
-- Qué ha funcionado bien: [...]
-- Qué debería mejorarse: [...]
-- Acciones de mejora y trabajo pendiente: [...]
-
-Entregar en Markdown y PDF final, conforme a §4.6 de la guía operativa.
+- **Resultados conseguidos:** el feedback de la Entrega 2 está aplicado. Las cuestiones del cliente están cerradas y llevadas al diseño. Los patrones, el diseño de la interfaz y el manual están redactados. Hay bocetos de las 16 pantallas en escritorio y móvil, y la demo pública incluye las decisiones del cliente y el estilo de los bocetos.
+- **Problemas encontrados:** dependencia de las respuestas del cliente hasta mitad del sprint, el acceso a Figma de un miembro y el cambio de fecha de entrega.
+- **Qué ha funcionado bien:** cerrar todas las cuestiones del cliente en una sola reunión con todo el grupo. Probar la demo con personas ajenas a la asignatura y sin conocimientos de informática, que miran la aplicación como lo haría un usuario real. Repartir los bocetos por pantallas con escritorio y móvil para cada persona. Revisar los documentos contra los bocetos y la demo, lo que encontró incoherencias antes de entregar.
+- **Qué debería mejorarse:** comprobar al principio del sprint que todos tienen acceso a las herramientas. Asignar desde el reparto las pantallas que nacen de decisiones nuevas. Fijar una fecha intermedia para tener los bocetos definitivos antes de redactar la documentación que depende de ellos.
+- **Acciones de mejora y trabajo pendiente:** terminar la versión definitiva de los bocetos y las pantallas UI-17, UI-18 y UI-19. Actualizar con ellas `DisenoInterfaz.md` y `ManualUsuario.md`. Confirmar el apartado 3 de `ImplementacionOpcional.md`. Preparar la defensa del 16/12.

@@ -579,4 +579,6 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 
 **Revisión interna del documento (10/12/2026).** Se retiró de la tabla anterior una supuesta errata: el importe en libras (£) de la factura TB-2026-01016 es correcto, porque es de un cliente del Reino Unido que factura en GBP (BR-12). También se corrigió el modelo de navegación: las opciones de Clientes, Aprobaciones, Cobros y Usuarios son para el Administrador **o** el Superadministrador; UI-19 se abre desde UI-04, UI-03 y UI-10, y UI-17 y UI-19 tienen ya sus salidas de éxito, error y cancelación.
 
-No se ha hecho una evaluación heurística formal ni pruebas con usuarios.
+**Pruebas informales de la demo.** El grupo y varias personas ajenas a la asignatura, sin conocimientos de informática, recorrieron a mano las funciones básicas de la demo, que sigue el estilo de estos bocetos.
+
+No se ha hecho una evaluación heurística formal ni pruebas de usabilidad con tareas y medidas.
