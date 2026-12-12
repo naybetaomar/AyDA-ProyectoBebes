@@ -779,16 +779,42 @@ async function loadConfig() {
   document.querySelector('#seriesForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);if(!ordinary.id)return;try{await api(`/api/series/${ordinary.id}`,{method:'PUT',body:JSON.stringify({prefijo:data.get('prefijo'),siguiente_numero:Number(data.get('siguiente_numero')),activa:data.get('activa')==='on'})});toast('Serie actualizada');await loadConfig()}catch(e){toast((e as Error).message)}});
 }
 
+// Abrir desde la búsqueda: se cargan los datos completos, como si se abriera desde su pantalla.
+async function openClientById(id:string){
+  try{
+    const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
+    const admin=role==='administrador'||role==='superadministrador';
+    const [clients,users,assignments]=await Promise.all([api('/api/clients'),admin?api('/api/users'):Promise.resolve([]),admin?api('/api/assignments'):Promise.resolve([])]) as [JsonRecord[],JsonRecord[],JsonRecord[]];
+    const client=clients.find(c=>String(c.id)===id);
+    if(!client){toast('Este cliente no pertenece a tu cartera');return}
+    await activateTab('clients');
+    await showClientDetail(client,users,assignments);
+  }catch(error){toast((error as Error).message)}
+}
+async function openInvoiceById(id:string){
+  try{
+    const [invoices,clients]=await Promise.all([api('/api/invoices'),api('/api/clients')]) as [JsonRecord[],JsonRecord[]];
+    const invoice=invoices.find(i=>String(i.id)===id);
+    if(!invoice){toast('No tienes acceso a esta factura');return}
+    await activateTab('invoices');
+    showInvoiceActions(invoice,clients);
+  }catch(error){toast((error as Error).message)}
+}
+
 async function runGlobalSearch() {
   const term=(document.querySelector('#globalSearch') as HTMLInputElement)?.value.trim();
   if(!term)return;
   try{
     const result=await api(`/api/search?q=${encodeURIComponent(term)}`) as JsonRecord;
     const modal=document.querySelector('#modal') as HTMLElement;modal.hidden=false;
-    modal.innerHTML=`<div class="modal-card"><div class="modal-head"><h2>Resultados de búsqueda</h2><button class="icon-btn" data-close>×</button></div>
-      <div class="assignment-list"><p class="eyebrow">Clientes</p>${result.clientes.length?result.clientes.map((c:JsonRecord)=>`<div><span><strong>${c.razon_social}</strong><small>${c.identificador_fiscal}</small></span></div>`).join(''):'<p class="muted">Sin coincidencias.</p>'}</div>
-      <div class="assignment-list"><p class="eyebrow">Facturas</p>${result.facturas.length?result.facturas.map((f:JsonRecord)=>`<div><span><strong>${f.numero_factura||'Sin emitir'}</strong><small>${f.razon_social} · ${f.estado_documental} · ${f.estado_cobro||'-'}</small></span></div>`).join(''):'<p class="muted">Sin coincidencias.</p>'}</div></div>`;
+    // Cada resultado se puede abrir: el cliente abre su ficha y la factura sus acciones.
+    modal.innerHTML=`<div class="modal-card search-results"><div class="modal-head"><div><p class="eyebrow">Búsqueda</p><h2>Resultados para «${term.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string))}»</h2></div><button class="icon-btn" data-close>×</button></div>
+      <p class="eyebrow">Clientes (${result.clientes.length})</p><div class="search-list">${result.clientes.length?result.clientes.map((c:JsonRecord)=>`<button type="button" class="search-item" data-open-client="${c.id}"><span><strong>${c.razon_social}</strong><small>${c.identificador_fiscal} · ${c.pais}</small></span><span class="status ${statusTone(c.estado_cliente)}">${c.estado_cliente}</span><span class="search-go" aria-hidden="true">›</span></button>`).join(''):'<p class="muted">Sin coincidencias.</p>'}</div>
+      <p class="eyebrow">Facturas (${result.facturas.length})</p><div class="search-list">${result.facturas.length?result.facturas.map((f:JsonRecord)=>`<button type="button" class="search-item" data-open-invoice="${f.id}"><span><strong>${f.numero_factura||'Sin emitir'}</strong><small>${f.razon_social} · ${money(f.total)}</small></span><span class="status ${statusTone(f.estado_cobro||f.estado_documental)}">${f.estado_cobro||f.estado_documental}</span><span class="search-go" aria-hidden="true">›</span></button>`).join(''):'<p class="muted">Sin coincidencias.</p>'}</div></div>`;
     modal.querySelectorAll('[data-close]').forEach(close=>close.addEventListener('click',()=>modal.hidden=true));
+    modal.querySelectorAll('[data-open-client]').forEach(el=>el.addEventListener('click',()=>openClientById(String(el.getAttribute('data-open-client')))));
+    modal.querySelectorAll('[data-open-invoice]').forEach(el=>el.addEventListener('click',()=>openInvoiceById(String(el.getAttribute('data-open-invoice')))));
+    (modal.querySelector('.search-item') as HTMLButtonElement|null)?.focus();
   }catch(error){toast((error as Error).message)}
 }
 
