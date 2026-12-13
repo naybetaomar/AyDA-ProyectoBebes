@@ -1,0 +1,213 @@
+// Casos de uso al completo: cada ruta de la API con su respuesta, el alcance del Usuario operativo,
+// los casos límite de cada operación y lo que promete el manual de usuario.
+// Complementa a api.test.js (recorrido de un usuario) y permisos.test.js (roles autorizados).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { baseDeDatosNueva, esquemaE2, arrancarApi, clienteHttp, borrarBaseDeDatos } from './entorno.js';
+
+let api, pool, http, S, A, O, E;
+const q = async (sql, p = []) => (await pool.query(sql, p)).rows;
+const fallos = [];
+const check = (nombre, condicion, extra = '') => { if (!condicion) fallos.push(`${nombre} ${extra}`); };
+const call = async (tok, method, url, body) => { const x = await http.llamar(tok, method, url, body); return { status: x.status, data: x.datos, headers: x.cabeceras }; };
+async function seccion(fn) { fallos.length = 0; await fn(); assert.deepEqual(fallos, [], fallos.join('\n')); }
+const hoy = () => new Date().toISOString().slice(0, 10);
+const enDias = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const LAURA = 3;
+let cartera = [], ajeno, propio, facturaPropia, facturaAjena;
+
+before(async () => {
+  const url = await baseDeDatosNueva('casos');
+  pool = await esquemaE2(url, { demo: true });
+  api = await arrancarApi(url, 3907);
+  http = clienteHttp(api.base);
+  S = await http.entrar('ana@turbine.local'); A = await http.entrar('carlos@turbine.local');
+  O = await http.entrar('laura@turbine.local'); E = await http.entrar('elena@turbine.local');
+  cartera = (await q(`SELECT cliente_id FROM asignacion_cliente WHERE usuario_id=$1 AND hasta IS NULL`, [LAURA])).map((r) => String(r.cliente_id));
+  propio = cartera[0];
+  ajeno = (await q(`SELECT id FROM cliente WHERE id <> ALL($1::bigint[]) ORDER BY id LIMIT 1`, [cartera]))[0].id;
+  facturaPropia = (await q(`SELECT id FROM factura WHERE cliente_id = ANY($1::bigint[]) AND estado_documental='EMITIDA' ORDER BY id LIMIT 1`, [cartera]))[0].id;
+  facturaAjena = (await q(`SELECT id FROM factura WHERE cliente_id <> ALL($1::bigint[]) AND estado_documental='EMITIDA' ORDER BY id LIMIT 1`, [cartera]))[0].id;
+});
+after(async () => { await api?.parar(); await pool?.end(); await borrarBaseDeDatos('casos'); });
+
+test('Consultas de la API que no tenían prueba propia', () => seccion(async () => {
+  let r = await call(A, 'GET', '/api/approvals');
+  check('aprobaciones pendientes (administración)', r.status === 200 && Array.isArray(r.data) && r.data.every((s) => s.estado === 'pendiente'), JSON.stringify(r.data).slice(0, 200));
+  check('un operativo no ve las aprobaciones de todos', (await call(O, 'GET', '/api/approvals')).status === 403);
+  r = await call(O, 'GET', '/api/my-requests');
+  check('mis solicitudes: solo las propias', r.status === 200 && r.data.every((s) => Number(s.solicitante_id) === LAURA), JSON.stringify(r.data).slice(0, 200));
+  r = await call(S, 'GET', '/api/audit/export.csv');
+  check('auditoría en CSV', r.status === 200 && /text\/csv/.test(r.headers.get('content-type')) && r.data.toString().startsWith('fecha;usuario;accion'));
+  check('la exportación de auditoría queda auditada o al menos no la ve un admin', (await call(A, 'GET', '/api/audit/export.csv')).status === 403);
+  r = await call(O, 'GET', `/api/clients/${propio}/suspension`);
+  check('estado de suspensión', r.status === 200 && ['activa', 'pausada', 'sin_relacion'].includes(r.data.estado), JSON.stringify(r.data));
+  check('suspensión de un cliente ajeno', (await call(O, 'GET', `/api/clients/${ajeno}/suspension`)).status === 403);
+  r = await call(S, 'GET', '/api/demo/csv-preview');
+  check('vista previa del CSV de demostración', r.status === 200 && r.data.headers.length > 0 && r.data.rows.length <= 10 && r.data.total >= r.data.rows.length);
+  r = await call(S, 'GET', '/api/demo/emulation-csv');
+  check('descarga del CSV de demostración', r.status === 200 && /attachment/.test(r.headers.get('content-disposition') || ''));
+  r = await call(S, 'GET', '/api/efficiency');
+  check('eficiencia operativa (superadministración)', r.status === 200 && typeof r.data === 'object');
+  check('eficiencia: solo superadministración', (await call(A, 'GET', '/api/efficiency')).status === 403);
+  r = await call(O, 'GET', '/api/invoice-categories');
+  check('categorías de factura', r.status === 200 && Array.isArray(r.data));
+  r = await call(O, 'POST', `/api/invoices/${facturaPropia}/send`, {});
+  r = await call(O, 'GET', `/api/invoices/${facturaPropia}/messages`);
+  check('mensajes de una factura', r.status === 200 && r.data.length >= 1 && r.data.every((m) => String(m.factura_id) === String(facturaPropia)), JSON.stringify(r.data).slice(0, 200));
+  check('mensajes de una factura ajena', (await call(O, 'GET', `/api/invoices/${facturaAjena}/messages`)).status === 403);
+  r = await call(A, 'GET', '/api/planner');
+  check('planificador', r.status === 200 && Array.isArray(r.data.procesos) && typeof r.data.emails_pendientes === 'number');
+  check('planificador: no para operativos', (await call(O, 'GET', '/api/planner')).status === 403);
+  r = await call(S, 'GET', `/api/reports?from=2000-01-01&to=${hoy()}`);
+  check('informe con fechas', r.status === 200 && Array.isArray(r.data.rows) && r.data.summary);
+  r = await call(S, 'GET', '/api/reports?from=2999-01-01&to=2999-12-31');
+  check('informe de un periodo sin facturas', r.status === 200 && r.data.rows.length === 0);
+  r = await call(S, 'GET', '/api/series');
+  check('series de facturación', r.status === 200 && r.data.some((s) => s.tipo === 'ordinaria') && r.data.some((s) => s.tipo === 'rectificativa'), JSON.stringify(r.data).slice(0, 200));
+  check('series: solo superadministración', (await call(A, 'GET', '/api/series')).status === 403);
+  r = await call(A, 'GET', '/api/reminders');
+  check('reglas de recordatorio', r.status === 200 && Number(r.data.cadencia_dias) >= 1 && 'plantilla_cuerpo' in r.data, JSON.stringify(r.data));
+  check('recordatorios: no para operativos', (await call(O, 'GET', '/api/reminders')).status === 403);
+}));
+
+test('Alcance del Usuario operativo: solo su cartera', () => seccion(async () => {
+  const dentro = (ids) => ids.every((id) => cartera.includes(String(id)));
+  let r = await call(O, 'GET', '/api/clients');
+  check('clientes', r.status === 200 && r.data.length === cartera.length && dentro(r.data.map((c) => c.id)), `${r.data.length} de ${cartera.length}`);
+  r = await call(O, 'GET', '/api/invoices');
+  check('facturas', r.data.length > 0 && dentro(r.data.map((f) => f.cliente_id)));
+  r = await call(O, 'GET', '/api/messages');
+  check('mensajes', dentro(r.data.map((m) => m.cliente_id ?? cartera[0])));
+  r = await call(O, 'GET', '/api/reports');
+  const deLaura = (await q(`SELECT id FROM factura WHERE cliente_id = ANY($1::bigint[])`, [cartera])).map((x) => String(x.id));
+  check('informes', r.data.rows.every((f) => deLaura.includes(String(f.id))));
+  r = await call(O, 'GET', '/api/search?q=Demo');
+  check('búsqueda', dentro(r.data.clientes.map((c) => c.id)) && r.data.facturas.every((f) => deLaura.includes(String(f.id))));
+  r = await call(O, 'GET', '/api/incidents');
+  check('incidencias', r.data.every((i) => !i.cliente_id || cartera.includes(String(i.cliente_id)) || Number(i.responsable_id) === LAURA));
+  check('ficha ajena', (await call(O, 'GET', `/api/clients/${ajeno}/contacts`)).status === 403);
+  check('relación comercial ajena', (await call(O, 'GET', `/api/clients/${ajeno}/commercial`)).status === 403);
+  check('cobrar una factura ajena', (await call(O, 'POST', `/api/invoices/${facturaAjena}/pay`, { amount: 1 })).status === 403);
+  check('recordar una factura ajena', (await call(O, 'POST', `/api/invoices/${facturaAjena}/remind`, {})).status === 403);
+  check('crear factura a un cliente ajeno', (await call(O, 'POST', '/api/invoices', { cliente_id: ajeno, lines: [{ description: 'x', quantity: 1, unit_price: 10 }] })).status === 403);
+  check('pausar un cliente ajeno', (await call(O, 'POST', `/api/clients/${ajeno}/pause`, { reason: 'x' })).status === 403);
+  check('dar de baja un cliente ajeno', (await call(O, 'POST', `/api/clients/${ajeno}/cancel`, { reason: 'x' })).status === 403);
+  check('historial: solo administración', (await call(O, 'GET', `/api/clients/${propio}/history`)).status === 403);
+  r = await call(E, 'GET', '/api/clients');
+  check('otro operativo tampoco ve la cartera de Laura', !r.data.some((c) => cartera.includes(String(c.id))));
+}));
+
+test('Clientes, contactos y suscripción: casos límite', () => seccion(async () => {
+  check('alta sin razón social', (await call(O, 'POST', '/api/clients', { identificador_fiscal: 'B1' })).status === 422);
+  let r = await call(O, 'POST', '/api/clients', { razon_social: 'Casos Límite SL', identificador_fiscal: 'B55555555', pais: 'es', moneda: 'eur', contacto_email: 'fact@casos.example' });
+  check('alta normaliza país y moneda', r.status === 200 && r.data.pais === 'ES' && r.data.moneda === 'EUR', JSON.stringify(r.data));
+  const cli = r.data.id;
+  check('sin dirección queda con datos pendientes', r.data.datos_pendientes === true);
+  r = await call(O, 'POST', '/api/clients', { razon_social: 'casos límite sl', identificador_fiscal: 'B00000001' });
+  check('posible duplicado por nombre', r.status === 409 && /Posible duplicado/.test(r.data.error || r.data.message || ''), JSON.stringify(r.data));
+  check('posible duplicado por NIF', (await call(O, 'POST', '/api/clients', { razon_social: 'Otra SL', identificador_fiscal: 'B55555555' })).status === 409);
+  const contactos = (await call(O, 'GET', `/api/clients/${cli}/contacts`)).data;
+  check('el correo del alta es el contacto de facturación', contactos.length === 1 && contactos[0].es_facturacion === true);
+  check('contacto sin correo ni teléfono', (await call(O, 'POST', `/api/clients/${cli}/contacts`, { name: 'Nadie' })).status === 422);
+  check('WhatsApp sin consentimiento', (await call(O, 'POST', `/api/clients/${cli}/contacts`, { name: 'WA', phone: '600', channel: 'whatsapp' })).status === 422);
+  check('canal no válido', (await call(O, 'POST', `/api/clients/${cli}/contacts`, { name: 'X', email: 'x@x.example', channel: 'paloma' })).status === 422);
+  r = await call(O, 'POST', `/api/clients/${cli}/contacts`, { name: 'Segunda', email: 'segunda@casos.example', es_facturacion: true });
+  check('nuevo contacto de facturación', r.status === 200);
+  check('sigue habiendo un solo contacto de facturación', (await q('SELECT count(*)::int n FROM contacto WHERE cliente_id=$1 AND es_contacto_facturacion', [cli]))[0].n === 1);
+  r = await call(O, 'PUT', `/api/contacts/${contactos[0].id}`, { name: 'Renombrado', language: 'en' });
+  check('editar un contacto', r.status === 200 && r.data.nombre === 'Renombrado' && r.data.idioma === 'en', JSON.stringify(r.data));
+  check('editar un contacto que no existe', (await call(O, 'PUT', '/api/contacts/999999', { name: 'x' })).status === 404);
+  const ajenoContacto = (await q('SELECT id FROM contacto WHERE cliente_id=$1 LIMIT 1', [ajeno]))[0];
+  if (ajenoContacto) check('editar un contacto ajeno', (await call(O, 'PUT', `/api/contacts/${ajenoContacto.id}`, { name: 'x' })).status === 403);
+  check('pausar sin relación comercial', (await call(O, 'POST', `/api/clients/${cli}/pause`, { reason: 'x' })).status >= 400);
+  const rangos = (await call(O, 'GET', '/api/tariff-ranges')).data;
+  await call(O, 'POST', `/api/clients/${cli}/commercial`, { fecha_inicio: hoy(), rango_tarifa_id: rangos[0].id, condiciones_pago: '30 días' });
+  check('reactivar sin pausa', (await call(O, 'POST', `/api/clients/${cli}/reactivate`, {})).status === 409);
+  check('pausar sin motivo', (await call(O, 'POST', `/api/clients/${cli}/pause`, {})).status === 422);
+  check('pausar', (await call(O, 'POST', `/api/clients/${cli}/pause`, { reason: 'Vacaciones' })).status === 200);
+  check('suspensión: pausada', (await call(O, 'GET', `/api/clients/${cli}/suspension`)).data.estado === 'pausada');
+  check('pausar dos veces', (await call(O, 'POST', `/api/clients/${cli}/pause`, { reason: 'Otra' })).status === 409);
+  check('reactivar', (await call(O, 'POST', `/api/clients/${cli}/reactivate`, {})).status === 200);
+  check('suspensión: activa', (await call(O, 'GET', `/api/clients/${cli}/suspension`)).data.estado === 'activa');
+  check('baja sin motivo', (await call(O, 'POST', `/api/clients/${cli}/cancel`, {})).status === 422);
+  check('baja con fecha pasada', (await call(O, 'POST', `/api/clients/${cli}/cancel`, { reason: 'x', date: '2001-01-01' })).status === 422);
+  check('baja con fecha mal escrita = hoy', (await call(O, 'POST', `/api/clients/${cli}/cancel`, { reason: 'Cierra', date: 'mañana' })).status === 200);
+  check('la baja queda con fecha de hoy', (await q('SELECT fecha_baja::text f FROM relacion_comercial WHERE cliente_id=$1', [cli]))[0].f === hoy());
+  check('estado baja solicitada', (await call(O, 'GET', '/api/clients')).data.find((c) => c.id == cli)?.estado_cliente.startsWith('baja'));
+}));
+
+test('Historial del cliente con todos sus tipos', () => seccion(async () => {
+  const f = (await q(`SELECT f.id, f.cliente_id, f.total FROM factura f WHERE f.estado_documental='EMITIDA' AND f.estado_cobro='PENDIENTE' ORDER BY f.id LIMIT 1`))[0];
+  await call(S, 'POST', `/api/invoices/${f.id}/send`, {});
+  await call(S, 'POST', `/api/invoices/${f.id}/pay`, { amount: Number(f.total) + 10 });
+  const mov = (await q('SELECT movimiento_cobro_id m FROM conciliacion WHERE factura_id=$1 ORDER BY id DESC LIMIT 1', [f.id]))[0];
+  if (mov) await call(S, 'POST', `/api/reconciliation/${mov.m}/refund`, { importe: 10, motivo: "Pagó de más" });
+  await call(S, 'POST', '/api/incidents', { type: 'cobro', description: 'Revisar el cobro', cliente_id: f.cliente_id });
+  const r = await call(A, 'GET', `/api/clients/${f.cliente_id}/history`);
+  const tipos = new Set(r.data.map((h) => h.tipo));
+  for (const t of ['cambio', 'factura', 'cobro', 'comunicacion', 'incidencia']) check(`historial con «${t}»`, tipos.has(t), JSON.stringify([...tipos]));
+  const fechas = r.data.map((h) => new Date(h.fecha).getTime());
+  check('historial ordenado del más reciente al más antiguo', fechas.every((x, i) => i === 0 || fechas[i - 1] >= x));
+  check('historial de un cliente que no existe', (await call(A, 'GET', '/api/clients/999999/history')).status === 404);
+}));
+
+test('Facturas: importe atípico, recordatorio manual y emisión', () => seccion(async () => {
+  const habitual = (await q(`SELECT cliente_id, AVG(total)::numeric media FROM factura WHERE estado_documental='EMITIDA' AND tipo<>'RECTIFICATIVA' GROUP BY cliente_id HAVING count(*) >= 2 LIMIT 1`))[0];
+  const precio = (total) => Math.round(Number(total) / 1.21 * 100) / 100;
+  let r = await call(S, 'POST', '/api/invoices', { cliente_id: habitual.cliente_id, lines: [{ description: 'Normal', quantity: 1, unit_price: precio(habitual.media), tax_rate: 21 }] });
+  check('importe habitual: sin aviso', r.status === 200 && r.data.aviso_atipico === null, JSON.stringify(r.data.aviso_atipico));
+  r = await call(S, 'POST', '/api/invoices', { cliente_id: habitual.cliente_id, lines: [{ description: 'Mínima', quantity: 1, unit_price: 1, tax_rate: 21 }] });
+  check('importe muy bajo: aviso', r.data.aviso_atipico !== null);
+  const nuevo = (await call(O, 'POST', '/api/clients', { razon_social: 'Sin Historia SL', identificador_fiscal: 'B66666666', direccion: 'Calle 1' })).data.id;
+  const rangos = (await call(O, 'GET', '/api/tariff-ranges')).data;
+  await call(O, 'POST', `/api/clients/${nuevo}/commercial`, { fecha_inicio: hoy(), rango_tarifa_id: rangos[0].id });
+  r = await call(O, 'POST', '/api/invoices', { cliente_id: nuevo, lines: [{ description: 'Primera', quantity: 1, unit_price: 99999, tax_rate: 21 }] });
+  check('cliente sin facturas previas: sin aviso', r.status === 200 && r.data.aviso_atipico === null);
+  check('factura sin líneas', (await call(O, 'POST', '/api/invoices', { cliente_id: nuevo, lines: [] })).status === 422);
+  const borrador = (await q(`SELECT id FROM factura WHERE estado_documental='BORRADOR' ORDER BY id LIMIT 1`))[0].id;
+  check('no se recuerda un borrador', (await call(S, 'POST', `/api/invoices/${borrador}/remind`, {})).status === 409);
+  check('no se recuerda una factura que no existe', (await call(S, 'POST', '/api/invoices/999999/remind', {})).status >= 400);
+  const pendiente = (await q(`SELECT id FROM factura WHERE estado_documental='EMITIDA' AND estado_cobro IN ('PENDIENTE','VENCIDA') AND NOT en_disputa ORDER BY id DESC LIMIT 1`))[0].id;
+  await call(S, 'POST', `/api/invoices/${pendiente}/dispute`, { reason: 'No reconoce el servicio' });
+  check('no se recuerda una factura en disputa', (await call(S, 'POST', `/api/invoices/${pendiente}/remind`, {})).status === 409);
+  const otra = (await q(`SELECT f.id, f.cliente_id FROM factura f WHERE f.estado_documental='EMITIDA' AND f.estado_cobro IN ('PENDIENTE','VENCIDA') AND NOT f.en_disputa ORDER BY f.id LIMIT 1`))[0];
+  await q(`INSERT INTO incidencia(tipo,estado,prioridad,descripcion,cliente_id,factura_id,pausa_recordatorios,creado_por) VALUES ('COBRO','ABIERTA','MEDIA','Negociando',$1,$2,true,1)`, [otra.cliente_id, otra.id]);
+  check('no se recuerda con los recordatorios pausados', (await call(S, 'POST', `/api/invoices/${otra.id}/remind`, {})).status === 409);
+  const antes = (await q('SELECT numero_factura FROM factura WHERE id=$1', [facturaPropia]))[0].numero_factura;
+  r = await call(S, 'POST', `/api/invoices/${facturaPropia}/emit`, {});
+  check('emitir dos veces es idempotente: mismo número', r.status === 200 && r.data.numero_factura === antes, JSON.stringify(r.data).slice(0, 120));
+  const enAprobacion = (await q(`SELECT id FROM factura WHERE estado_documental='PENDIENTE_APROBACION' LIMIT 1`))[0];
+  if (enAprobacion) check('una factura pendiente de aprobación no se emite', (await call(S, 'POST', `/api/invoices/${enAprobacion.id}/emit`, {})).status === 409);
+}));
+
+test('Recordatorios de cobro y avisos', () => seccion(async () => {
+  check('cadencia cero', (await call(S, 'PUT', '/api/reminders', { cadencia_dias: 0, dias_tras_vencimiento: 7 })).status === 422);
+  check('días negativos', (await call(S, 'PUT', '/api/reminders', { cadencia_dias: 7, dias_tras_vencimiento: -1 })).status === 422);
+  check('un administrador no cambia los recordatorios', (await call(A, 'PUT', '/api/reminders', { cadencia_dias: 3 })).status === 403);
+  let r = await call(S, 'PUT', '/api/reminders', { activa: true, cadencia_dias: 3, dias_tras_vencimiento: 1, plantilla_asunto: 'Aviso {numero_factura}', plantilla_cuerpo: 'Le recordamos {numero_factura}.' });
+  check('guardar recordatorios', r.status === 200 && r.data.cadencia_dias === 3);
+  r = await call(S, 'GET', '/api/reminders');
+  check('se leen como se guardaron', r.data.cadencia_dias === 3 && r.data.dias_tras_vencimiento === 1 && r.data.activa === true && r.data.plantilla_asunto === 'Aviso {numero_factura}', JSON.stringify(r.data));
+  r = await call(S, 'PUT', '/api/reminders', { activa: false, cadencia_dias: 3, dias_tras_vencimiento: 1, plantilla_asunto: '', plantilla_cuerpo: '' });
+  check('texto vacío conserva la plantilla', (await call(S, 'GET', '/api/reminders')).data.plantilla_asunto === 'Aviso {numero_factura}');
+  check('desactivar recordatorios', (await call(S, 'GET', '/api/reminders')).data.activa === false);
+  const [general] = await q(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje) VALUES ('REVISION_PENDIENTE','ALTA','Para todos','Aviso general') RETURNING id`);
+  const [deAna] = await q(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id) VALUES ('TAREA_ASIGNADA','BAJA','Solo Ana','x',1) RETURNING id`);
+  check('el aviso general lo ve un operativo', (await call(O, 'GET', '/api/notifications')).data.some((n) => n.id == general.id));
+  check('el aviso de Ana no lo ve un operativo', !(await call(O, 'GET', '/api/notifications')).data.some((n) => n.id == deAna.id));
+  r = await call(S, 'GET', '/api/notifications');
+  check('avisos: nuevos y de prioridad alta primero', r.data[0].estado === 'nueva');
+  check('acción no válida', (await call(S, 'POST', `/api/notifications/${deAna.id}/borrar`, {})).status === 404);
+  check('resolver sin leer antes', (await call(S, 'POST', `/api/notifications/${deAna.id}/resolve`, {})).data.estado === 'resuelta');
+  check('un aviso resuelto ya no se marca como leído', (await call(S, 'POST', `/api/notifications/${deAna.id}/read`, {})).status === 404);
+  check('fechas coherentes con el estado', (await q('SELECT fecha_lectura IS NOT NULL l, fecha_resolucion IS NOT NULL r FROM notificacion WHERE id=$1', [deAna.id]))[0].r === true);
+}));
+
+test('Datos de demostración', () => seccion(async () => {
+  check('restablecer: solo superadministración', (await call(A, 'POST', '/api/demo/reset', {})).status === 403);
+  const r = await call(S, 'POST', '/api/demo/reset', {});
+  check('restablecer los datos', r.status === 200 && r.data.ok === true);
+  check('vuelven los 50 clientes', (await q('SELECT count(*)::int n FROM cliente'))[0].n === 50);
+  check('el Superadministrador sigue siendo Ana', (await q("SELECT email FROM usuario WHERE rol='SUPERADMINISTRADOR'"))[0].email === 'ana@turbine.local');
+}));

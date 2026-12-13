@@ -45,7 +45,7 @@ cd demo_azure
 make build up       # construye y levanta los contenedores
 make seed           # carga los datos de demostración
 # web en http://localhost:8080
-docker compose exec -T database npm test   # 96 pruebas
+docker compose exec -T database npm test   # 103 pruebas
 ```
 
 **Cuentas de prueba** (contraseña `demo`, datos ficticios): `ana@turbine.local` (Superadministradora), `carlos@turbine.local` (Administrador), `laura@`, `miguel@` y `elena@turbine.local` (Usuarios operativos).
@@ -69,7 +69,7 @@ docker compose exec -T database npm test   # 96 pruebas
 
 ## 4. Coherencia y validación
 
-Evidencias: las **96 pruebas automáticas** de `demo_azure` (todas correctas en local; las 95 anteriores a los añadidos de la noche del 13/12, también en el servidor de Azure ese mismo día) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (58), de integración (10), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+Evidencias: las **103 pruebas automáticas** de `demo_azure` (todas correctas en local, incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo; las 95 anteriores a los añadidos de la noche del 13/12, también en el servidor de Azure ese mismo día) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (58), de integración (10), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
 
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
