@@ -131,8 +131,9 @@ Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en 
 | UI-09, UI-12, UI-13 | Pestañas (Abiertas / Cerradas, Todos / Fallidos, Por conciliar / Conciliados) | Una sola lista con el estado de cada fila |
 | UI-10 Usuarios | «Desactivar» dentro del menú «···» de la fila | Botones visibles en la fila |
 | UI-14 Configuración | Subapartados (General, Cierre mensual, Auditoría, Herramientas) | Todas las secciones en una sola página |
+| UI-17 Devolver excedente | Sin opciones de prueba | Añade «Respuesta del proveedor (simulación de la demo)» para poder probar una devolución rechazada |
 
-En sentido contrario, la demo ya incluye las decisiones del cliente del 09/12 que los bocetos todavía no recogen (devolución, cesión del rol, reasignación con aprobación, umbral por porcentaje): ver DisenoInterfaz, apartado 7.
+El 13/12/2026 se adaptaron también las ventanas de devolver excedente, ceder la superadministración y solicitar reasignación a sus bocetos (UI-17, UI-18 y UI-19), en escritorio y en móvil. En sentido contrario, la demo ya incluye decisiones del cliente del 09/12 que los bocetos todavía no recogen, como el umbral por porcentaje: ver DisenoInterfaz, apartado 7.
 
 **Pendiente de implementar:** reintento automático de envíos (RB-43); plazos de conservación, bloqueo y anonimización (RB-45); edición de rangos de tarifa (CU-14); API para sistemas externos (PD-05).
 

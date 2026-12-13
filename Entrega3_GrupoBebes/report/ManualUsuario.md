@@ -260,10 +260,13 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 
 ![Cobros](../prototipos/boceto_figma/13_cobros.svg)
 
-**Pasos para devolver lo cobrado de más** (ventana UI-17, boceto pendiente):
+**Pasos para devolver lo cobrado de más** (ventana UI-17):
 1. En un cobro con importe *sin aplicar*, pulsa **Devolver**.
-2. Indica el importe (por defecto, todo lo que sobra) y el **motivo**.
-3. Confirma.
+2. Revisa el resumen: lo cobrado, lo aplicado a la factura y lo que queda sin aplicar.
+3. Indica el importe (por defecto, todo lo que sobra) y el **motivo**.
+4. Pulsa **Devolver**.
+
+![Devolver excedente](../prototipos/boceto_figma/17_devolver_excedente.svg)
 
 **Resultado esperado:** el dinero vuelve al cliente **por el mismo medio de pago y a la misma cuenta de la que vino**. No se puede elegir otra cuenta, para que la aplicación no sirva para mover dinero de un sitio a otro. El cobro muestra la devolución con su referencia.
 
@@ -275,10 +278,13 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 **Pasos para asignar** (cliente sin responsable):
 1. En la ficha del cliente, abre la **asignación**, elige el Usuario operativo y confirma.
 
-**Pasos para reasignar** (el cliente ya tiene responsable; ventana UI-19, boceto pendiente):
-1. Elige el nuevo responsable e indica el **motivo**. Para pasar toda la cartera de un usuario, usa **Reasignar cartera** en Usuarios.
-2. La petición queda pendiente en **Aprobaciones**: la aprueba **otro** Administrador o el Superadministrador.
-3. Al aprobarse, los clientes pasan al nuevo responsable con sus tareas e incidencias abiertas, y se avisa al nuevo responsable, al anterior y a quien la pidió.
+**Pasos para reasignar** (el cliente ya tiene responsable; ventana UI-19):
+1. En la ficha del cliente, abre la **asignación** y pulsa **Solicitar reasignación**. Para pasar toda la cartera de un usuario, también puedes usar **Reasignar cartera** en Usuarios.
+2. En **Clientes**, elige *los elegidos* o *toda la cartera* del responsable actual; después, el nuevo responsable y el **motivo**.
+3. Pulsa **Pedir aprobación**. La petición queda pendiente en **Aprobaciones**: la aprueba **otro** Administrador o el Superadministrador.
+4. Al aprobarse, los clientes pasan al nuevo responsable con sus tareas e incidencias abiertas, y se avisa al nuevo responsable, al anterior y a quien la pidió.
+
+![Solicitar reasignación](../prototipos/boceto_figma/19_solicitar_reasignacion.svg)
 
 **Pasos para delegar** (vacaciones o bajas):
 1. En **Clientes → Delegaciones**, elige el titular, el suplente y la fecha de fin.
@@ -310,11 +316,15 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 
 **Antes de empezar:** ni tú ni quien te sustituye podéis tener tareas o incidencias abiertas.
 
-**Pasos** (formulario UI-18, boceto pendiente):
+**Pasos** (formulario UI-18):
 1. En **Usuarios**, en tu fila, pulsa **Ceder mi rol**.
 2. Elige el **Administrador** que te sustituye.
 3. Elige qué haces tú después: **quedarme como Administrador**, **pasar a Usuario operativo** o **dejar la aplicación**.
-4. Confirma.
+4. Pulsa **Ceder rol**. Aparece un resumen de lo que va a pasar: revísalo y pulsa **Confirmar y ceder** (o **Volver** para cambiar algo).
+
+![Ceder superadministración](../prototipos/boceto_figma/18_ceder_superadministracion.svg)
+
+![Confirmación de la cesión](../prototipos/boceto_figma/18b_ceder_confirmacion.svg)
 
 **Resultado esperado:** el cambio se hace de una sola vez y siempre hay exactamente un Superadministrador. El nuevo recibe un aviso. Si elegiste dejar la aplicación, tu sesión se cierra y tu cuenta queda desactivada (no se borra).
 

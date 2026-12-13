@@ -66,7 +66,7 @@ Las tareas están en el tablero con responsable, milestone «Entrega 3», priori
 | Bocetos 03 Clientes, 11 Aprobaciones y 12 Mensajes | Guillermo | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
 | Bocetos 13 Cobros y 14 Configuración | Loraine | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
 | Bocetos 15 Cambiar de cuenta y 16 Mi cartera | Cristóbal | Entrega 3 | Alta | Interfaz | Escritorio y móvil; en un archivo propio (ver apartado 5) | En curso |
-| Bocetos UI-17, UI-18 y UI-19 | Naybet | Entrega 3 | Alta | Interfaz | Devolver excedente, ceder el rol y pedir reasignación | En curso |
+| Bocetos UI-17, UI-18 y UI-19 | Naybet | Entrega 3 | Alta | Interfaz | Devolver excedente, ceder el rol (con su confirmación) y pedir reasignación, en escritorio y móvil; la demo se adaptó a ellos | Completado |
 | Diseño de interfaz (`DisenoInterfaz.md`) | Naybet | Entrega 3 | Alta | Documentación | — | Completado; se actualiza con los bocetos definitivos |
 | Manual de usuario | Naybet | Entrega 3 | Alta | Documentación | — | En revisión |
 | Mejoras en la demo | Naybet | Entrega 3 | Media | Implementación | Decisiones del cliente (devolución, reasignación con aprobación y cesión del rol), correo real con SendGrid solo a direcciones permitidas, y nueva interfaz con el estilo de la versión 2 de los bocetos | Completado |
@@ -82,7 +82,7 @@ Las tareas están en el tablero con responsable, milestone «Entrega 3», priori
 | 5 | La fecha de entrega se movió del 11/12 al 14/12 | Hubo que replanificar el sprint | Se ajustó el plan a la nueva fecha | Cerrado |
 | 5 | Doce cuestiones del cliente seguían abiertas al empezar el sprint | Bloqueaban parte del diseño y de los bocetos | Se cerraron en la reunión del 09/12 y se aplicaron enseguida a los artefactos | Cerrado |
 | 5 | Cristóbal no puede editar el archivo de Figma: su verificación de estudiante lleva días sin confirmarse | Retrasa sus pantallas | Diseña en un archivo propio con el tablero exportado como referencia, y se incorporan sus SVG al tablero común | En curso |
-| 5 | Los bocetos aún no recogen las decisiones del 09/12 y tres pantallas nuevas (UI-17 a UI-19) aún no tienen boceto | Diferencias entre los documentos y los bocetos | En `DisenoInterfaz.md` están marcados como «pendiente en el boceto» y listados por pantalla (apartado 7) | En curso |
+| 5 | Los bocetos aún no recogen las decisiones del 09/12 y las tres pantallas nuevas (UI-17 a UI-19) no tenían boceto | Diferencias entre los documentos y los bocetos | UI-17 a UI-19 se dibujaron el 13/12. Lo demás está marcado en `DisenoInterfaz.md` como «pendiente en el boceto» y listado por pantalla (apartado 7) | En curso |
 | 5 | Al actualizar el esquema, la demo publicada en Azure se quedó sin datos de demostración | La demo estuvo vacía unos minutos | Se recargaron los datos y se corrigió el arranque para que los recargue solo | Cerrado |
 | 5 | La demo y los bocetos difieren en algunas pantallas | Confusión al compararlos | Se adaptó la demo a la versión 2 de los bocetos y las diferencias que quedan están documentadas en `ImplementacionOpcional.md` | Cerrado |
 

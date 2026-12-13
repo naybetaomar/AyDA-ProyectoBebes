@@ -1,7 +1,7 @@
 # Diseño de la interfaz gráfica
 **Equipo:** Bebés · **Versión:** borrador 0.2 (10/12/2026)
 
-> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen ya el comportamiento acordado con el cliente el 09/12; lo que los bocetos de Figma aún no recogen está marcado como **(pendiente en el boceto)** y resumido en el apartado 7. Cuando el grupo actualice los bocetos y dibuje UI-17, UI-18 y UI-19, solo habrá que revisar las imágenes y los nombres de los botones.
+> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen ya el comportamiento acordado con el cliente el 09/12; lo que los bocetos de Figma aún no recogen está marcado como **(pendiente en el boceto)** y resumido en el apartado 7. UI-17, UI-18 y UI-19 ya tienen boceto (13/12/2026). Cuando el grupo actualice los demás bocetos, solo habrá que revisar las imágenes y los nombres de los botones.
 
 ## 1. Contexto de uso
 
@@ -20,7 +20,7 @@ Turbine es una aplicación web interna de facturación y cobro para una pequeña
 
 ## 2. Catálogo de pantallas
 
-Los bocetos están en `../prototipos/boceto_figma/` (SVG) y `../prototipos/boceto_html/` (HTML), con un archivo de escritorio y otro de móvil por pantalla. Las capturas de la demo de partida están en `../prototipos/capturas_demo/`.
+Los bocetos están en `../prototipos/boceto_figma/` (SVG) y `../prototipos/boceto_html/` (HTML), con un archivo de escritorio y otro de móvil por pantalla (UI-17, UI-18 y UI-19 solo en SVG). Las capturas de la demo de partida están en `../prototipos/capturas_demo/`.
 
 | ID | Pantalla | Actor | Caso(s) de uso | Objetivo | Boceto |
 |---|---|---|---|---|---|
@@ -40,9 +40,9 @@ Los bocetos están en `../prototipos/boceto_figma/` (SVG) y `../prototipos/bocet
 | UI-14 | Configuración | Superadministrador | CU-54, CU-21, CU-25, CU-26, CU-52, CU-55 | Parámetros generales, cierre mensual, auditoría y herramientas de demostración | `14_configuracion` |
 | UI-15 | Cambiar de cuenta (ventana) | Todos | CU-48 | Cambiar de usuario volviendo a autenticarse (útil en la demostración) | `15_cambiar_cuenta` |
 | UI-16 | Mi cartera | Usuario operativo | CU-02, CU-39 (RB-15) | Ver solo los clientes asignados | `16_clientes_operativo` |
-| UI-17 | Devolver excedente (ventana en UI-13) | Administrador | CU-35 FA-3 (RB-40) | Devolver lo cobrado de más por el mismo medio de pago | *Pendiente de boceto* |
-| UI-18 | Ceder superadministración (formulario en UI-10) | Superadministrador | CU-49 FA-2 (RB-39, RB-42) | Elegir al sustituto y qué hace él después | *Pendiente de boceto* |
-| UI-19 | Solicitar reasignación (ventana en UI-04, UI-03 o UI-10) | Administrador | CU-50 FA-1 (RB-41) | Pedir que uno o varios clientes pasen a otro usuario; se resuelve en UI-11 | *Pendiente de boceto* |
+| UI-17 | Devolver excedente (ventana en UI-13) | Administrador | CU-35 FA-3 (RB-40) | Devolver lo cobrado de más por el mismo medio de pago | `17_devolver_excedente` |
+| UI-18 | Ceder superadministración (formulario en UI-10) | Superadministrador | CU-49 FA-2 (RB-39, RB-42) | Elegir al sustituto y qué hace él después | `18_ceder_superadministracion`, `18b_ceder_confirmacion` |
+| UI-19 | Solicitar reasignación (ventana en UI-04, UI-03 o UI-10) | Administrador | CU-50 FA-1 (RB-41) | Pedir que uno o varios clientes pasen a otro usuario; se resuelve en UI-11 | `19_solicitar_reasignacion` |
 
 Los casos de uso sin pantalla propia en esta versión son los de configuración avanzada (CU-14, CU-30, CU-38), informes (CU-43, CU-44, CU-46, CU-47), importaciones (CU-05, CU-06), privacidad (CU-09) y copias (CU-53, CU-59). Se acceden desde Configuración o desde las acciones de la ficha y quedan como trabajo siguiente.
 
@@ -441,11 +441,12 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 - Acceso: «Devolver» en un movimiento de UI-13 con importe sin aplicar.
 - Objetivo: devolver lo cobrado de más por el mismo medio y a la misma cuenta.
 
-**Boceto:** pendiente. Mientras tanto, sirve de referencia la ventana «Devolver lo cobrado de más» de la demo.
+**Boceto:** ![Devolver excedente](../prototipos/boceto_figma/17_devolver_excedente.svg)
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
 | Texto informativo | Medio y cuenta de origen (pasarela o transferencia) | — | No se puede elegir otra cuenta |
+| Resumen | Importe del cobro, lo aplicado a la factura y lo que queda sin aplicar | — | — |
 | Importe | Por defecto, todo lo sin aplicar | — | Mayor que cero y no más de lo sin aplicar |
 | Motivo | Texto | — | Obligatorio |
 | Devolver / Cancelar | — | Ejecuta la devolución con el proveedor / cierra | — |
@@ -463,7 +464,9 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 - Acceso: «Ceder mi rol» en la fila propia de UI-10.
 - Objetivo: elegir quién le sustituye y qué hace él después.
 
-**Boceto:** pendiente.
+**Boceto:** ![Ceder superadministración](../prototipos/boceto_figma/18_ceder_superadministracion.svg)
+
+![Confirmación de la cesión](../prototipos/boceto_figma/18b_ceder_confirmacion.svg)
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
@@ -485,7 +488,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 - Acceso: «Gestionar asignación» en UI-04 (si ya tiene responsable), la selección de UI-03 o «Reasignar cartera» en UI-10.
 - Objetivo: pedir que uno o varios clientes pasen a otro Usuario operativo.
 
-**Boceto:** pendiente.
+**Boceto:** ![Solicitar reasignación](../prototipos/boceto_figma/19_solicitar_reasignacion.svg)
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
@@ -569,6 +572,8 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 | No se ve lo que cada usuario tiene a su nombre antes de cambiarle el rol | Columna «A su nombre» y botón «Reasignar cartera» | UI-10 |
 | La reasignación solo se puede pedir desde la ficha | Selección de filas y «Reasignar» en Clientes | UI-03 |
 | Cobros no muestra lo que queda sin aplicar ni las devoluciones | Importe sin aplicar, botón «Devolver» y devoluciones de cada movimiento | UI-13 |
+
+**Bocetos de UI-17, UI-18 y UI-19 (13/12/2026).** Recogen las tres ventanas nuevas. Al revisarlos se corrigieron tres cosas antes de darlos por buenos: los botones de opción se habían exportado como texto; en UI-19 la identidad de arriba era la Superadministradora, que no pide aprobación, y pasó a ser un Administrador; y el texto junto al botón decía que solo aprueba el Superadministrador, cuando según RB-41 la aprueba otro Administrador o el Superadministrador. La demo se ajustó a estos bocetos. Los botones «Ceder mi rol» (UI-10) y «Devolver» (UI-13) ya están en la versión 2 de esas pantallas; sus marcas se quitarán cuando se incorpore la versión definitiva de UI-10 y UI-13.
 
 **Revisión informal con personas ajenas al proyecto.** Se enseñaron los bocetos a varias personas ajenas al proyecto. Señalaron que el listado de facturas sobrecarga visualmente porque muestra todas a la vez, y sugirieron poder plegarlas y filtrarlas, además de un índice para saltar entre secciones. Decisiones del equipo:
 

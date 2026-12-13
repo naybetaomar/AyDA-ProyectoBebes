@@ -97,59 +97,99 @@ function toast(message: string) {
   window.setTimeout(() => element.classList.remove('show'), 2600);
 }
 
-type DialogField={name:string;label:string;type?:'text'|'number'|'date'|'select'|'textarea';value?:string;required?:boolean;min?:string;step?:string;placeholder?:string;options?:Array<{value:string;label:string}>};
+type DialogOption={value:string;label:string;desc?:string;chip?:string};
+type DialogField={name:string;label:string;type?:'text'|'number'|'date'|'select'|'textarea'|'radio';value?:string;required?:boolean;min?:string;step?:string;placeholder?:string;hint?:string;options?:DialogOption[]};
+// Texto con partes en negrita, sin innerHTML (los nombres vienen de la base de datos).
+type Segment=string|{b:string};
+// Opciones de las ventanas con el formato de los bocetos v2 (UI-17, UI-18, UI-19).
+type DialogOptions={eyebrow?:string;info?:Segment[];summary?:Array<{label:string;value:string;extra?:string}>;footnote?:string;cancelLabel?:string;layout?:'sheet'|'full'};
 
-function showFormDialog(title:string,fields:DialogField[],submitLabel='Continuar',description=''):Promise<Record<string,string>|null>{
+function appendSegments(element:HTMLElement,segments:Segment[]){for(const part of segments){if(typeof part==='string')element.append(document.createTextNode(part));else{const strong=document.createElement('strong');strong.textContent=part.b;element.append(strong)}}}
+
+function dialogHeading(title:string,eyebrow?:string):{heading:HTMLElement;close:HTMLButtonElement}{
+  const heading=document.createElement('div');heading.className='modal-head';
+  const titles=document.createElement('div');titles.className='head-titles';
+  if(eyebrow){const kicker=document.createElement('p');kicker.className='eyebrow';kicker.textContent=eyebrow;titles.append(kicker)}
+  const titleElement=document.createElement('h2');titleElement.textContent=title;titles.append(titleElement);
+  const close=document.createElement('button');close.type='button';close.className='icon-btn';close.setAttribute('aria-label','Cerrar');close.textContent='×';
+  heading.append(titles,close);return {heading,close};
+}
+
+function showFormDialog(title:string,fields:DialogField[],submitLabel='Continuar',description='',options:DialogOptions={}):Promise<Record<string,string>|null>{
   const modal=document.querySelector('#modal') as HTMLElement;
   modal.replaceChildren();modal.hidden=false;
+  if(options.layout)modal.dataset.layout=options.layout;else delete modal.dataset.layout;
   const card=document.createElement('section');card.className='modal-card';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
-  const heading=document.createElement('div');heading.className='modal-head';
-  const titleElement=document.createElement('h2');titleElement.textContent=title;
-  const close=document.createElement('button');close.type='button';close.className='icon-btn';close.setAttribute('aria-label','Cerrar');close.textContent='×';
-  heading.append(titleElement,close);card.append(heading);
-  if(description){const help=document.createElement('p');help.className='muted';help.textContent=description;card.append(help)}
+  if(Object.keys(options).length)card.classList.add('dialog-v2');
+  const {heading,close}=dialogHeading(title,options.eyebrow);card.append(heading);
+  if(description){const help=document.createElement('p');help.className='muted dialog-description';help.textContent=description;card.append(help)}
   const form=document.createElement('form');form.className='form-grid dialog-fields';
+  if(options.info){const info=document.createElement('div');info.className='dialog-info';appendSegments(info,options.info);form.append(info)}
+  if(options.summary){const summary=document.createElement('div');summary.className='dialog-summary';for(const item of options.summary){const cell=document.createElement('div');const label=document.createElement('span');label.textContent=item.label;if(item.extra){const extra=document.createElement('span');extra.className='summary-extra';extra.textContent=` ${item.extra}`;label.append(extra)}const value=document.createElement('strong');value.textContent=item.value;cell.append(label,value);summary.append(cell)}form.append(summary)}
   const controls:Record<string,HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>={};
+  const choiceGroups:Record<string,HTMLFieldSetElement>={};
   for(const field of fields){
+    if(field.type==='radio'){
+      const group=document.createElement('fieldset');group.className='dialog-choices';
+      const legend=document.createElement('legend');legend.textContent=field.label;group.append(legend);
+      (field.options||[]).forEach((optionData,index)=>{
+        const choice=document.createElement('label');choice.className='choice-card';
+        const input=document.createElement('input');input.type='radio';input.name=field.name;input.value=optionData.value;input.checked=field.value?field.value===optionData.value:index===0;
+        const text=document.createElement('span');text.className='choice-text';
+        const name=document.createElement('strong');name.textContent=optionData.label;text.append(name);
+        if(optionData.chip){const chip=document.createElement('span');chip.className='chip';chip.textContent=optionData.chip;text.append(chip)}
+        if(optionData.desc){const desc=document.createElement('small');desc.textContent=optionData.desc;text.append(desc)}
+        choice.append(input,text);group.append(choice);
+      });
+      if(field.hint){const hint=document.createElement('small');hint.className='field-hint';hint.textContent=field.hint;group.append(hint)}
+      choiceGroups[field.name]=group;form.append(group);continue;
+    }
     const label=document.createElement('label');label.textContent=field.label;
+    if(field.required&&field.type==='textarea'&&Object.keys(options).length){const mark=document.createElement('span');mark.className='req';mark.setAttribute('aria-hidden','true');mark.textContent='*';label.append(mark)}
     let control:HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
     if(field.type==='select'){
       const select=document.createElement('select');
       for(const optionData of field.options||[]){const option=document.createElement('option');option.value=optionData.value;option.textContent=optionData.label;select.append(option)}
       control=select;
     }else if(field.type==='textarea'){
-      const area=document.createElement('textarea');area.rows=3;if(field.placeholder)area.placeholder=field.placeholder;control=area;
+      const area=document.createElement('textarea');area.rows=3;if(field.placeholder)area.placeholder=field.placeholder;if(field.value)area.value=field.value;control=area;
     }else{
       const input=document.createElement('input');input.type=field.type==='date'?'text':field.type||'text';input.value=field.value||'';if(field.min)input.min=field.min;if(field.step)input.step=field.step;if(field.type==='date'){input.placeholder=field.placeholder||'AAAA-MM-DD';input.inputMode='numeric';input.pattern='\\d{4}-\\d{2}-\\d{2}';input.title='Use el formato AAAA-MM-DD'}else if(field.placeholder)input.placeholder=field.placeholder;control=input;
     }
     control.name=field.name;control.required=Boolean(field.required);if(field.value&&control instanceof HTMLSelectElement)control.value=field.value;
-    controls[field.name]=control;label.append(control);form.append(label);
+    controls[field.name]=control;label.append(control);
+    if(field.hint){const hint=document.createElement('small');hint.className='field-hint';hint.textContent=field.hint;label.append(hint)}
+    form.append(label);
   }
   const actions=document.createElement('div');actions.className='form-actions dialog-actions';
-  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancelar';
+  if(options.footnote){const note=document.createElement('p');note.className='dialog-footnote';note.textContent=options.footnote;actions.append(note)}
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent=options.cancelLabel||'Cancelar';
   const submit=document.createElement('button');submit.type='submit';submit.textContent=submitLabel;actions.append(cancel,submit);form.append(actions);card.append(form);modal.append(card);
   return new Promise(resolve=>{
     let settled=false;
     let backdropHandler:(event:MouseEvent)=>void;
-    const finish=(value:Record<string,string>|null)=>{if(settled)return;settled=true;modal.removeEventListener('click',backdropHandler);modal.hidden=true;resolve(value)};
+    const finish=(value:Record<string,string>|null)=>{if(settled)return;settled=true;modal.removeEventListener('click',backdropHandler);modal.hidden=true;delete modal.dataset.layout;resolve(value)};
     close.addEventListener('click',()=>finish(null));cancel.addEventListener('click',()=>finish(null));
     backdropHandler=event=>{if(event.target===modal)finish(null)};
     modal.addEventListener('click',backdropHandler);
-    form.addEventListener('submit',event=>{event.preventDefault();for(const field of fields.filter(item=>item.type==='date')){const value=controls[field.name].value;if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value)){controls[field.name].setCustomValidity('Use el formato AAAA-MM-DD');controls[field.name].reportValidity();return}controls[field.name].setCustomValidity('');if(value){const [year,month,day]=value.split('-').map(Number);const date=new Date(Date.UTC(year,month-1,day));if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day){controls[field.name].setCustomValidity('Introduzca una fecha válida');controls[field.name].reportValidity();return}}}const values:Record<string,string>={};for(const [name,control] of Object.entries(controls))values[name]=control.value;finish(values)});
-    (Object.values(controls)[0] as HTMLElement|undefined)?.focus();
+    form.addEventListener('submit',event=>{event.preventDefault();for(const field of fields.filter(item=>item.type==='date')){const value=controls[field.name].value;if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value)){controls[field.name].setCustomValidity('Use el formato AAAA-MM-DD');controls[field.name].reportValidity();return}controls[field.name].setCustomValidity('');if(value){const [year,month,day]=value.split('-').map(Number);const date=new Date(Date.UTC(year,month-1,day));if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day){controls[field.name].setCustomValidity('Introduzca una fecha válida');controls[field.name].reportValidity();return}}}const values:Record<string,string>={};for(const [name,control] of Object.entries(controls))values[name]=control.value;for(const [name,group] of Object.entries(choiceGroups))values[name]=(group.querySelector('input:checked') as HTMLInputElement|null)?.value||'';finish(values)});
+    (form.querySelector('input:checked,select,input,textarea') as HTMLElement|null)?.focus();
   });
 }
 
-function showConfirmDialog(title:string,message:string,confirmLabel='Confirmar',danger=false):Promise<boolean>{
+// message: texto simple o líneas con partes en negrita (UI-18b).
+function showConfirmDialog(title:string,message:string|Segment[][],confirmLabel='Confirmar',danger=false,options:{note?:string;cancelLabel?:string}={}):Promise<boolean>{
   const modal=document.querySelector('#modal') as HTMLElement;
-  modal.replaceChildren();modal.hidden=false;
+  modal.replaceChildren();modal.hidden=false;delete modal.dataset.layout;
   const card=document.createElement('section');card.className='modal-card confirm-dialog';card.setAttribute('role','alertdialog');card.setAttribute('aria-modal','true');
-  const heading=document.createElement('div');heading.className='modal-head';const titleElement=document.createElement('h2');titleElement.textContent=title;
-  const close=document.createElement('button');close.type='button';close.className='icon-btn';close.setAttribute('aria-label','Cerrar');close.textContent='×';heading.append(titleElement,close);
-  const text=document.createElement('p');text.textContent=message;
+  const {heading,close}=dialogHeading(title);
+  const body=document.createElement('div');
+  if(typeof message==='string'){const text=document.createElement('p');text.textContent=message;body.append(text)}
+  else for(const line of message){const text=document.createElement('p');text.className='confirm-line';appendSegments(text,line);body.append(text)}
+  if(options.note){const note=document.createElement('p');note.className='confirm-note';note.textContent=options.note;body.append(note)}
   const actions=document.createElement('div');actions.className='form-actions dialog-actions';
-  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancelar';
-  const confirm=document.createElement('button');confirm.type='button';confirm.textContent=confirmLabel;if(danger)confirm.className='danger';actions.append(cancel,confirm);card.append(heading,text,actions);modal.append(card);
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent=options.cancelLabel||'Cancelar';
+  const confirm=document.createElement('button');confirm.type='button';confirm.textContent=confirmLabel;if(danger)confirm.className='danger';actions.append(cancel,confirm);card.append(heading,body,actions);modal.append(card);
   return new Promise(resolve=>{let settled=false;let backdropHandler:(event:MouseEvent)=>void;const finish=(value:boolean)=>{if(settled)return;settled=true;modal.removeEventListener('click',backdropHandler);modal.hidden=true;resolve(value)};close.addEventListener('click',()=>finish(false));cancel.addEventListener('click',()=>finish(false));confirm.addEventListener('click',()=>finish(true));backdropHandler=event=>{if(event.target===modal)finish(false)};modal.addEventListener('click',backdropHandler);confirm.focus()});
 }
 
@@ -375,17 +415,46 @@ function showContactForm(client:JsonRecord,contact:JsonRecord|null) {
 const currentRole=()=>(document.querySelector('#roleSelect') as HTMLSelectElement)?.value||'';
 
 function showAssignmentModal(client:JsonRecord,users:JsonRecord[],assignments:JsonRecord[]) {
-  const operatives=users.filter(user=>user.rol==='operativo');
+  const operatives=users.filter(user=>user.rol==='operativo'&&user.activo);
   const assigned=assignments.filter(a=>String(a.cliente_id)==String(client.id));
+  const superadmin=currentRole()==='superadministrador';
   const modal=document.querySelector('#modal') as HTMLElement;
+  // Sin responsable se asigna directamente; con responsable se abre UI-19 (Solicitar reasignación).
   modal.innerHTML=`<div class="modal-card"><div class="modal-head"><h2>Asignación · ${client.razon_social}</h2><button class="icon-btn" data-close>×</button></div>
-    <form id="assignmentForm" class="form-grid"><label class="span-2">${assigned.length?'Nuevo responsable':'Usuario operativo'}<select name="usuario_id">${operatives.filter(u=>!assigned.some(a=>String(a.usuario_id)===String(u.id))).map(u=>`<option value="${u.id}">${u.nombre}</option>`).join('')}</select></label>
-    ${assigned.length?`<label class="span-2">Motivo de la reasignación<textarea name="motivo" rows="2" required></textarea></label><p class="span-2 muted">${currentRole()==='superadministrador'?'Como Superadministrador, se aplica directamente (Q-11).':'Ya tiene responsable: la reasignación la aprueba otro Administrador o el Superadministrador (RB-41).'}</p>`:''}
-    <div class="form-actions span-2"><button type="submit">${assigned.length?(currentRole()==='superadministrador'?'Reasignar':'Pedir reasignación'):'Asignar'}</button></div></form>
-    ${assigned.length?`<div class="assignment-list"><p class="eyebrow">Asignaciones actuales</p>${assigned.map(a=>`<div><span>${a.usuario_nombre}</span><button class="secondary" data-unassign="${a.usuario_id}">Desasignar</button></div>`).join('')}</div>`:''}</div>`;
+    ${assigned.length?`<div class="assignment-list"><p class="eyebrow">Responsable actual</p>${assigned.map(a=>`<div><span>${a.usuario_nombre}</span><button class="secondary" data-unassign="${a.usuario_id}">Desasignar</button></div>`).join('')}</div>
+    <div class="form-actions"><button id="openReassign">${superadmin?'Reasignar':'Solicitar reasignación'}</button></div>`
+    :`<form id="assignmentForm" class="form-grid"><label class="span-2">Usuario operativo<select name="usuario_id">${operatives.map(u=>`<option value="${u.id}">${u.nombre}</option>`).join('')}</select></label>
+    <div class="form-actions span-2"><button type="submit">Asignar</button></div></form>`}</div>`;
+  modal.hidden=false;
   modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modal.hidden=true));
-  modal.querySelector('#assignmentForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);try{const r=await api(`/api/clients/${client.id}/assignment`,{method:'PUT',body:JSON.stringify({usuario_id:Number(data.get('usuario_id')),motivo:String(data.get('motivo')||'')})}) as JsonRecord;toast(r.pendiente?'Reasignación enviada a aprobación':assigned.length?'Cliente reasignado':'Cliente asignado');modal.hidden=true;await loadClients()}catch(error){toast((error as Error).message)}});
+  modal.querySelector('#openReassign')?.addEventListener('click',()=>showReassignDialog(users,assigned.length===1?{id:Number(assigned[0].usuario_id),nombre:String(assigned[0].usuario_nombre)}:null,client,'Clientes'));
+  modal.querySelector('#assignmentForm')?.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(event.target as HTMLFormElement);try{await api(`/api/clients/${client.id}/assignment`,{method:'PUT',body:JSON.stringify({usuario_id:Number(data.get('usuario_id')),motivo:''})});toast('Cliente asignado');modal.hidden=true;await loadClients()}catch(error){toast((error as Error).message)}});
   modal.querySelectorAll('[data-unassign]').forEach(button=>button.addEventListener('click',async()=>{try{await api(`/api/clients/${client.id}/assignment/${button.getAttribute('data-unassign')}`,{method:'DELETE'});toast('Asignación eliminada');modal.hidden=true;await loadClients()}catch(error){toast((error as Error).message)}}));
+}
+
+// UI-19 (CU-50 FA-1; Q-10, Q-11, RB-41): pedir que un cliente o toda una cartera pase a otro Usuario operativo.
+// Un Administrador la deja pendiente de aprobación; el Superadministrador la aplica directamente.
+async function showReassignDialog(users:JsonRecord[],from:{id:number;nombre:string}|null,client:JsonRecord|null,eyebrow:string){
+  const superadmin=currentRole()==='superadministrador';
+  const count=Number(users.find(u=>from&&Number(u.id)===from.id)?.clientes_asignados||0);
+  const targets=users.filter(u=>u.rol==='operativo'&&u.activo&&Number(u.id)!==from?.id);
+  if(!targets.length){toast('No hay otro Usuario operativo activo al que pasar los clientes');return}
+  const scope:DialogOption[]=[];
+  if(client)scope.push({value:'elegidos',label:'Los elegidos',chip:String(client.razon_social)});
+  if(from&&count)scope.push({value:'cartera',label:`Toda la cartera de ${from.nombre}`,desc:`${count} cliente${count===1?'':'s'}`});
+  if(!scope.length){toast('No hay clientes que reasignar');return}
+  const values=await showFormDialog(superadmin?'Reasignar clientes':'Solicitar reasignación',[
+    {name:'scope',label:'Clientes',type:'radio',options:scope},
+    {name:'to',label:'Nuevo responsable',type:'select',options:targets.map(u=>({value:String(u.id),label:`${u.nombre} · Usuario operativo`})),hint:'Solo aparecen los Usuarios operativos activos.'},
+    {name:'reason',label:'Motivo',type:'textarea',placeholder:'Explica por qué se reasigna',required:true}
+  ],superadmin?'Reasignar':'Pedir aprobación','',{eyebrow,footnote:superadmin?'Como Superadministrador, se aplica directamente':'La aprueba otro Administrador o el Superadministrador',layout:'full'});
+  if(!values?.reason.trim())return;
+  try{
+    const r=(values.scope==='cartera'&&from
+      ?await api('/api/reassignments',{method:'POST',body:JSON.stringify({desde_usuario_id:from.id,nuevo_responsable_id:Number(values.to),motivo:values.reason.trim()})})
+      :await api(`/api/clients/${client!.id}/assignment`,{method:'PUT',body:JSON.stringify({usuario_id:Number(values.to),motivo:values.reason.trim()})})) as JsonRecord;
+    toast(r.pendiente?'Reasignación enviada a aprobación':'Clientes reasignados');await refreshAll();
+  }catch(error){toast((error as Error).message)}
 }
 
 function showDelegationModal(users:JsonRecord[],delegations:JsonRecord[]) {
@@ -604,14 +673,7 @@ async function loadUsers() {
   document.querySelector('#newUser')?.addEventListener('click',()=>showNewUserModal(role));
   document.querySelectorAll('[data-role-user]').forEach(button=>button.addEventListener('click',()=>showRoleModal(Number(button.getAttribute('data-role-user')),String(button.getAttribute('data-current-role')),role)));
   document.querySelector('#cedeSuperadmin')?.addEventListener('click',()=>showCedeModal(users));
-  document.querySelectorAll('[data-move-portfolio]').forEach(button=>button.addEventListener('click',async()=>{
-    const fromId=Number(button.getAttribute('data-move-portfolio')), name=String(button.getAttribute('data-user-name'));
-    const targets=users.filter(u=>u.rol==='operativo'&&u.activo&&Number(u.id)!==fromId);
-    if(!targets.length){toast('No hay otro Usuario operativo activo al que pasar los clientes');return}
-    const values=await showFormDialog(`Reasignar la cartera de ${name}`,[{name:'to',label:'Nuevo responsable',type:'select',options:targets.map(u=>({value:String(u.id),label:u.nombre}))},{name:'reason',label:'Motivo',type:'textarea',placeholder:'Ej.: pasa a administración',required:true}],role==='superadministrador'?'Reasignar':'Pedir aprobación',role==='superadministrador'?'Como Superadministrador, la reasignación se aplica directamente (Q-11).':'La aprobará otro Administrador o el Superadministrador (RB-41). Se trasladan también las tareas e incidencias abiertas de esos clientes.');
-    if(!values?.reason.trim())return;
-    try{const r=await api('/api/reassignments',{method:'POST',body:JSON.stringify({desde_usuario_id:fromId,nuevo_responsable_id:Number(values.to),motivo:values.reason.trim()})}) as JsonRecord;toast(r.pendiente?'Reasignación enviada a aprobación':'Clientes reasignados');await refreshAll()}catch(error){toast((error as Error).message)}
-  }));
+  document.querySelectorAll('[data-move-portfolio]').forEach(button=>button.addEventListener('click',()=>showReassignDialog(users,{id:Number(button.getAttribute('data-move-portfolio')),nombre:String(button.getAttribute('data-user-name'))},null,'Usuarios')));
   document.querySelectorAll('[data-deactivate-user]').forEach(button=>button.addEventListener('click',async()=>{if(!await showConfirmDialog('Desactivar usuario','El usuario perderá acceso, pero se conservará su historial. ¿Continuar?','Desactivar',true))return;try{await api(`/api/users/${button.getAttribute('data-deactivate-user')}/deactivate`,{method:'POST',body:'{}'});toast('Usuario desactivado');await loadUsers()}catch(error){toast((error as Error).message)}}));
 }
 
@@ -619,14 +681,20 @@ async function loadUsers() {
 async function showCedeModal(users:JsonRecord[]) {
   const admins=users.filter(u=>u.rol==='administrador'&&u.activo);
   if(!admins.length){toast('No hay ningún Administrador activo al que ceder el rol');return}
-  const values=await showFormDialog('Ceder el rol de Superadministrador',[{name:'to',label:'Administrador que te sustituye',type:'select',options:admins.map(u=>({value:String(u.id),label:u.nombre}))},{name:'destino',label:'Qué haces tú después',type:'select',options:[{value:'administrador',label:'Quedarme como Administrador'},{value:'usuario_operativo',label:'Pasar a Usuario operativo'},{value:'dejar_aplicacion',label:'Dejar la aplicación (mi cuenta se desactiva)'}]}],'Ceder rol','Siempre hay un único Superadministrador (RB-39): el cambio se hace de una vez. Ni tú ni él podéis tener tareas o incidencias abiertas.');
+  const destinos:DialogOption[]=[{value:'administrador',label:'Quedarme como Administrador',desc:'Sigues en la aplicación con permisos de administración.'},{value:'usuario_operativo',label:'Pasar a Usuario operativo',desc:'Solo verás tu cartera de clientes.'},{value:'dejar_aplicacion',label:'Dejar la aplicación',desc:'Tu cuenta quedará desactivada.'}];
+  const values=await showFormDialog('Ceder superadministración',[
+    {name:'to',label:'Sustituto',type:'select',options:admins.map(u=>({value:String(u.id),label:`${u.nombre} · Administrador`})),hint:'Solo aparecen los Administradores activos.'},
+    {name:'destino',label:'Qué haces después',type:'radio',options:destinos}
+  ],'Ceder rol','Elige quién te sustituye y qué rol tendrás tú después.',{eyebrow:'Usuarios',layout:'full'});
   if(!values)return;
-  const target=admins.find(u=>String(u.id)===values.to);
-  if(!await showConfirmDialog('Confirmar cesión',`${target?.nombre} pasará a ser el Superadministrador${values.destino==='dejar_aplicacion'?' y tu cuenta se desactivará':''}. ¿Continuar?`,'Ceder rol',true))return;
+  const target=admins.find(u=>String(u.id)===values.to), nombre=String(target?.nombre||'');
+  const despues:Segment[]=values.destino==='dejar_aplicacion'?['Tu cuenta se ',{b:'desactivará'},'.']:['Tú pasarás a ser ',{b:values.destino==='administrador'?'Administrador':'Usuario operativo'},'.'];
+  // Segunda confirmación con el resumen (UI-18b, RB-39: siempre hay un único Superadministrador).
+  if(!await showConfirmDialog('¿Ceder la superadministración?',[[{b:nombre},' pasará a ser Superadministrador.'],despues],'Confirmar y ceder',false,{cancelLabel:'Volver',note:`Para recuperar el rol, ${nombre.split(' ')[0]} tendría que cedértelo.`}))return;
   try{
     await api('/api/users/cede-superadmin',{method:'POST',body:JSON.stringify({nuevo_superadministrador_id:Number(values.to),destino:values.destino})});
     if(values.destino==='dejar_aplicacion'){storeToken('');showLoginModal('Has cedido el rol y tu cuenta se ha desactivado.');return}
-    const me=await api('/api/auth/me') as JsonRecord;applySession(me.usuario);updateRoleNavigation();toast(`Rol cedido a ${target?.nombre}`);await refreshAll();
+    const me=await api('/api/auth/me') as JsonRecord;applySession(me.usuario);updateRoleNavigation();toast(`Rol cedido a ${nombre}`);await refreshAll();
   }catch(error){toast((error as Error).message)}
 }
 
@@ -671,14 +739,22 @@ async function loadApprovals() {
 async function loadReconciliation() {
   const [movements,invoices]=await Promise.all([api('/api/reconciliation'),api('/api/invoices')]) as [JsonRecord[],JsonRecord[]];
   document.querySelector('#reconciliation')!.innerHTML=`<div class="section-head"><div><p class="eyebrow">Pasarela y banco</p><h2>Cobros por conciliar</h2></div></div>
-    ${movements.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Movimiento</th><th>Origen</th><th>Importe</th><th>Factura</th><th>Cliente</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${movements.map((m,index)=>`<tr><td data-label="Movimiento">${m.id_externo||m.id}</td><td data-label="Origen">${m.origen}</td><td data-label="Importe">${money(m.importe,m.moneda)}${Number(m.sin_aplicar)>0?`<small>${money(m.sin_aplicar,m.moneda)} sin aplicar</small>`:''}</td><td data-label="Factura">${m.numero_factura||'-'}</td><td data-label="Cliente">${m.razon_social||'-'}</td><td data-label="Estado"><span class="status ${statusTone(m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado)}">${m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado}</span>${(Array.isArray(m.devoluciones)?m.devoluciones:[]).map((d:JsonRecord)=>`<small>${String(d.estado).toLowerCase()==='ejecutada'?`Devuelto ${money(d.importe,m.moneda)} · ${d.id_externo}`:String(d.estado).toLowerCase()==='fallida'?`Devolución fallida (${money(d.importe,m.moneda)})`:`Devolución pendiente (${money(d.importe,m.moneda)})`}</small>`).join('')}</td><td data-label="Acciones" class="actions">${!m.deshecha&&!m.conciliacion_id?`<button class="icon-action" data-apply-movement="${m.id}">Conciliar</button>`:''}${m.conciliacion_id&&!m.deshecha?`<button class="icon-action danger" data-undo-conciliation="${m.conciliacion_id}">Deshacer</button>`:''}${Number(m.sin_aplicar)>0&&movements.findIndex(x=>x.id===m.id)===index?`<button class="icon-action" data-refund-movement="${m.id}" data-refund-max="${m.sin_aplicar}" data-refund-origin="${m.origen}">Devolver</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay movimientos de cobro.</div>'}`;
+    ${movements.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Movimiento</th><th>Origen</th><th>Importe</th><th>Factura</th><th>Cliente</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${movements.map((m,index)=>`<tr><td data-label="Movimiento">${m.id_externo||m.id}</td><td data-label="Origen">${m.origen}</td><td data-label="Importe">${money(m.importe,m.moneda)}${Number(m.sin_aplicar)>0?`<small>${money(m.sin_aplicar,m.moneda)} sin aplicar</small>`:''}</td><td data-label="Factura">${m.numero_factura||'-'}</td><td data-label="Cliente">${m.razon_social||'-'}</td><td data-label="Estado"><span class="status ${statusTone(m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado)}">${m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado}</span>${(Array.isArray(m.devoluciones)?m.devoluciones:[]).map((d:JsonRecord)=>`<small>${String(d.estado).toLowerCase()==='ejecutada'?`Devuelto ${money(d.importe,m.moneda)} · ${d.id_externo}`:String(d.estado).toLowerCase()==='fallida'?`Devolución fallida (${money(d.importe,m.moneda)})`:`Devolución pendiente (${money(d.importe,m.moneda)})`}</small>`).join('')}</td><td data-label="Acciones" class="actions">${!m.deshecha&&!m.conciliacion_id?`<button class="icon-action" data-apply-movement="${m.id}">Conciliar</button>`:''}${m.conciliacion_id&&!m.deshecha?`<button class="icon-action danger" data-undo-conciliation="${m.conciliacion_id}">Deshacer</button>`:''}${Number(m.sin_aplicar)>0&&movements.findIndex(x=>x.id===m.id)===index?`<button class="icon-action" data-refund-movement="${m.id}" data-refund-index="${index}">Devolver</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay movimientos de cobro.</div>'}`;
   document.querySelectorAll('[data-apply-movement]').forEach(el=>el.addEventListener('click',async()=>{
     const values=await showFormDialog('Conciliar cobro',[{name:'invoice',label:'Factura',type:'select',required:true,options:invoices.map(invoice=>({value:String(invoice.id),label:`${invoice.numero_factura||'Borrador'} · ${invoice.razon_social}`}))},{name:'amount',label:'Importe a aplicar',type:'number',min:'0.01',step:'0.01',required:true}],'Conciliar');if(!values)return;
     try{await api(`/api/reconciliation/${el.getAttribute('data-apply-movement')}/apply`,{method:'POST',body:JSON.stringify({factura_id:Number(values.invoice),importe:Number(values.amount)})});toast('Cobro conciliado');await refreshAll()}catch(error){toast((error as Error).message)}
   }));
+  // UI-17 (CU-35 FA-3; RB-40, Q-12): devolver lo cobrado de más por el mismo medio y a la misma cuenta.
   document.querySelectorAll('[data-refund-movement]').forEach(el=>el.addEventListener('click',async()=>{
-    const max=el.getAttribute('data-refund-max')||'0', origen=el.getAttribute('data-refund-origin')==='BANCO'?'transferencia a la cuenta del ordenante':'reembolso del cargo en la pasarela';
-    const values=await showFormDialog('Devolver lo cobrado de más',[{name:'amount',label:'Importe a devolver',type:'number',min:'0.01',step:'0.01',value:max,required:true},{name:'reason',label:'Motivo obligatorio',type:'textarea',placeholder:'Ej.: el cliente pagó dos veces la misma factura',required:true},{name:'fail',label:'Simular respuesta del proveedor',type:'select',options:[{value:'no',label:'Aceptada'},{value:'si',label:'Rechazada (para probar el fallo)'}]}],'Devolver',`Se devuelve por el mismo medio y a la misma cuenta de los que vino el dinero (${origen}); no se puede elegir otra (RB-40).`);
+    const m=movements[Number(el.getAttribute('data-refund-index'))];if(!m)return;
+    const sinAplicar=Number(m.sin_aplicar), aplicado=Number(m.importe)-sinAplicar;
+    const values=await showFormDialog('Devolver excedente',[
+      {name:'amount',label:'Importe a devolver',type:'number',min:'0.01',step:'0.01',value:sinAplicar.toFixed(2),required:true,hint:'Por defecto, todo lo que no se ha aplicado a la factura.'},
+      {name:'reason',label:'Motivo',type:'textarea',placeholder:'Explica por qué se devuelve el importe',required:true},
+      {name:'fail',label:'Respuesta del proveedor (simulación de la demo)',type:'select',options:[{value:'no',label:'Aceptada'},{value:'si',label:'Rechazada (para probar el fallo)'}]}
+    ],'Devolver','',{eyebrow:'Cobros',layout:'sheet',
+      info:['Se devolverá por ',{b:m.origen==='BANCO'?'transferencia bancaria':'pasarela de pago'},` a la misma cuenta desde la que pagó ${m.razon_social||'el cliente'}. No se puede elegir otra cuenta.`],
+      summary:[{label:'Cobro',value:money(m.importe,m.moneda)},{label:'Factura',extra:m.numero_factura?String(m.numero_factura):'',value:money(aplicado,m.moneda)},{label:'Sin aplicar',value:money(sinAplicar,m.moneda)}]});
     if(!values?.reason.trim())return;
     try{const r=await api(`/api/reconciliation/${el.getAttribute('data-refund-movement')}/refund`,{method:'POST',body:JSON.stringify({importe:Number(values.amount),motivo:values.reason.trim(),simular_fallo:values.fail==='si'})}) as JsonRecord;toast(r.estado==='ejecutada'?'Devolución ejecutada':'El proveedor rechazó la devolución: el importe sigue sin aplicar');await refreshAll()}catch(error){toast((error as Error).message)}
   }));
