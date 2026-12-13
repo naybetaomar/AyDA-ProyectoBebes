@@ -1,7 +1,7 @@
 # Manual de usuario
-**Aplicación:** Turbine · **Equipo:** Bebés · **Versión:** borrador 0.1 (10/12/2026)
+**Aplicación:** Turbine · **Equipo:** Bebés · **Versión:** borrador 0.2 (13/12/2026)
 
-> **Estado del borrador.** El texto sigue los casos de uso, las decisiones del cliente del 09/12 y el catálogo de pantallas de [DisenoInterfaz.md](DisenoInterfaz.md). Las imágenes son los bocetos actuales de Figma (`../prototipos/boceto_figma/`). Cuando el grupo los actualice, en particular los que aún no recogen las decisiones del 09/12 y las tres pantallas pendientes de boceto (UI-17, UI-18 y UI-19), solo habrá que revisar las imágenes y los nombres de los botones.
+> **Estado del borrador.** El texto sigue los casos de uso, las decisiones del cliente del 09/12 y el catálogo de pantallas de [DisenoInterfaz.md](DisenoInterfaz.md). Las imágenes son **capturas de la demo** (13/12/2026, con datos ficticios), en `capturas_manual/`: escritorio a 1440 × 900 y, donde aporta, móvil a 390 × 844. Los bocetos del diseño están en DisenoInterfaz. Si un botón se llama distinto en la demo que en el texto, manda el texto, que describe la aplicación tal como está diseñada; las diferencias están en [ImplementacionOpcional.md](ImplementacionOpcional.md).
 
 ## 1. Introducción
 
@@ -25,20 +25,24 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. **Inicia sesión** (pantalla UI-01) con tu correo corporativo y tu contraseña.
 3. Al entrar se abre el **Panel principal** (UI-02).
 
-![Inicio de sesión](../prototipos/boceto_figma/01_inicio_sesion.svg)
+![Inicio de sesión](capturas_manual/escritorio/01_inicio_sesion.png)
 
 **Si olvidas la contraseña:** pulsa «¿Has olvidado la contraseña?», escribe tu correo y sigue el enlace que recibirás. El enlace caduca a las 24 horas; si ha caducado, pide otro.
 
 **Buenas prácticas de seguridad:**
 - Tras **5 intentos fallidos** la cuenta se bloquea **15 minutos**. Espera y vuelve a intentarlo, o recupera la contraseña.
 - La sesión se cierra sola tras **30 minutos sin actividad**. Lo que estabas escribiendo en un borrador de factura se guarda automáticamente.
-- Para cambiar de usuario en un equipo compartido, usa **Cambiar de cuenta** (UI-15): vuelve a pedir la contraseña y cierra la sesión anterior.
+- Para cambiar de usuario en un equipo compartido, usa **Cambiar de cuenta** (UI-15): eliges la cuenta, escribes su contraseña y se cierra la sesión anterior.
+
+![Cambiar de cuenta](capturas_manual/escritorio/15_cambiar_cuenta.png)
 
 ## 3. Visión general de la interfaz
 
-![Panel principal (escritorio)](../prototipos/boceto_figma/02_dashboard_escritorio.svg)
+![Panel principal (escritorio)](capturas_manual/escritorio/02_panel_principal.png)
 
-- **Menú lateral** (a la izquierda; en el móvil, en el botón de menú). Solo muestra lo que tu perfil puede usar:
+<img src="capturas_manual/movil/02_panel_principal.png" alt="Panel principal (móvil)" width="260">
+
+- **Menú lateral** (a la izquierda; en el móvil, la barra inferior con Inicio, Clientes, Facturas, Incidencias y **Más**, que abre el resto de opciones). Solo muestra lo que tu perfil puede usar:
 
 | Opción | Pantalla | Usuario operativo | Administrador | Superadministrador |
 |---|---|:-:|:-:|:-:|
@@ -90,7 +94,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 3. Revisa el resumen: indica qué datos faltan todavía para poder facturar.
 4. Confirma.
 
-![Mi cartera (Usuario operativo)](../prototipos/boceto_figma/16_clientes_operativo.svg)
+![Mi cartera (Usuario operativo)](capturas_manual/escritorio/16_mi_cartera.png)
 
 **Resultado esperado:** el cliente aparece en la lista, asignado a ti si eres Usuario operativo.
 
@@ -106,7 +110,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. La **ficha del cliente** (UI-04) muestra sus datos, su relación comercial, sus facturas, su saldo y sus contactos.
 3. Si quieres tenerlo a mano, márcalo como favorito.
 
-![Ficha del cliente](../prototipos/boceto_figma/04_ficha_cliente.svg)
+![Ficha del cliente](capturas_manual/escritorio/04_ficha_cliente.png)
 
 **Resultado esperado:** ves toda la información del cliente en una pantalla.
 
@@ -134,7 +138,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. Indica el plan, la fecha de inicio y las condiciones de pago, y guarda.
 3. *(Administrador)* En la misma ventana, activa la **facturación recurrente**: indica el importe mensual y revisa el cálculo de la primera factura.
 
-![Relación comercial](../prototipos/boceto_figma/05_relacion_comercial.svg)
+![Relación comercial](capturas_manual/escritorio/05_relacion_comercial.png)
 
 **Resultado esperado:** la relación queda guardada con su historial. Con la facturación recurrente activa, cada día 1 se genera la factura del mes.
 
@@ -153,7 +157,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 3. Pulsa **Crear borrador**. El borrador se guarda y puedes seguir con él más tarde (aparece en Facturas como *borrador*).
 4. Abre el borrador, revisa la previsualización y pulsa **Emitir**. La aplicación te recuerda que una factura emitida **no se puede modificar**.
 
-![Nueva factura](../prototipos/boceto_figma/07_factura_nueva.svg)
+![Nueva factura](capturas_manual/escritorio/07_factura_nueva.png)
 
 **Resultado esperado:** la factura recibe su número de serie, su PDF definitivo y el estado *emitida*. Puedes descargar el PDF desde el detalle (UI-08).
 
@@ -172,9 +176,11 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 1. Abre la factura (UI-08) y pulsa **Enviar**.
 2. La aplicación elige el canal y el idioma del contacto, usa la plantilla correspondiente y adjunta el PDF.
 
-![Detalle de factura](../prototipos/boceto_figma/08_factura_detalle.svg)
+![Detalle de factura](capturas_manual/escritorio/08_factura_detalle.png)
 
 **Resultado esperado:** el estado de envío pasa a *enviada* y el envío aparece en **Mensajes** (UI-12), con destinatario, plantilla y fecha.
+
+![Mensajes](capturas_manual/escritorio/12_mensajes.png)
 
 **Si algo sale mal:** si el envío falla (buzón inexistente, correo mal escrito…), el sistema lo reintenta solo unas cuantas veces. Si sigue fallando, la factura queda en *fallo de envío*, se abre una **incidencia** y recibes un aviso con el motivo. Corrige el contacto (4.4) y pulsa **Reintentar** en Mensajes: se reenvía la misma factura, sin crear otra ni gastar numeración.
 
@@ -186,7 +192,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. Abre una factura y pulsa **Ver saldo**: muestra el total, lo cobrado, las rectificativas y lo pendiente, y de dónde sale cada cifra.
 3. Si hace falta, envía un **recordatorio** manual. Los automáticos salen solos según la cadencia configurada; no se envían a facturas pagadas ni en disputa.
 
-![Facturas](../prototipos/boceto_figma/06_facturas.svg)
+![Facturas](capturas_manual/escritorio/06_facturas.png)
 
 **Resultado esperado:** sabes qué falta por cobrar y desde cuándo.
 
@@ -200,7 +206,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. Ve actualizándola y añade **comentarios** internos. Un comentario marcado como *restringido* solo lo ven los Administradores.
 3. Cuando esté resuelta, ciérrala.
 
-![Incidencias](../prototipos/boceto_figma/09_incidencias.svg)
+![Incidencias](capturas_manual/escritorio/09_incidencias.png)
 
 **Resultado esperado:** la incidencia queda con su historial y sus comentarios.
 
@@ -233,7 +239,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 1. Abre **Aprobaciones** (UI-11). Cada solicitud muestra el cliente, el importe, el umbral y el motivo.
 2. Pulsa **Aprobar** o **Rechazar**. Al rechazar, el **comentario es obligatorio**.
 
-![Aprobaciones](../prototipos/boceto_figma/11_aprobaciones.svg)
+![Aprobaciones](capturas_manual/escritorio/11_aprobaciones.png)
 
 **Resultado esperado:** quien la pidió recibe un aviso. Si se aprueba, la factura se emite o el cambio se aplica.
 
@@ -258,7 +264,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. Asocia cada movimiento con su factura.
 3. Si te equivocaste, pulsa **Deshacer**: la factura recupera su saldo.
 
-![Cobros](../prototipos/boceto_figma/13_cobros.svg)
+![Cobros](capturas_manual/escritorio/13_cobros.png)
 
 **Pasos para devolver lo cobrado de más** (ventana UI-17):
 1. En un cobro con importe *sin aplicar*, pulsa **Devolver**.
@@ -266,7 +272,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 3. Indica el importe (por defecto, todo lo que sobra) y el **motivo**.
 4. Pulsa **Devolver**.
 
-![Devolver excedente](../prototipos/boceto_figma/17_devolver_excedente.svg)
+![Devolver excedente](capturas_manual/escritorio/17_devolver_excedente.png)
 
 **Resultado esperado:** el dinero vuelve al cliente **por el mismo medio de pago y a la misma cuenta de la que vino**. No se puede elegir otra cuenta, para que la aplicación no sirva para mover dinero de un sitio a otro. El cobro muestra la devolución con su referencia.
 
@@ -284,7 +290,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 3. Pulsa **Pedir aprobación**. La petición queda pendiente en **Aprobaciones**: la aprueba **otro** Administrador o el Superadministrador.
 4. Al aprobarse, los clientes pasan al nuevo responsable con sus tareas e incidencias abiertas, y se avisa al nuevo responsable, al anterior y a quien la pidió.
 
-![Solicitar reasignación](../prototipos/boceto_figma/19_solicitar_reasignacion.svg)
+![Solicitar reasignación](capturas_manual/escritorio/19_solicitar_reasignacion.png)
 
 **Pasos para delegar** (vacaciones o bajas):
 1. En **Clientes → Delegaciones**, elige el titular, el suplente y la fecha de fin.
@@ -302,7 +308,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 3. **Cambiar rol:** elige el nuevo rol y guarda.
 4. **Desactivar:** el usuario pierde el acceso, pero se conserva su historial.
 
-![Usuarios](../prototipos/boceto_figma/10_usuarios.svg)
+![Usuarios](capturas_manual/escritorio/10_usuarios.png)
 
 **Si algo sale mal:**
 - *«Tiene tareas o incidencias abiertas…»*: no se cambia el rol de quien tiene trabajo sin cerrar. Ciérralo o reasígnalo antes.
@@ -322,9 +328,9 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 3. Elige qué haces tú después: **quedarme como Administrador**, **pasar a Usuario operativo** o **dejar la aplicación**.
 4. Pulsa **Ceder rol**. Aparece un resumen de lo que va a pasar: revísalo y pulsa **Confirmar y ceder** (o **Volver** para cambiar algo).
 
-![Ceder superadministración](../prototipos/boceto_figma/18_ceder_superadministracion.svg)
+![Ceder superadministración](capturas_manual/escritorio/18_ceder_superadministracion.png)
 
-![Confirmación de la cesión](../prototipos/boceto_figma/18b_ceder_confirmacion.svg)
+![Confirmación de la cesión](capturas_manual/escritorio/18b_ceder_confirmacion.png)
 
 **Resultado esperado:** el cambio se hace de una sola vez y siempre hay exactamente un Superadministrador. El nuevo recibe un aviso. Si elegiste dejar la aplicación, tu sesión se cierra y tu cuenta queda desactivada (no se borra).
 
@@ -336,7 +342,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 2. Cambia el parámetro, por ejemplo el **umbral de aprobación** (importe máximo o porcentaje de descuento; se pide aprobación al superar cualquiera de los dos), las series de numeración o las plantillas y la cadencia de los recordatorios.
 3. Pulsa **Guardar cambios**.
 
-![Configuración](../prototipos/boceto_figma/14_configuracion.svg)
+![Configuración](capturas_manual/escritorio/14_configuracion.png)
 
 **Resultado esperado:** el cambio rige **desde ese momento**; no afecta a facturas ni condiciones anteriores. Queda el historial de valores anteriores.
 
@@ -344,9 +350,11 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 **Quién puede realizarla:** el Superadministrador.
 
 **Pasos:**
-1. En **Configuración**, abre la **auditoría**.
+1. En **Configuración**, despliega el **Registro de auditoría**.
 2. Filtra por usuario, fecha, tipo de operación u objeto, y abre un registro para ver el detalle (valor anterior y nuevo).
 3. Si lo necesitas, expórtala a CSV.
+
+![Registro de auditoría](capturas_manual/escritorio/20_auditoria.png)
 
 **Resultado esperado:** ves quién hizo qué y cuándo, incluidos los accesos denegados y las exportaciones. La auditoría no se puede modificar ni borrar.
 

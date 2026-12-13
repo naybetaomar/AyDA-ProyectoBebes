@@ -285,8 +285,9 @@ async function loadClients() {
       ${open?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Empresa</th><th>NIF</th><th>Contacto</th><th>Estado</th><th>Saldo pendiente</th></tr></thead><tbody>${items.slice(0,shown).map(clientRow).join('')}</tbody></table></div>${items.length>shown?`<button type="button" class="link-button" data-more-cgroup="${g.id}">Ver más (${items.length-shown} más)</button>`:''}`:''}</section>`;
   }).join('');
   document.querySelector('#clients')!.innerHTML = `
-    <div class="section-head"><div><p class="eyebrow">Cartera</p><h2>Clientes</h2></div><div class="section-actions">${role==='administrador'||role==='superadministrador'?'<button class="secondary" id="manageDelegations">Delegaciones</button>':''}<button id="newClient">Nuevo cliente</button></div></div>
-    <div class="panel invoice-groups"><div class="panel-head"><h2>${role==='operativo'?'Mi cartera':'Clientes'} por situación</h2><small>${clients.length} clientes</small></div>${clients.length?clientGroupsHtml:'<div class="empty">Aún no tienes clientes asignados.</div>'}</div>`;
+    <div class="section-head"><div><p class="eyebrow">${role==='operativo'?'Clientes':'Cartera'}</p><h2>${role==='operativo'?'Mi cartera':'Clientes'}</h2></div><div class="section-actions">${role==='administrador'||role==='superadministrador'?'<button class="secondary" id="manageDelegations">Delegaciones</button>':''}<button id="newClient">Nuevo cliente</button></div></div>
+    ${role==='operativo'&&clients.length?`<p class="scope-note">Ves solo ${clients.length===1?'<strong>el cliente asignado o delegado a ti</strong>':`los <strong>${clients.length} clientes asignados o delegados a ti</strong>`}. Para ver otros, pide una delegación a un administrador.</p>`:''}
+    <div class="panel invoice-groups"><div class="panel-head"><h2>Clientes por situación</h2><small>${clients.length} clientes</small></div>${clients.length?clientGroupsHtml:'<div class="empty">Aún no tienes clientes asignados.</div>'}</div>`;
   document.querySelectorAll('[data-toggle-cgroup]').forEach(el=>el.addEventListener('click',()=>{const id=String(el.getAttribute('data-toggle-cgroup'));if(clientGroupsOpen.has(id))clientGroupsOpen.delete(id);else clientGroupsOpen.add(id);loadClients()}));
   document.querySelectorAll('[data-more-cgroup]').forEach(el=>el.addEventListener('click',()=>{const id=String(el.getAttribute('data-more-cgroup'));clientGroupLimit[id]=(clientGroupLimit[id]||10)+10;loadClients()}));
   document.querySelector('#newClient')?.addEventListener('click', showClientModal);
@@ -739,7 +740,7 @@ async function loadApprovals() {
 async function loadReconciliation() {
   const [movements,invoices]=await Promise.all([api('/api/reconciliation'),api('/api/invoices')]) as [JsonRecord[],JsonRecord[]];
   document.querySelector('#reconciliation')!.innerHTML=`<div class="section-head"><div><p class="eyebrow">Pasarela y banco</p><h2>Cobros por conciliar</h2></div></div>
-    ${movements.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Movimiento</th><th>Origen</th><th>Importe</th><th>Factura</th><th>Cliente</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${movements.map((m,index)=>`<tr><td data-label="Movimiento">${m.id_externo||m.id}</td><td data-label="Origen">${m.origen}</td><td data-label="Importe">${money(m.importe,m.moneda)}${Number(m.sin_aplicar)>0?`<small>${money(m.sin_aplicar,m.moneda)} sin aplicar</small>`:''}</td><td data-label="Factura">${m.numero_factura||'-'}</td><td data-label="Cliente">${m.razon_social||'-'}</td><td data-label="Estado"><span class="status ${statusTone(m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado)}">${m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado}</span>${(Array.isArray(m.devoluciones)?m.devoluciones:[]).map((d:JsonRecord)=>`<small>${String(d.estado).toLowerCase()==='ejecutada'?`Devuelto ${money(d.importe,m.moneda)} · ${d.id_externo}`:String(d.estado).toLowerCase()==='fallida'?`Devolución fallida (${money(d.importe,m.moneda)})`:`Devolución pendiente (${money(d.importe,m.moneda)})`}</small>`).join('')}</td><td data-label="Acciones" class="actions">${!m.deshecha&&!m.conciliacion_id?`<button class="icon-action" data-apply-movement="${m.id}">Conciliar</button>`:''}${m.conciliacion_id&&!m.deshecha?`<button class="icon-action danger" data-undo-conciliation="${m.conciliacion_id}">Deshacer</button>`:''}${Number(m.sin_aplicar)>0&&movements.findIndex(x=>x.id===m.id)===index?`<button class="icon-action" data-refund-movement="${m.id}" data-refund-index="${index}">Devolver</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay movimientos de cobro.</div>'}`;
+    ${movements.length?`<div class="table-wrap"><table class="mobile-table"><thead><tr><th>Movimiento</th><th>Origen</th><th>Importe</th><th>Factura</th><th>Cliente</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${movements.map((m,index)=>`<tr><td data-label="Movimiento"><strong>${String(m.origen).toUpperCase()==='BANCO'?'Transferencia bancaria':'Cobro por pasarela'}</strong><small>Ref. ${m.id_externo||m.id}</small></td><td data-label="Origen">${m.origen}</td><td data-label="Importe">${money(m.importe,m.moneda)}${Number(m.sin_aplicar)>0?`<small>${money(m.sin_aplicar,m.moneda)} sin aplicar</small>`:''}</td><td data-label="Factura">${m.numero_factura||'-'}</td><td data-label="Cliente">${m.razon_social||'-'}</td><td data-label="Estado"><span class="status ${statusTone(m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado)}">${m.deshecha?'deshecha':m.conciliacion_id?'conciliado':m.estado}</span>${(Array.isArray(m.devoluciones)?m.devoluciones:[]).map((d:JsonRecord)=>`<small>${String(d.estado).toLowerCase()==='ejecutada'?`Devuelto ${money(d.importe,m.moneda)} · ${d.id_externo}`:String(d.estado).toLowerCase()==='fallida'?`Devolución fallida (${money(d.importe,m.moneda)})`:`Devolución pendiente (${money(d.importe,m.moneda)})`}</small>`).join('')}</td><td data-label="Acciones" class="actions">${!m.deshecha&&!m.conciliacion_id?`<button class="icon-action" data-apply-movement="${m.id}">Conciliar</button>`:''}${m.conciliacion_id&&!m.deshecha?`<button class="icon-action danger" data-undo-conciliation="${m.conciliacion_id}">Deshacer</button>`:''}${Number(m.sin_aplicar)>0&&movements.findIndex(x=>x.id===m.id)===index?`<button class="icon-action" data-refund-movement="${m.id}" data-refund-index="${index}">Devolver</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay movimientos de cobro.</div>'}`;
   document.querySelectorAll('[data-apply-movement]').forEach(el=>el.addEventListener('click',async()=>{
     const values=await showFormDialog('Conciliar cobro',[{name:'invoice',label:'Factura',type:'select',required:true,options:invoices.map(invoice=>({value:String(invoice.id),label:`${invoice.numero_factura||'Borrador'} · ${invoice.razon_social}`}))},{name:'amount',label:'Importe a aplicar',type:'number',min:'0.01',step:'0.01',required:true}],'Conciliar');if(!values)return;
     try{await api(`/api/reconciliation/${el.getAttribute('data-apply-movement')}/apply`,{method:'POST',body:JSON.stringify({factura_id:Number(values.invoice),importe:Number(values.amount)})});toast('Cobro conciliado');await refreshAll()}catch(error){toast((error as Error).message)}
@@ -994,7 +995,7 @@ function updateRoleNavigation() {
 
 document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>activateTab(button.getAttribute('data-tab')||'dashboard')));
 document.querySelector('#identityButton')?.addEventListener('click',()=>showIdentityModal());
-document.querySelector('#sidebarLogin')?.addEventListener('click',()=>showLoginModal());
+document.querySelector('#sidebarLogin')?.addEventListener('click',()=>sessionToken?showIdentityModal():showLoginModal());
 const identityButton=document.querySelector('#identityButton') as HTMLButtonElement|null;
 if(identityButton) renderIdentity(identityButton,null,'');
 
@@ -1067,20 +1068,33 @@ function showLoginModal(message='',presetEmail=''){
   });
 }
 
+// UI-15 Cambiar de cuenta: lista de cuentas; al elegir una se pide su contraseña en la misma fila (boceto UI-15).
 async function showIdentityModal(){
   const modal=document.querySelector('#modal') as HTMLElement;
-  modal.hidden=false;
-  const available=[1,2,3,4,5].map(id=>({id,name:demoUsers[id].name,role:demoUsers[id].role}));
-  modal.innerHTML=`<div class="modal-card"><div class="modal-head"><div><p class="eyebrow">Cuenta</p><h2>Cambiar de cuenta</h2></div><button class="icon-btn" data-close>×</button></div>
-    <p><small>Elige la cuenta y escribe su contraseña. Tu sesión actual se cierra al entrar con la nueva.</small></p>
-    <div class="identity-list">${available.map(u=>`<button class="identity-option ${activeUserId===u.id?'active':''}" data-user-id="${u.id}" data-role="${u.role}"><span><strong>${u.name}</strong><small>${u.role}</small></span><span class="role-dot"></span></button>`).join('')}</div>
-    ${sessionToken?'<div class="form-actions"><button id="logoutButton" class="secondary" type="button">Cerrar sesión</button></div>':''}</div>`;
-  modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modal.hidden=true));
-  modal.querySelectorAll('[data-user-id]').forEach(button=>button.addEventListener('click',async()=>{
-    const id=Number(button.getAttribute('data-user-id'));
-    showLoginModal('',demoUsers[id].email);
+  modal.hidden=false;modal.dataset.layout='sheet';
+  const available=[1,2,3,4,5].map(id=>({id,...demoUsers[id]}));
+  const current=(id:number)=>Boolean(sessionToken)&&activeUserId===id;
+  modal.innerHTML=`<div class="modal-card account-card"><div class="modal-head"><div class="head-titles"><p class="eyebrow">Cuenta</p><h2>Cambiar de cuenta</h2></div><button class="icon-btn" data-close aria-label="Cerrar">×</button></div>
+    <p class="muted account-help">Al entrar con otra cuenta se cierra la sesión actual.</p>
+    <div class="account-list">${available.map(u=>`<div class="account-option${current(u.id)?' current':''}"><button type="button" class="account-row" data-user-id="${u.id}" ${current(u.id)?'disabled':''}><span class="acct-avatar">${u.name.charAt(0)}</span><span class="account-name"><strong>${u.name}</strong><small>${ROL_ETIQUETA[u.role]||u.role}</small></span>${current(u.id)?'<span class="status status-good">Sesión actual</span>':''}</button></div>`).join('')}</div>
+    ${sessionToken?'<div class="account-logout"><button id="logoutButton" class="link-button danger-link" type="button">Cerrar sesión</button></div>':''}</div>`;
+  const backdrop=(event:MouseEvent)=>{if(event.target===modal)close()};
+  const close=()=>{modal.hidden=true;delete modal.dataset.layout;modal.removeEventListener('click',backdrop)};
+  modal.addEventListener('click',backdrop);
+  modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',close));
+  modal.querySelectorAll<HTMLButtonElement>('[data-user-id]').forEach(button=>button.addEventListener('click',()=>{
+    const user=demoUsers[Number(button.getAttribute('data-user-id'))];const option=button.parentElement as HTMLElement;
+    modal.querySelectorAll('.account-option.selected').forEach(other=>{other.classList.remove('selected');other.querySelector('.account-pass')?.remove()});
+    option.classList.add('selected');
+    const form=document.createElement('form');form.className='account-pass';
+    const label=document.createElement('label');label.textContent=`Contraseña de ${user.name.split(' ')[0]}`;
+    const input=document.createElement('input');input.type='password';input.required=true;input.autocomplete='current-password';label.append(input);
+    const submit=document.createElement('button');submit.type='submit';submit.textContent='Entrar';
+    const error=document.createElement('p');error.className='login-error';error.setAttribute('role','alert');error.hidden=true;
+    form.append(label,submit,error);option.append(form);input.focus();
+    form.addEventListener('submit',async event=>{event.preventDefault();try{await login(user.email,input.value);close();toast(`Sesión iniciada como ${user.name}`)}catch(err){error.textContent=(err as Error).message;error.hidden=false;input.value='';input.focus()}});
   }));
-  modal.querySelector('#logoutButton')?.addEventListener('click',()=>{modal.hidden=true;logout()});
+  modal.querySelector('#logoutButton')?.addEventListener('click',()=>{close();logout()});
 }
 
 // Demo pública: aviso fijo de que los datos son ficticios y se restablecen (lo indica el servidor en /api/health).
