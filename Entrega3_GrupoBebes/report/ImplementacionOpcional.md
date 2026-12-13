@@ -45,7 +45,7 @@ cd demo_azure
 make build up       # construye y levanta los contenedores
 make seed           # carga los datos de demostración
 # web en http://localhost:8080
-docker compose exec -T database npm test   # 95 pruebas
+docker compose exec -T database npm test   # 96 pruebas
 ```
 
 **Cuentas de prueba** (contraseña `demo`, datos ficticios): `ana@turbine.local` (Superadministradora), `carlos@turbine.local` (Administrador), `laura@`, `miguel@` y `elena@turbine.local` (Usuarios operativos).
@@ -69,16 +69,16 @@ docker compose exec -T database npm test   # 95 pruebas
 
 ## 4. Coherencia y validación
 
-Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en local; las 89 anteriores al correo, también en el servidor de Azure el 10/12/2026) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (58), de integración (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+Evidencias: las **96 pruebas automáticas** de `demo_azure` (todas correctas en local; las 95 anteriores a los añadidos de la noche del 13/12, también en el servidor de Azure ese mismo día) y los recorridos en el navegador. Las pruebas son de cuatro tipos: unitarias (58), de integración (10), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
 
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
 | CU-01 Registrar cliente | Integración «Clientes»; locas «textos enormes, emojis…» | Correcto | — |
-| CU-02 Consultar cliente e historial | Integración «Clientes»; permisos «un operativo no ve clientes… fuera de su cartera» | Correcto | — |
+| CU-02 Consultar cliente e historial | Integración «Clientes» (ficha e historial); permisos «un operativo no ve clientes… fuera de su cartera» | Correcto | Favoritos y recientes guardados en el navegador (ver apartado 5). |
 | CU-03 Contactos y preferencias | Integración «Clientes» | Correcto | — |
 | CU-09 Privacidad de datos | Botón «Simular anonimización» (Planificador) | Simulado | No modifica datos; RB-45 no está implementada. |
 | CU-10 Relación comercial | Integración «Clientes» (relación, pausas) | Correcto | Una pausa a mitad de mes no se prorratea (apartado 5). |
-| CU-12 Dar de baja a un cliente | Integración «Usuarios, etiquetas, revisión anual, búsqueda, auditoría» (solicitud de baja) | Correcto | — |
+| CU-12 Dar de baja a un cliente | Integración «Usuarios, etiquetas, revisión anual, búsqueda, auditoría» (solicitud de baja) y «Lo que promete el manual» (baja con fecha) | Correcto | — |
 | CU-14 Tarifas globales | Revisión anual con la lista de rangos | Parcial | Los rangos se consultan y se eligen; no se editan desde la interfaz. |
 | CU-15 Emitir factura puntual | Unitarias «Emisión» (6); locas «20 emisiones simultáneas…» y «10 emisiones de la misma factura…» | Correcto | — |
 | CU-16 Borradores | Unitarias «solo se borran borradores»; integración «Facturas» | Correcto | — |
@@ -90,12 +90,12 @@ Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en 
 | CU-24 Mis solicitudes | Pantalla Aprobaciones («Mis solicitudes»); barrido de permisos | Correcto | Sin prueba propia: solo entra en el barrido de permisos y en el recorrido en el navegador. |
 | CU-27 Enviar factura | Unitarias «Correo real con SendGrid» (6): destinatario, lista de permitidos, remitente, PDF adjunto, rechazos y límite diario | Correcto | Correo real solo con la clave configurada; llega directamente solo a las direcciones permitidas (el equipo) y el resto se desvía a la de pruebas. WhatsApp simulado. |
 | CU-28 Fallo de envío | Unitarias «un envío fallido marca FALLO_ENVIO…» y rechazo de SendGrid: incidencia de envío y aviso | Correcto | Sin reintento automático (RB-43). |
-| CU-29 Recordatorios automáticos | Integración «Planificador y periodos» | Correcto | Se lanzan desde el Planificador; salen por el mismo canal de correo (real si está configurado, hasta el límite diario). |
-| CU-30 Recordatorios y plantillas | Pantalla Configuración; barrido de permisos | Correcto | Sin prueba propia: solo entra en el barrido de permisos y en el recorrido en el navegador. |
+| CU-29 Recordatorios automáticos | Integración «Planificador y periodos» y «Lo que promete el manual» (recordatorio manual) | Correcto | Se lanzan desde el Planificador o, uno a uno, desde la factura; salen por el mismo canal de correo (real si está configurado, hasta el límite diario). |
+| CU-30 Recordatorios y plantillas | Barrido de permisos; recorrido en el navegador (Configuración → Recordatorios de cobro) | Correcto | Plantilla en español. |
 | CU-33 Estado de cobro y saldo | Unitarias «Cobros» (7) | Correcto | — |
 | CU-34 Cobro de la pasarela | Locas «25 pagos con la misma clave…» y «20 pagos distintos…» | Correcto | Pasarela simulada. |
 | CU-35 Conciliar cobros | Unitarias «deshacer una conciliación»; «Devoluciones» (4); locas «10 devoluciones simultáneas…» | Correcto | Devolución simulada (identificador `re_demo_N`). |
-| CU-37 Pantalla de trabajo y avisos | Integración «Informes, objetivos, paquetes, configuración» (panel y tareas) y «Facturas» (mensajes) | Correcto | — |
+| CU-37 Pantalla de trabajo y avisos | Integración «Informes, objetivos, paquetes, configuración» (panel y tareas), «Facturas» (mensajes) y «Lo que promete el manual» (avisos) | Correcto | — |
 | CU-48 Acceder al sistema | Locas: sesión que caduca (A-06), bloqueo por fuerza bruta (A-07), tokens falsos | Correcto | Sin recuperación de contraseña. |
 | CU-49 Gestionar usuarios | Unitarias «Usuarios: cambio de rol, cesión…» (8); locas «5 cesiones simultáneas…» | Correcto | La invitación no envía correo. |
 | CU-50 Asignar y delegar | Unitarias «Asignaciones» y reasignación; integración «Asignaciones y delegaciones»; locas «10 aprobaciones simultáneas…» | Correcto | — |
@@ -139,6 +139,22 @@ Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en 
 | UI-17 Devolver excedente | Sin opciones de prueba | Añade «Respuesta del proveedor (simulación de la demo)» para poder probar una devolución rechazada |
 
 El 13/12/2026 se adaptaron también las ventanas de devolver excedente, ceder la superadministración y solicitar reasignación a sus bocetos (UI-17, UI-18 y UI-19), en escritorio y en móvil. Ese mismo día se ajustaron al boceto la ventana de cambiar de cuenta (UI-15: contraseña en la fila elegida y «Sesión actual») y la vista del Usuario operativo (UI-16: título «Mi cartera» y aviso de que solo ve sus clientes). Las imágenes del manual de usuario son capturas de esta versión de la demo. En sentido contrario, la demo ya incluye decisiones del cliente del 09/12 que los bocetos todavía no recogen, como el umbral por porcentaje: ver DisenoInterfaz, apartado 7.
+
+**Respecto al manual de usuario.** El manual describe la aplicación tal como está diseñada. El 13/12/2026 se repasó apartado por apartado contra la demo y se implementó todo lo que faltaba:
+
+| Apartado del manual | Qué se añadió a la demo |
+|---|---|
+| 2 Primer acceso | Autoguardado de «Nueva factura»: lo escrito se guarda en el navegador y se recupera al volver a abrirla, con opción de descartarlo |
+| 4.1 Trabajo pendiente | Cada elemento de la bandeja abre su factura o su cliente (las incidencias y aprobaciones abren su pantalla). Panel «Avisos» con las notificaciones del usuario, que se marcan como leídas o resueltas |
+| 4.2 Alta de cliente | Al guardar, un resumen de lo que falta para poder facturar (dirección, contacto de facturación, relación comercial) con acceso a la ficha. El aviso de duplicado dice «Posible duplicado» |
+| 4.3 Consultar un cliente | Facturas en la ficha, historial para administración (FR-57), favoritos y consultados recientemente (FR-71) |
+| 4.6 Crear y emitir | Confirmación al emitir y aviso de importe atípico: con al menos 2 facturas emitidas del cliente, si el total es más del doble o menos de la mitad de su media. No impide emitir |
+| 4.6 y 4.9 | «Nueva factura» y «Nueva incidencia» desde la ficha del cliente, y «Nueva incidencia» desde la factura |
+| 4.8 Seguir el cobro | «Enviar recordatorio» en una factura emitida con importe pendiente; no se permite si está en disputa o con los recordatorios pausados |
+| 4.11 Dar de baja | Fecha de la baja (hoy o futura; no se admite una pasada) |
+| 4.18 Configuración | Apartado «Recordatorios de cobro»: activarlos, días tras el vencimiento, cadencia y plantilla |
+
+Los favoritos, los consultados recientemente y el autoguardado se guardan en el navegador de cada usuario, como las búsquedas guardadas: el E-R no incluye `ClienteFavorito`, que era una entidad opcional (FR-71), y así no se amplía el esquema.
 
 **Pendiente de implementar:** reintento automático de envíos (RB-43); plazos de conservación, bloqueo y anonimización (RB-45); edición de rangos de tarifa (CU-14); API para sistemas externos (PD-05).
 

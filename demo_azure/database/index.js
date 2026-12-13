@@ -262,10 +262,13 @@ fastify.post('/api/clients/:id/cancel', async (request) => {
   await requireAssignedClient(request, id);
   const reason = String(request.body?.reason || '').trim();
   if (!reason) throw { statusCode: 422, message: 'El motivo de la baja es obligatorio' };
+  // Fecha de la baja (CU-12): hoy o una fecha futura; nunca antes del inicio de la relación.
+  const date = esFecha(request.body?.date) ? request.body.date : null;
+  if (date && date < new Date().toISOString().slice(0, 10)) throw { statusCode: 422, message: 'La fecha de la baja no puede ser anterior a hoy' };
   const relation = await relacionOError(id);
   await enTransaccion(pool, async (db) => {
-    const updated = (await db.query(`UPDATE relacion_comercial SET fecha_baja=GREATEST(${HOY},fecha_inicio), motivo_baja=$1, modificado_por=$2, modificado_en=${AHORA}
-      WHERE id=$3 RETURNING *`, [reason, userId(request), relation.id])).rows[0];
+    const updated = (await db.query(`UPDATE relacion_comercial SET fecha_baja=GREATEST(COALESCE($4::date,${HOY}),${HOY},fecha_inicio), motivo_baja=$1, modificado_por=$2, modificado_en=${AHORA}
+      WHERE id=$3 RETURNING *`, [reason, userId(request), relation.id, date])).rows[0];
     await db.query(`UPDATE configuracion_recurrente SET fecha_fin=GREATEST($1::date,fecha_activacion), modificado_por=$2, modificado_en=${AHORA}
       WHERE relacion_comercial_id=$3 AND fecha_fin IS NULL`, [updated.fecha_baja, userId(request), relation.id]);
     await db.query(`INSERT INTO tarea(tipo,prioridad,descripcion,origen,fecha_vencimiento,cliente_id,responsable_id,creado_por)
@@ -529,7 +532,7 @@ fastify.post('/api/clients', async (request) => {
   const b = request.body || {};
   if (!b.razon_social || !b.identificador_fiscal) throw { statusCode: 422, message: 'Razón social e identificación fiscal son obligatorios' };
   const duplicate = await pool.query('SELECT id FROM cliente WHERE identificador_fiscal=$1 OR razon_social ILIKE $2', [b.identificador_fiscal, b.razon_social]);
-  if (duplicate.rows.length) throw { statusCode: 409, message: 'Ya existe un cliente con esos datos' };
+  if (duplicate.rows.length) throw { statusCode: 409, message: 'Posible duplicado: ya existe un cliente con ese nombre o esa identificación fiscal' };
   const pais = mayus(b.pais || 'ES').slice(0, 2), moneda = mayus(b.moneda || 'EUR').slice(0, 3);
   return await enTransaccion(pool, async (db) => {
     const client = (await db.query(`INSERT INTO cliente(razon_social,identificador_fiscal,pais,moneda,direccion,datos_pendientes,creado_por)
@@ -613,6 +616,62 @@ fastify.put('/api/contacts/:id', async (request) => {
 // ---------------------------------------------------------------- relación comercial y rangos (área 2)
 fastify.get('/api/tariff-ranges', async () => (await pool.query(`SELECT rt.id, rt.facturacion_desde, rt.facturacion_hasta, rt.precio_mensual,
     ${ETIQUETA_RANGO_SQL('rt')} AS nombre FROM rango_tarifa rt ORDER BY rt.facturacion_desde`)).rows);
+
+// Historial del cliente (CU-02 FA-1, FR-57): cambios, facturas, cobros y comunicaciones en orden cronológico.
+// Solo Administrador y Superadministrador (UR-59). Se construye con los datos que ya guarda cada área.
+fastify.get('/api/clients/:id/history', async (request) => {
+  const id = Number(request.params.id);
+  await requireAssignedClient(request, id);
+  if (!(await pool.query('SELECT 1 FROM cliente WHERE id=$1', [id])).rowCount) throw { statusCode: 404, message: 'Cliente no encontrado' };
+  const audJson = `(CASE WHEN COALESCE(a.valor_nuevo, a.valor_anterior) LIKE '{%' THEN COALESCE(a.valor_nuevo, a.valor_anterior)::jsonb END)`;
+  const rows = (await pool.query(`SELECT * FROM (
+      SELECT c.creado_en AS fecha, false AS solo_fecha, 'cambio' AS tipo, 'Alta del cliente' AS texto, u.nombre AS usuario
+        FROM cliente c LEFT JOIN usuario u ON u.id=c.creado_por WHERE c.id=$1
+      UNION ALL SELECT r.fecha_inicio::timestamp, true, 'cambio', 'Inicio de la relación comercial', u.nombre
+        FROM relacion_comercial r LEFT JOIN usuario u ON u.id=r.creado_por WHERE r.cliente_id=$1
+      UNION ALL SELECT r.fecha_baja::timestamp, true, 'cambio', 'Baja de la relación comercial' || COALESCE(': ' || r.motivo_baja, ''), u.nombre
+        FROM relacion_comercial r LEFT JOIN usuario u ON u.id=r.modificado_por WHERE r.cliente_id=$1 AND r.fecha_baja IS NOT NULL
+      UNION ALL SELECT p.fecha_inicio::timestamp, true, 'cambio', 'Suscripción pausada: ' || p.motivo, u.nombre
+        FROM pausa p JOIN relacion_comercial r ON r.id=p.relacion_comercial_id LEFT JOIN usuario u ON u.id=p.creado_por WHERE r.cliente_id=$1
+      UNION ALL SELECT p.fecha_reactivacion::timestamp, true, 'cambio', 'Suscripción reactivada', u.nombre
+        FROM pausa p JOIN relacion_comercial r ON r.id=p.relacion_comercial_id LEFT JOIN usuario u ON u.id=p.modificado_por
+        WHERE r.cliente_id=$1 AND p.fecha_reactivacion IS NOT NULL
+      UNION ALL SELECT ac.desde::timestamp, true, 'cambio', 'Asignado a ' || ua.nombre, u.nombre
+        FROM asignacion_cliente ac JOIN usuario ua ON ua.id=ac.usuario_id LEFT JOIN usuario u ON u.id=ac.creado_por WHERE ac.cliente_id=$1
+      UNION ALL SELECT ac.hasta::timestamp, true, 'cambio', 'Deja de estar asignado a ' || ua.nombre, u.nombre
+        FROM asignacion_cliente ac JOIN usuario ua ON ua.id=ac.usuario_id LEFT JOIN usuario u ON u.id=ac.modificado_por
+        WHERE ac.cliente_id=$1 AND ac.hasta IS NOT NULL
+      UNION ALL SELECT a.fecha, false, 'cambio',
+          CASE a.accion WHEN 'CREAR_CONTACTO' THEN 'Contacto añadido: ' WHEN 'ACTUALIZAR_CONTACTO' THEN 'Contacto modificado: '
+            WHEN 'ACTUALIZAR_RELACION_COMERCIAL' THEN 'Relación comercial modificada' WHEN 'ACTUALIZAR_ETIQUETAS_CLIENTE' THEN 'Etiquetas actualizadas'
+            ELSE 'Anonimización simulada' END || COALESCE(${audJson}->>'nombre', ''), u.nombre
+        FROM registro_auditoria a LEFT JOIN usuario u ON u.id=a.usuario_id
+        WHERE a.accion IN ('CREAR_CONTACTO','ACTUALIZAR_CONTACTO','ACTUALIZAR_RELACION_COMERCIAL','ACTUALIZAR_ETIQUETAS_CLIENTE','SIMULAR_ANONIMIZACION')
+          AND ${audJson}->>'cliente_id' = $1::text
+      UNION ALL SELECT f.creado_en, false, 'factura', 'Borrador de factura creado · ' || translate(to_char(f.total, 'FM999G999G990D00'), ',.', '.,') || ' ' || f.moneda, u.nombre
+        FROM factura f LEFT JOIN usuario u ON u.id=f.creado_por WHERE f.cliente_id=$1
+      UNION ALL SELECT f.fecha_emision::timestamp, true, 'factura', 'Factura ' || f.numero_factura || ' emitida · ' || translate(to_char(f.total, 'FM999G999G990D00'), ',.', '.,') || ' ' || f.moneda, NULL
+        FROM factura f WHERE f.cliente_id=$1 AND f.fecha_emision IS NOT NULL
+      UNION ALL SELECT co.fecha, false, 'cobro', 'Cobro de ' || translate(to_char(co.importe_aplicado, 'FM999G999G990D00'), ',.', '.,') || ' ' || f.moneda || ' aplicado a ' || COALESCE(f.numero_factura, 'un borrador'), u.nombre
+        FROM conciliacion co JOIN factura f ON f.id=co.factura_id LEFT JOIN usuario u ON u.id=co.realizado_por_id WHERE f.cliente_id=$1
+      UNION ALL SELECT co.fecha_deshecho, false, 'cobro', 'Conciliación deshecha en ' || COALESCE(f.numero_factura, 'un borrador'), u.nombre
+        FROM conciliacion co JOIN factura f ON f.id=co.factura_id LEFT JOIN usuario u ON u.id=co.deshecho_por_id
+        WHERE f.cliente_id=$1 AND co.fecha_deshecho IS NOT NULL
+      UNION ALL SELECT d.fecha_solicitud, false, 'cobro', 'Devolución de ' || translate(to_char(d.importe, 'FM999G999G990D00'), ',.', '.,') || ' ' || d.moneda || ' · ' || lower(d.estado), u.nombre
+        FROM devolucion d LEFT JOIN usuario u ON u.id=d.creado_por
+        WHERE d.movimiento_cobro_id IN (SELECT co.movimiento_cobro_id FROM conciliacion co JOIN factura f ON f.id=co.factura_id WHERE f.cliente_id=$1)
+      UNION ALL SELECT COALESCE(m.fecha_envio, m.creado_en), false, 'comunicacion',
+          'Envío de ' || COALESCE(f.numero_factura, 'factura') || ' por ' || lower(m.canal) || ' · ' || lower(m.estado_entrega) || COALESCE(' (' || m.motivo_fallo || ')', ''), u.nombre
+        FROM mensaje m JOIN factura f ON f.id=m.factura_id LEFT JOIN usuario u ON u.id=m.creado_por WHERE f.cliente_id=$1
+      UNION ALL SELECT i.fecha_apertura, false, 'incidencia', 'Incidencia abierta (' || lower(i.tipo) || '): ' || left(i.descripcion, 120), u.nombre
+        FROM incidencia i LEFT JOIN usuario u ON u.id=i.creado_por
+        WHERE i.cliente_id=$1 OR i.factura_id IN (SELECT id FROM factura WHERE cliente_id=$1)
+      UNION ALL SELECT i.fecha_cierre, false, 'incidencia', 'Incidencia cerrada (' || lower(i.tipo) || ')', u.nombre
+        FROM incidencia i LEFT JOIN usuario u ON u.id=i.modificado_por
+        WHERE i.fecha_cierre IS NOT NULL AND (i.cliente_id=$1 OR i.factura_id IN (SELECT id FROM factura WHERE cliente_id=$1))
+    ) h WHERE h.fecha IS NOT NULL ORDER BY h.fecha DESC, h.solo_fecha LIMIT 300`, [id])).rows;
+  return rows;
+});
 
 fastify.get('/api/clients/:id/commercial', async (request) => {
   const id = Number(request.params.id);
@@ -878,7 +937,13 @@ fastify.post('/api/invoices', async (request) => {
     else if (discount > 0) request_ = await solicitarAprobacion(db, invoice, 'DESCUENTO', reason || `Descuento del ${discount} %`, userId(request));
     const saved = (await db.query('SELECT * FROM factura WHERE id=$1', [invoice.id])).rows[0];
     await audit(userId(request), 'CREAR_FACTURA', 'factura', null, { ...saved, solicitud: request_?.tipo || null }, db);
-    return saved;
+    // Importe atípico (manual 4.6): con al menos 2 facturas emitidas del cliente, se avisa si el total es más del doble o menos de la mitad
+    // de su media. Es solo un aviso: no impide emitir.
+    const habitual = (await db.query(`SELECT AVG(total)::numeric media, COUNT(*)::int n FROM (SELECT total FROM factura
+      WHERE cliente_id=$1 AND tipo<>'RECTIFICATIVA' AND estado_documental='EMITIDA' AND id<>$2 ORDER BY fecha_emision DESC LIMIT 12) x`, [saved.cliente_id, saved.id])).rows[0];
+    const media = Number(habitual.media || 0);
+    const atipico = habitual.n >= 2 && media > 0 && (Number(saved.total) > media * 2 || Number(saved.total) < media / 2);
+    return { ...saved, aviso_atipico: atipico ? { media: media.toFixed(2), facturas: habitual.n } : null };
   });
 });
 
@@ -967,6 +1032,23 @@ fastify.post('/api/invoices/:id/send', async (request) => {
     await audit(userId(request), message.real ? (enviado ? 'ENVIAR_FACTURA' : 'ENVIO_FALLIDO') : 'SIMULAR_ENVIO', 'factura', null,
       { factura_id: id, mensaje_id: message.id, canal: message.canal, real: message.real, id_externo: message.id_externo, motivo: message.motivo, destino: message.destino }, db);
     return { ok: enviado, estado: enviado ? 'enviada' : 'fallo_envio', canal: message.canal, real: message.real, nota: message.nota, motivo: message.motivo, destino: message.destino };
+  });
+});
+
+// Recordatorio manual de una factura (CU-29, manual 4.8): misma plantilla y canal que los automáticos.
+fastify.post('/api/invoices/:id/remind', async (request) => {
+  const id = Number(request.params.id);
+  await requireInvoiceAccess(request, id);
+  const f = (await pool.query(`SELECT f.*, EXISTS (SELECT 1 FROM incidencia i WHERE i.factura_id=f.id AND i.pausa_recordatorios AND i.estado IN ('ABIERTA','EN_PROCESO')) AS pausada
+    FROM factura f WHERE f.id=$1`, [id])).rows[0];
+  if (!f) throw { statusCode: 404, message: 'Factura no encontrada' };
+  if (f.estado_documental !== 'EMITIDA' || !['PENDIENTE', 'PARCIALMENTE_CONCILIADA', 'VENCIDA'].includes(f.estado_cobro)) throw { statusCode: 409, message: 'Solo se recuerda una factura emitida con importe pendiente' };
+  if (f.en_disputa || f.pausada) throw { statusCode: 409, message: 'La factura está en disputa o con los recordatorios pausados' };
+  return await enTransaccion(pool, async (db) => {
+    const message = await enviarFactura(db, id, userId(request), { tipo: 'RECORDATORIO' });
+    const enviado = message.estado_entrega === 'ENVIADO';
+    await audit(userId(request), 'ENVIAR_RECORDATORIO', 'factura', null, { factura_id: id, mensaje_id: message.id, canal: message.canal, real: message.real, destino: message.destino }, db);
+    return { ok: enviado, real: message.real, motivo: message.motivo, destino: message.destino };
   });
 });
 
@@ -1493,6 +1575,23 @@ fastify.get('/api/workboard', async (request) => {
       ${op ? 'AND solicitante_id=$2' : ''} ORDER BY fecha`, op ? [...p4, userId(request)] : p4)
   ]);
   return { alerts: { overdue: late.rows, failed: failed.rows, debt: debt.rows, incidents: incidents.rows, approvals: approvals.rows, stale: stale.rows }, settings };
+});
+
+// Avisos del usuario (CU-37): los dirigidos a él y los generales. Se marcan como leídos o resueltos.
+const AVISOS_DEL_USUARIO = `(n.usuario_destino_id=$1 OR n.usuario_destino_id IS NULL)`;
+fastify.get('/api/notifications', async (request) => {
+  return (await pool.query(`SELECT n.id, n.tipo, n.prioridad, n.estado, n.titulo, n.mensaje, n.fecha_creacion AS fecha, n.cliente_id, n.factura_id
+    FROM notificacion n WHERE ${AVISOS_DEL_USUARIO} AND n.estado <> 'RESUELTA'
+    ORDER BY (n.estado='NUEVA') DESC, CASE n.prioridad WHEN 'ALTA' THEN 0 WHEN 'MEDIA' THEN 1 ELSE 2 END, n.fecha_creacion DESC LIMIT 50`, [userId(request)])).rows;
+});
+fastify.post('/api/notifications/:id/:action', async (request) => {
+  const action = String(request.params.action);
+  if (!['read', 'resolve'].includes(action)) throw { statusCode: 404, message: 'Acción no válida' };
+  const updated = await pool.query(`UPDATE notificacion n SET estado=$3::varchar,
+      fecha_lectura=COALESCE(n.fecha_lectura, ${AHORA}), fecha_resolucion=CASE WHEN $3::varchar='RESUELTA' THEN ${AHORA} ELSE n.fecha_resolucion END
+    WHERE n.id=$2 AND n.estado <> 'RESUELTA' AND ${AVISOS_DEL_USUARIO} RETURNING n.id, n.estado`, [userId(request), Number(request.params.id), action === 'read' ? 'LEIDA' : 'RESUELTA']);
+  if (!updated.rowCount) throw { statusCode: 404, message: 'Aviso no encontrado' };
+  return updated.rows[0];
 });
 
 fastify.get('/api/search', async (request) => {

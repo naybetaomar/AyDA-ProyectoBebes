@@ -71,7 +71,7 @@ El tablero recoge cada tarea con su fecha límite. El responsable, el milestone,
 | Diseño de interfaz (`DisenoInterfaz.md`) | Naybet | Entrega 3 | Alta | Documentación | — | Completado; se actualiza con los bocetos definitivos |
 | Manual de usuario | Naybet | Entrega 3 | Alta | Documentación | — | En revisión |
 | Mejoras en la demo | Naybet | Entrega 3 | Media | Implementación | Decisiones del cliente (devolución, reasignación con aprobación y cesión del rol), correo real con SendGrid solo a direcciones permitidas, y nueva interfaz con el estilo de la versión 2 de los bocetos | Completado |
-| Pruebas unitarias en la aplicación | Naybet | Entrega 3 | Alta | Pruebas | Batería de pruebas automáticas de la demo: unitarias, de integración, de permisos y «locas» (concurrencia, ataques y datos absurdos). Pasó de más de 70 al inicio del sprint a 95 al final, con las pruebas de las funciones nuevas | Completado |
+| Pruebas unitarias en la aplicación | Naybet | Entrega 3 | Alta | Pruebas | Batería de pruebas automáticas de la demo: unitarias, de integración, de permisos y «locas» (concurrencia, ataques y datos absurdos). Pasó de más de 70 al inicio del sprint a 96 al final, con las pruebas de las funciones nuevas | Completado |
 | Testeo de funciones básicas de la demo | Todo el grupo | Entrega 3 | Media | Pruebas | Recorridos a mano por las funciones principales, también con personas ajenas a la asignatura sin conocimientos de informática | Completado |
 | Documentar la implementación opcional | Naybet | Entrega 3 | Media | Documentación | Pendiente de que el grupo confirme el apartado 3 | En curso |
 | Informe Scrum | Naybet | Entrega 3 | Alta | Documentación | Markdown y PDF | En curso |

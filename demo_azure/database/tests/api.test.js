@@ -50,6 +50,11 @@ test('Clientes', () => seccion(async () => {
   r = await call(O2, 'POST', `/api/clients/${cli}/pause`, { reason: 'Vacaciones' });
   check('pausa', r.status === 200, JSON.stringify(r.data));
   check('estado pausado', (await call(O2, 'GET', '/api/clients')).data.find((c) => c.id == cli).estado_cliente === 'pausado');
+  r = await call(O2, 'POST', `/api/clients/${cli}/pause`, { reason: 'Otra vez' });
+  check('no se pausa dos veces', r.status === 409, JSON.stringify(r.data));
+  r = await call(A2, 'GET', `/api/clients/${cli}/history`);
+  check('historial del cliente (FR-57)', r.status === 200 && ['Alta del cliente', 'Inicio de la relación comercial', 'Suscripción pausada: Vacaciones', 'Contacto añadido: WA'].every((t) => r.data.some((h) => h.texto === t)), JSON.stringify(r.data));
+  check('historial solo para administración', (await call(O2, 'GET', `/api/clients/${cli}/history`)).status === 403);
   r = await call(O2, 'POST', `/api/clients/${cli}/reactivate`, {});
   check('reactivar el mismo día anula la pausa', r.status === 200 && (await q('SELECT count(*)::int n FROM pausa p JOIN relacion_comercial r ON r.id=p.relacion_comercial_id WHERE r.cliente_id=$1', [cli]))[0].n === 0, JSON.stringify(r.data));
 }));
@@ -277,4 +282,31 @@ test('Usuarios, etiquetas, revisión anual, búsqueda, auditoría', () => seccio
   r = await call(S2, 'POST', '/api/demo/import-csv', {});
   check('importar CSV', r.status === 200 && r.data.created === 30, JSON.stringify(r.data));
   r = await call(S2, 'POST', '/api/demo/import-csv', {}); check('reimportar = duplicados', r.data.duplicated === 30);
+}));
+
+test('Lo que promete el manual: recordatorio, baja con fecha, importe atípico, avisos', () => seccion(async () => {
+  const pend = (await q(`SELECT f.id FROM factura f WHERE f.estado_documental='EMITIDA' AND f.estado_cobro IN ('PENDIENTE','VENCIDA') AND NOT f.en_disputa
+    AND NOT EXISTS (SELECT 1 FROM incidencia i WHERE i.factura_id=f.id AND i.pausa_recordatorios AND i.estado IN ('ABIERTA','EN_PROCESO')) ORDER BY f.id LIMIT 1`))[0];
+  r = await call(S2, 'POST', `/api/invoices/${pend.id}/remind`, {});
+  check('recordatorio manual (4.8)', r.status === 200 && (await q(`SELECT count(*)::int n FROM mensaje m JOIN plantilla_comunicacion p ON p.id=m.plantilla_comunicacion_id
+    WHERE m.factura_id=$1 AND p.tipo='RECORDATORIO'`, [pend.id]))[0].n >= 1, JSON.stringify(r.data));
+  const pagada = (await q(`SELECT id FROM factura WHERE estado_cobro='PAGADA' LIMIT 1`))[0];
+  if (pagada) check('no se recuerda una factura pagada', (await call(S2, 'POST', `/api/invoices/${pagada.id}/remind`, {})).status === 409);
+  const otro = (await q(`SELECT r.cliente_id AS id FROM relacion_comercial r WHERE r.fecha_baja IS NULL AND r.fecha_inicio <= CURRENT_DATE ORDER BY r.cliente_id DESC LIMIT 1`))[0];
+  const futura = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  check('la baja no admite fecha pasada', (await call(S2, 'POST', `/api/clients/${otro.id}/cancel`, { reason: 'x', date: '2020-01-01' })).status === 422);
+  r = await call(S2, 'POST', `/api/clients/${otro.id}/cancel`, { reason: 'Cambia de proveedor', date: futura });
+  check('baja con fecha futura (4.11)', r.status === 200 && (await q('SELECT fecha_baja::text f FROM relacion_comercial WHERE cliente_id=$1 ORDER BY id DESC LIMIT 1', [otro.id]))[0].f === futura);
+  const habitual = (await q(`SELECT cliente_id FROM factura WHERE estado_documental='EMITIDA' AND tipo<>'RECTIFICATIVA' GROUP BY cliente_id HAVING count(*) >= 2 LIMIT 1`))[0];
+  if (habitual) {
+    r = await call(S2, 'POST', '/api/invoices', { cliente_id: habitual.cliente_id, lines: [{ description: 'Proyecto extraordinario', quantity: 1, unit_price: 90000, tax_rate: 21 }] });
+    check('aviso de importe atípico (4.6)', r.status === 200 && r.data.aviso_atipico && Number(r.data.aviso_atipico.media) > 0, JSON.stringify(r.data.aviso_atipico));
+  }
+  const [aviso] = await q(`INSERT INTO notificacion(tipo,prioridad,titulo,mensaje,usuario_destino_id) VALUES ('TAREA_ASIGNADA','MEDIA','Prueba','Aviso de prueba',1) RETURNING id`);
+  r = await call(S2, 'GET', '/api/notifications');
+  check('avisos del usuario (4.1)', r.status === 200 && r.data.some((n) => n.id == aviso.id && n.estado === 'nueva'));
+  check('marcar aviso como leído', (await call(S2, 'POST', `/api/notifications/${aviso.id}/read`, {})).data.estado === 'leida');
+  check('marcar aviso como resuelto', (await call(S2, 'POST', `/api/notifications/${aviso.id}/resolve`, {})).data.estado === 'resuelta');
+  check('el resuelto sale de la lista', !(await call(S2, 'GET', '/api/notifications')).data.some((n) => n.id == aviso.id));
+  check('un aviso ajeno no se toca', (await call(O2, 'POST', `/api/notifications/${aviso.id}/read`, {})).status === 404);
 }));

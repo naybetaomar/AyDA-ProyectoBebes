@@ -13,6 +13,7 @@ Se tomaron con un navegador automático (Playwright), sesión a sesión, sin mod
 | 02_panel_principal | UI-02 Panel principal | Superadministradora (Ana) |
 | 03_clientes | UI-03 Clientes | Superadministradora |
 | 04_ficha_cliente | UI-04 Ficha del cliente | Superadministradora |
+| 04b_historial_cliente | UI-04 Historial del cliente | Superadministradora |
 | 05_relacion_comercial | UI-05 Relación comercial | Superadministradora |
 | 06_facturas | UI-06 Facturas | Superadministradora |
 | 07_factura_nueva | UI-07 Factura nueva | Superadministradora |

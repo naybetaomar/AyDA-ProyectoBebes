@@ -80,7 +80,7 @@ El diseño responsive también es bastante mejorable. Podéis probar distintos c
 
 ### Pruebas automáticas
 
-95 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
+96 pruebas (unitarias, de integración, de permisos y «locas»: concurrencia, inyección SQL, XSS, entradas absurdas…). Se lanzan con `docker compose exec -T database npm test`. Detalle y fallos que encontraron: [PRUEBAS.md](PRUEBAS.md).
 
 ### Publicar la demo en internet
 
