@@ -1,7 +1,7 @@
 # Informe Scrum — Entrega 3
 **Equipo:** Bebés · **Periodo:** 04/12/2026 – 14/12/2026 (sprint 5)
 
-> **Borrador 0.1.** Pendiente: confirmar si hubo más reuniones aparte de la del 09/12, añadir las capturas del tablero (apartado 3) y revisar la retrospectiva con el grupo.
+> **Borrador 0.2.** Pendiente: la captura final del tablero con las tareas realizadas (14/12).
 
 ## 1. Identificación del equipo
 | Nombre y apellidos | Rol |
@@ -30,6 +30,8 @@ Herramientas: repositorio Git con la estructura de la plantilla, tablero Trello,
 | Fecha | Hora de inicio | Duración o fin | Participantes | Temas | Acuerdos |
 |---|---|---|---|---|---|
 | 09/12 | 10:45 | 12:30 (105 minutos) | Todo el grupo | Resultado de la Entrega 2 y cambios que pedía el feedback; patrones de diseño que quedaban por definir y si eran factibles; cuestiones pendientes del cliente; envío de correos; entorno de Figma para los bocetos | Los cambios del feedback son sencillos y se aplican en este sprint. Se revisan los patrones restantes antes de definirlos. Se cierran las doce cuestiones pendientes del cliente (`cuestiones_pendientes_cliente.md`). Se usará una API de correo (Twilio SendGrid) para enviar correos reales. Los bocetos se hacen en Figma: se presenta el entorno al grupo y cada miembro diseña sus pantallas en escritorio y móvil. |
+
+No hubo más reuniones en este sprint. El resto de dudas y cuestiones se resolvieron en el chat del grupo.
 
 ## 3. Estado del Product Backlog y tablero
 **Tablero:** https://trello.com/b/kKiiBTri/proyecto-ayda-bebes
@@ -86,8 +88,8 @@ El tablero recoge cada tarea con su fecha límite. El responsable, el milestone,
 | 5 | La demo y los bocetos difieren en algunas pantallas | Confusión al compararlos | Se adaptó la demo a la versión 2 de los bocetos y las diferencias que quedan están documentadas en `ImplementacionOpcional.md` | Cerrado |
 
 ## 6. Revisión y retrospectiva
-- **Resultados conseguidos:** el feedback de la Entrega 2 está aplicado. Las cuestiones del cliente están cerradas y llevadas al diseño. Los patrones, el diseño de la interfaz y el manual están redactados. Hay bocetos de las 16 pantallas en escritorio y móvil, y la demo pública incluye las decisiones del cliente y el estilo de los bocetos.
-- **Problemas encontrados:** dependencia de las respuestas del cliente hasta mitad del sprint, el acceso a Figma de un miembro y el cambio de fecha de entrega.
+- **Resultados conseguidos:** el feedback de la Entrega 2 está aplicado. Las cuestiones del cliente están cerradas y llevadas al diseño. Los patrones, el diseño de la interfaz y el manual están redactados. Los bocetos definitivos de las 19 pantallas, en escritorio y móvil, recogen todas las decisiones del cliente y están en Figma con su archivo editable, y la demo pública incluye esas decisiones y el estilo de los bocetos.
+- **Problemas encontrados:** dependencia de las respuestas del cliente hasta mitad del sprint y el acceso a Figma de un miembro debido a que no le habilitaban la versión de estudiantes.
 - **Qué ha funcionado bien:** cerrar todas las cuestiones del cliente en una sola reunión con todo el grupo. Probar la demo con personas ajenas a la asignatura y sin conocimientos de informática, que miran la aplicación como lo haría un usuario real. Repartir los bocetos por pantallas con escritorio y móvil para cada persona. Revisar los documentos contra los bocetos y la demo, lo que encontró incoherencias antes de entregar.
 - **Qué debería mejorarse:** comprobar al principio del sprint que todos tienen acceso a las herramientas. Asignar desde el reparto las pantallas que nacen de decisiones nuevas. Fijar una fecha intermedia para tener los bocetos definitivos antes de redactar la documentación que depende de ellos.
-- **Acciones de mejora y trabajo pendiente:** terminar la versión definitiva de los bocetos y las pantallas UI-17, UI-18 y UI-19. Actualizar con ellas `DisenoInterfaz.md` y `ManualUsuario.md`. Confirmar el apartado 3 de `ImplementacionOpcional.md`. Preparar la defensa del 16/12.
+- **Acciones de mejora y trabajo pendiente:** confirmar el apartado 3 de `ImplementacionOpcional.md` y terminar la presentación el 15/12 para la defensa del 16/12. En próximos trabajos, comprobar los accesos a las herramientas el primer día y fijar desde el principio la fecha de los bocetos definitivos.
