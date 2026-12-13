@@ -126,12 +126,16 @@ Evidencias: las **95 pruebas automáticas** de `demo_azure` (todas correctas en 
 |---|---|---|
 | UI-02 Panel principal | Bandeja, objetivos y tabla de «Últimas facturas» | Bandeja y objetivos; informes, paquetes contables y eficiencia operativa en paneles plegados; sin «Últimas facturas» |
 | Barra inferior (móvil) | Inicio, Clientes, Facturas, Bandeja, Más | Inicio, Clientes, Facturas, Incidencias, Más (la bandeja ya está en Inicio) |
-| UI-03 y UI-16 Clientes | Pestañas Todos / Con deuda / Pausados | Grupos plegables por situación, decididos el 12/12 y pendientes de pasar al boceto (ver DisenoInterfaz, apartado 7) |
+| UI-03 y UI-16 Clientes | Grupos por situación, botón «Filtros» con los filtros activos como etiquetas y, en UI-03, selección de varios clientes con «Reasignar» | Los mismos grupos, sin filtros ni selección múltiple: la reasignación se pide desde la ficha del cliente (UI-04) o desde Usuarios (UI-10) |
+| UI-04 y UI-08 Fichas de cliente y de factura | Índice «Ir a» para saltar entre secciones | Sin índice: la ficha se recorre con el scroll |
+| UI-06 Facturas | Desplegables de documento y cobro, y además «Filtros» (cliente, fechas, importe…) como etiquetas | Solo los desplegables de documento y cobro |
+| UI-07 Nueva factura | Aviso con los dos límites de aprobación (importe y porcentaje de descuento) | Sin aviso previo: los límites se comprueban al crear la factura. La demo usa el umbral de importe y pide aprobación para cualquier descuento, porque no tiene porcentaje máximo |
 | UI-04 Ficha del cliente (móvil) | Secciones plegables | Ficha completa |
 | UI-09, UI-12, UI-13 | Pestañas (Abiertas / Cerradas, Todos / Fallidos, Por conciliar / Conciliados) | Una sola lista con el estado de cada fila |
 | UI-10 Usuarios | «Desactivar» dentro del menú «···» de la fila | Botones visibles en la fila |
 | UI-14 Configuración | Subapartados (General, Cierre mensual, Auditoría, Herramientas) | Las mismas secciones, plegables en una sola página: los parámetros generales abiertos y el resto plegado |
-| UI-12 Mensajes | Botón «Reintentar» en cada envío fallido | Sin botón: la factura se vuelve a enviar desde Facturas (Acciones → Enviar) |
+| UI-14 Configuración (parámetros) | Porcentaje máximo de descuento y apartado «Reintentos y conservación» | Solo el umbral de importe (cualquier descuento pide aprobación); los reintentos y los plazos de conservación no están implementados (RB-43 y RB-45, pendientes) |
+| UI-12 Mensajes | Botón «Reintentar» en cada envío fallido y aviso del reintento automático («Reintento 2 de 3 · próximo a las…») | Sin botón: la factura se vuelve a enviar desde Facturas (Acciones → Enviar). Sin reintento automático (RB-43, pendiente) |
 | UI-17 Devolver excedente | Sin opciones de prueba | Añade «Respuesta del proveedor (simulación de la demo)» para poder probar una devolución rechazada |
 
 El 13/12/2026 se adaptaron también las ventanas de devolver excedente, ceder la superadministración y solicitar reasignación a sus bocetos (UI-17, UI-18 y UI-19), en escritorio y en móvil. Ese mismo día se ajustaron al boceto la ventana de cambiar de cuenta (UI-15: contraseña en la fila elegida y «Sesión actual») y la vista del Usuario operativo (UI-16: título «Mi cartera» y aviso de que solo ve sus clientes). Las imágenes del manual de usuario son capturas de esta versión de la demo. En sentido contrario, la demo ya incluye decisiones del cliente del 09/12 que los bocetos todavía no recogen, como el umbral por porcentaje: ver DisenoInterfaz, apartado 7.

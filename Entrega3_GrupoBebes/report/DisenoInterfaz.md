@@ -1,7 +1,7 @@
 # Diseño de la interfaz gráfica
 **Equipo:** Bebés · **Versión:** borrador 0.2 (10/12/2026)
 
-> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen ya el comportamiento acordado con el cliente el 09/12; lo que los bocetos de Figma aún no recogen está marcado como **(pendiente en el boceto)** y resumido en el apartado 7. UI-17, UI-18 y UI-19 ya tienen boceto, y UI-03 y UI-10 a UI-13 están en su versión definitiva (13/12/2026). Cuando el grupo actualice los demás bocetos, solo habrá que revisar las imágenes y los nombres de los botones.
+> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen el comportamiento acordado con el cliente el 09/12 y los bocetos de Figma ya lo recogen todo (13/12/2026): las mejoras pendientes se incorporaron en todas las pantallas, en escritorio y en móvil. Los valores que se ven en los bocetos salen de los datos de la demo; el porcentaje máximo de descuento (20 %) y el tiempo entre reintentos (30 min) son valores de ejemplo configurables, porque Q-01 y Q-03 no fijan una cifra.
 
 ## 1. Contexto de uso
 
@@ -60,7 +60,7 @@ Fuente: `../sources/navegacion.puml`.
 
 ## 4. Especificación de pantallas
 
-Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (escritorio; la versión móvil tiene el mismo nombre con `_movil`). Donde el boceto todavía no recoge una decisión del cliente del 09/12, la ficha describe ya el comportamiento correcto y lo marca con **(pendiente en el boceto)**; el apartado 7 resume esos cambios. Comportamiento común a todas las pantallas:
+Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (escritorio; la versión móvil tiene el mismo nombre con `_movil`) y recogen las decisiones del cliente del 09/12; el apartado 7 resume los cambios que se hicieron para ello. Comportamiento común a todas las pantallas:
 
 - **Permisos:** el menú y los botones solo aparecen a quien puede usarlos; aun así, el servidor vuelve a comprobarlo (PD-04). Una acción denegada muestra «Tu rol no permite realizar esta acción» y no cambia nada.
 - **Mensajes:** los errores de validación aparecen junto al campo y la pantalla no cambia; el resultado de una acción, en un aviso breve en la esquina inferior derecha.
@@ -79,7 +79,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Correo | Correo corporativo | — | Obligatorio; formato de correo |
 | Contraseña | Contraseña (oculta) | — | Obligatoria |
 | Entrar | — | Autentica y abre UI-02 | Mensaje de error bajo el formulario |
-| ¿Has olvidado la contraseña? **(pendiente en el boceto)** | Correo | Envía un enlace de recuperación válido 24 horas | «Si el correo existe, recibirás un enlace» (no revela si existe) |
+| ¿Olvidaste la contraseña? | Correo | Envía un enlace de recuperación válido 24 horas | «Si el correo existe, recibirás un enlace» (no revela si existe) |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
 |---|---|---|
@@ -126,9 +126,9 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 |---|---|---|---|
 | Grupos por situación | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
 | Tabla de clientes (dentro de cada grupo) | Empresa (país y moneda), NIF, contacto, estado, saldo pendiente | Pulsar una fila abre UI-04 | Estado como etiqueta con texto |
-| Filtros | Estado, país, responsable, con saldo | Filtra la tabla; los filtros activos se ven como etiquetas que se pueden quitar **(pendiente en el boceto)** | — |
+| Filtros | Estado, país, responsable, con saldo | Filtra la tabla; los filtros activos se ven como etiquetas que se pueden quitar | — |
 | Nuevo cliente | País, NIF, moneda, razón social, dirección, contacto | Abre el formulario de alta (CU-01) | Errores por campo; aviso de posible duplicado (A-10); resumen de lo que falta para facturar |
-| Selección de filas + Reasignar **(pendiente en el boceto)** | Clientes elegidos | Abre UI-19 | — |
+| Selección de filas + Reasignar | Clientes elegidos | Abre UI-19 | — |
 | Delegaciones | Titular, suplente, fecha de fin | Crea la delegación (CU-50) | La fecha de fin es obligatoria y no puede ser pasada |
 | Anterior / Siguiente | — | Paginación | — |
 
@@ -153,9 +153,9 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Contactos | Nombre, correo, teléfono, idioma, canal, consentimientos, contacto de facturación | Nuevo / editar / eliminar (CU-03) | No se puede eliminar el único contacto de facturación |
 | Relación comercial | Plan, fecha de inicio, condiciones, responsable, estado (activo, pausado, pendiente de activación) | «Gestionar relación» abre UI-05 | — |
 | Facturas del cliente | Número, emisión, estado, total; saldo pendiente | Abre UI-08; «Nueva factura» abre UI-07 con el cliente elegido | — |
-| Acciones | Pausar / reactivar, etiquetas, comentarios, asignación | Asignar (sin responsable) o abrir UI-19 (con responsable, **pendiente en el boceto**) | Solo Administrador para la asignación |
-| Zona de riesgo · Solicitar baja | Motivo y fecha | Pide **confirmación** y da de baja (CU-12) | El texto del boceto dice que requiere aprobación: hay que corregirlo (apartado 7) |
-| Índice de secciones **(pendiente en el boceto)** | Datos, contactos, relación, facturas, acciones | Salta a la sección | — |
+| Acciones | Pausar / reactivar, etiquetas, comentarios, asignación | Asignar (sin responsable) o abrir UI-19 (con responsable) | Solo Administrador para la asignación |
+| Zona de riesgo · Solicitar baja | Motivo y fecha | Pide **confirmación** y da de baja (CU-12) | El boceto dice «La baja pide confirmación» |
+| Índice de secciones | Datos, contactos, relación, facturas, acciones | Salta a la sección | — |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
 |---|---|---|
@@ -199,7 +199,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 |---|---|---|---|
 | «Todas» y desplegables «Documento» y «Cobro» | Estado documental y estado de cobro | Filtro rápido | Contador total |
 | Grupos por estado | Borradores · **Pendientes** · Cobro parcial · Vencidas · En disputa · Pagadas · Cerradas sin cobro (baja contable o rectificada a cero) | Plegar / desplegar; «Pendientes» empieza abierto; «Ver más» dentro de cada grupo en lugar de una paginación general | Cada cabecera muestra el **total real** del grupo, no el de la página. Punto de color y nombre del grupo. Pendiente en el boceto: los grupos «En disputa» y «Cerradas sin cobro», el total real, «Ver más» y «Pendientes» abierto |
-| Filtros adicionales **(pendiente en el boceto)** | Cliente, fechas, importe, estado de envío, responsable | Filtra; etiquetas que se pueden quitar | — |
+| Filtros adicionales | Cliente, fechas, importe, estado de envío, responsable | Filtra; etiquetas que se pueden quitar | — |
 | Tabla de cada grupo | Número, cliente, emisión, estado documental, estado de cobro, total; aviso «cobro excesivo» | Abre UI-08 | Cada estado en su columna (en el boceto, «En aprobación» aparece en la columna de cobro: hay que corregirlo) |
 | Nueva factura | — | Abre UI-07 | — |
 | Exportar | Filtro actual | Descarga CSV o PDF | Aviso al terminar |
@@ -222,7 +222,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 |---|---|---|---|
 | Cliente | Cliente (solo los de su cartera, para un Usuario operativo) | — | Obligatorio; bloquea si faltan datos fiscales |
 | Líneas | Concepto, cantidad, precio, IVA, descuento | Añadir / quitar líneas; total calculado al momento | Cantidad y precio positivos; impuesto configurado |
-| Aviso de aprobación | Umbral vigente | Aparece si el total supera el **importe máximo** o el descuento supera el **porcentaje máximo** (Q-01) | El aviso con los dos límites está **pendiente en el boceto** |
+| Aviso de aprobación | Umbral vigente | Aparece si el total supera el **importe máximo** o el descuento supera el **porcentaje máximo** (Q-01) | En el boceto, con los valores de ejemplo: 5.000,00 € y 20 % |
 | Modificación manual / Motivo | Texto | La factura pasará a revisión | El motivo es obligatorio si hay excepción |
 | Crear borrador / Cancelar | — | Guarda el borrador (autoguardado durante la edición) / cierra | — |
 
@@ -251,7 +251,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Ver saldo | Total, cobrado, rectificativas, pendiente | — | Cada cifra con su origen |
 | Más acciones ▾ | Rectificar (motivo), marcar en disputa, baja contable (motivo) | Según el estado de la factura (PD-07) | Las acciones no permitidas en el estado no aparecen |
 | Comentarios | Texto; restringido | Añadir comentario (CU-41) | Autor y fecha |
-| Índice de secciones **(pendiente en el boceto)** | Resumen, líneas, envíos, cobros, comentarios | Salta a la sección | — |
+| Índice de secciones | Resumen, líneas, envíos, cobros, comentarios | Salta a la sección | — |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
 |---|---|---|
@@ -294,10 +294,10 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
 | Tabla | Usuario, correo, rol, estado | — | Estado con texto |
-| Columna «A su nombre» **(pendiente en el boceto)** | Clientes, tareas e incidencias abiertas | — | Avisa antes de intentar cambiar el rol |
+| Columna «A su nombre» | Clientes, tareas e incidencias abiertas | — | Avisa antes de intentar cambiar el rol |
 | Nuevo usuario | Nombre, correo, rol (Usuario operativo o Administrador) | Envía la invitación | Correo único; no se puede crear un Superadministrador |
 | Cambiar rol | Nuevo rol | Cambia el rol | Bloqueado si tiene pendientes (RB-42), si es uno mismo o si es el Superadministrador |
-| Reasignar cartera **(pendiente en el boceto)** | — | Abre UI-19 con todos sus clientes | Solo si tiene clientes |
+| Reasignar cartera | — | Abre UI-19 con todos sus clientes | Solo si tiene clientes |
 | Desactivar | — | Pide confirmación y bloquea el acceso | El Superadministrador no se desactiva |
 | Ceder mi rol (fila propia del Superadministrador) | — | Abre UI-18 | — |
 
@@ -341,7 +341,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
 | Tabla | Factura, cliente, canal, destinatario, estado, fecha | Abre UI-08 | Estado con texto; motivo del fallo |
-| Reintento automático **(pendiente en el boceto)** | «Reintento 2 de 3 · próximo a las HH:MM» | — | Al agotarse, alerta en UI-02 |
+| Reintento automático | «Reintento 2 de 3 · próximo a las HH:MM» | — | Al agotarse, alerta en UI-02 |
 | Reintentar | — | Reenvía la misma factura, sin numeración nueva | «Reenviada» o nuevo motivo |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
@@ -364,7 +364,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Deshacer | — | Deshace la conciliación | Pide confirmación |
 | Importe sin aplicar | Lo que sobra del cobro | — | Señalado como «cobro excesivo» |
 | Devolver | — | Abre UI-17 | Solo si hay importe sin aplicar |
-| Devoluciones del movimiento **(pendiente en el boceto)** | Importe, estado, referencia | — | «Devuelto … · referencia» o «Devolución fallida» |
+| Devoluciones del movimiento | Importe, estado, referencia | — | «Devuelto … · referencia» o «Devolución fallida» |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
 |---|---|---|
@@ -382,10 +382,10 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
-| Aprobaciones | Umbral: importe máximo y **porcentaje máximo de descuento (pendiente en el boceto)** | — | Valores positivos; se pide aprobación al superar cualquiera de los dos |
+| Aprobaciones | Umbral: importe máximo y porcentaje máximo de descuento | — | Valores positivos; se pide aprobación al superar cualquiera de los dos. Los valores del boceto (5.000,00 € y 20 %) son de ejemplo y configurables: Q-01 no fija una cifra |
 | Numeración de facturas | Prefijo, próximo número, serie activa | — | Vista previa de la siguiente factura |
 | Alertas | Días hasta vencida, deuda máxima, fallos de envío antes de avisar, días sin atender | — | Números positivos |
-| Reintentos y conservación **(pendiente en el boceto)** | Reintentos de envío; plazos de conservación (RB-45) | — | — |
+| Reintentos y conservación | Reintentos automáticos de envío y tiempo entre reintentos (RB-43); plazos de conservación de facturas y documentos, y de mensajes y auditoría (RB-45) | — | Conservación: 6 años (Q-06). El número de reintentos (3) y el tiempo entre ellos (30 min) del boceto son valores de ejemplo configurables: Q-03 no fija una cifra |
 | Guardar cambios | — | Aplica desde ese momento, sin afectar a lo anterior (RB-46) | «Configuración guardada»; queda el historial |
 | Periodos contables | Mes | Cerrar / reabrir con motivo | Reabrir pide motivo y queda auditado |
 | Auditoría | Usuario, fecha, tipo, objeto | Filtrar, ver detalle, exportar CSV | Solo lectura |
@@ -426,7 +426,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
-| Grupos por situación **(pendiente en el boceto)**, los mismos que en UI-03 | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
+| Grupos por situación, los mismos que en UI-03 | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
 | Tabla (dentro de cada grupo) | Empresa, NIF, contacto, estado, saldo pendiente; los delegados, señalados | Abre UI-04 | — |
 | Nuevo cliente | Igual que en UI-03 | Alta (CU-01); queda asignado a él | Igual que en UI-03 |
 
@@ -568,12 +568,14 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 | El cambio de rol no explica cuándo se bloquea (Q-13) | Mensaje con lo que falta por cerrar o reasignar | UI-10 |
 | Los reintentos de envío solo son manuales (Q-03) | Mostrar el reintento automático («Reintento 2 de 3 · próximo a las…») | UI-12 |
 | «La baja requiere aprobación» contradice CU-12, que solo pide confirmación | Cambiar el texto | UI-04 |
-| Falta el enlace para recuperar la contraseña (CU-48 FA-1) | Añadir «¿Has olvidado la contraseña?» | UI-01 |
+| Falta el enlace para recuperar la contraseña (CU-48 FA-1) | Añadir «¿Olvidaste la contraseña?» | UI-01 |
 | No se ve lo que cada usuario tiene a su nombre antes de cambiarle el rol | Columna «A su nombre» y botón «Reasignar cartera» | UI-10 |
 | La reasignación solo se puede pedir desde la ficha | Selección de filas y «Reasignar» en Clientes | UI-03 |
 | Cobros no muestra lo que queda sin aplicar ni las devoluciones | Importe sin aplicar, botón «Devolver» y devoluciones de cada movimiento | UI-13 |
 
-**Bocetos de UI-17, UI-18 y UI-19 (13/12/2026).** Recogen las tres ventanas nuevas. Al revisarlos se corrigieron tres cosas antes de darlos por buenos: los botones de opción se habían exportado como texto; en UI-19 la identidad de arriba era la Superadministradora, que no pide aprobación, y pasó a ser un Administrador; y el texto junto al botón decía que solo aprueba el Superadministrador, cuando según RB-41 la aprueba otro Administrador o el Superadministrador. La demo se ajustó a estos bocetos. El mismo día se incorporó la versión definitiva de UI-03 y de UI-10 a UI-13: Clientes ya tiene los grupos por situación, Aprobaciones tiene el apartado de reasignaciones y Cobros muestra el importe sin aplicar y el botón «Devolver», así que se quitaron esas marcas. El contador de Aprobaciones del menú pasó a 3 en todas las pantallas, porque ahora incluye la reasignación pendiente.
+**Bocetos de UI-17, UI-18 y UI-19 (13/12/2026).** Recogen las tres ventanas nuevas. Al revisarlos se corrigieron tres cosas antes de darlos por buenos: los botones de opción se habían exportado como texto; en UI-19 la identidad de arriba era la Superadministradora, que no pide aprobación, y pasó a ser un Administrador; y el texto junto al botón decía que solo aprueba el Superadministrador, cuando según RB-41 la aprueba otro Administrador o el Superadministrador. La demo se ajustó a estos bocetos. El mismo día se incorporó la versión definitiva de UI-03 y de UI-10 a UI-13: Clientes ya tiene los grupos por situación, Aprobaciones tiene el apartado de reasignaciones y Cobros muestra el importe sin aplicar y el botón «Devolver», así que se quitaron esas marcas. El contador de Aprobaciones del menú pasó a 3 en todas las pantallas, porque ahora incluye la reasignación pendiente. Para que todo el catálogo tenga el mismo estilo, las demás pantallas (UI-01, UI-02, UI-04 a UI-09 y UI-14 a UI-16) pasaron también a la versión 2, con el contador igualado; lo que aún les falta sigue marcado como «pendiente en el boceto».
+
+**Bocetos con las mejoras (13/12/2026).** Esa misma tarde el grupo incorporó a los bocetos todos los cambios de la tabla anterior que faltaban, en escritorio y en móvil: filtros como etiquetas y selección con «Reasignar» en Clientes (UI-03), filtros como etiquetas en Facturas (UI-06), índice de secciones en las fichas de cliente y de factura (UI-04 y UI-08), aviso con los dos límites (UI-07), columna «A su nombre» y «Reasignar cartera» (UI-10), reintento automático (UI-12), devoluciones del movimiento (UI-13), porcentaje máximo de descuento con reintentos y conservación (UI-14) y grupos por situación en Mi cartera (UI-16). Facturas dejó también la paginación general: cada grupo carga más filas por su cuenta. Al revisarlos se completaron los valores provisionales con los datos de la demo (10 clientes de Elena y de Miguel, la referencia `re_demo_1` de la devolución, la hora del siguiente reintento y los 6 años de conservación de Q-06) y se corrigió el texto de la zona de riesgo de UI-04, que decía que la baja requiere aprobación, a «La baja pide confirmación» (CU-12). El porcentaje máximo de descuento (20 %) y el tiempo entre reintentos (30 min) **no los fija ningún documento**: son valores de ejemplo, configurables desde UI-14, porque Q-01 y Q-03 no dan una cifra.
 
 **Revisión informal con personas ajenas al proyecto.** Se enseñaron los bocetos a varias personas ajenas al proyecto. Señalaron que el listado de facturas sobrecarga visualmente porque muestra todas a la vez, y sugirieron poder plegarlas y filtrarlas, además de un índice para saltar entre secciones. Decisiones del equipo:
 
