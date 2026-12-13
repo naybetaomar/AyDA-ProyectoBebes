@@ -10,6 +10,7 @@ Se tomaron con un navegador automático (Playwright), sesión a sesión, sin mod
 | Archivo | Pantalla | Usuario |
 |---|---|---|
 | 01_inicio_sesion | UI-01 Inicio de sesión | — |
+| 01b_recuperar_contrasena | UI-01 ¿Olvidaste la contraseña? (enlace pedido) | — |
 | 02_panel_principal | UI-02 Panel principal | Superadministradora (Ana) |
 | 03_clientes | UI-03 Clientes | Superadministradora |
 | 04_ficha_cliente | UI-04 Ficha del cliente | Superadministradora |

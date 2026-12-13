@@ -3,6 +3,7 @@
 // Complementa a api.test.js (recorrido de un usuario) y permisos.test.js (roles autorizados).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { baseDeDatosNueva, esquemaE2, arrancarApi, clienteHttp, borrarBaseDeDatos } from './entorno.js';
 
 let api, pool, http, S, A, O, E;
@@ -204,10 +205,80 @@ test('Recordatorios de cobro y avisos', () => seccion(async () => {
   check('fechas coherentes con el estado', (await q('SELECT fecha_lectura IS NOT NULL l, fecha_resolucion IS NOT NULL r FROM notificacion WHERE id=$1', [deAna.id]))[0].r === true);
 }));
 
+test('Recuperar la contraseña (CU-48 FA-1)', () => seccion(async () => {
+  const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+  const enlace = async (usuarioId, { horasAtras = 0 } = {}) => {
+    const token = crypto.randomBytes(32).toString('hex');
+    await q(`INSERT INTO token_recuperacion(usuario_id, token_hash, emitido_en, caduca_en)
+      VALUES ($1, $2, date_trunc('second', now() AT TIME ZONE 'UTC') - make_interval(hours => $3), date_trunc('second', now() AT TIME ZONE 'UTC') - make_interval(hours => $3) + INTERVAL '24 hours')`, [usuarioId, sha(token), horasAtras]);
+    return token;
+  };
+  const entra = async (email, password) => (await call(null, 'POST', '/api/auth/login', { email, password })).status;
+  const u = (await call(A, 'POST', '/api/users', { name: 'Prueba Recuperación', email: 'recupera@turbine.local', role: 'operativo' })).data;
+  const tokens = async () => (await q('SELECT * FROM token_recuperacion WHERE usuario_id=$1 ORDER BY id', [u.id]));
+
+  // Paso 2: pedir el enlace. Misma respuesta exista o no la cuenta.
+  const si = await call(null, 'POST', '/api/auth/forgot', { email: '  RECUPERA@turbine.local ' });
+  const no = await call(null, 'POST', '/api/auth/forgot', { email: 'nadie@turbine.local' });
+  check('pedir el enlace no necesita sesión', si.status === 200, si.status);
+  check('misma respuesta si el correo no existe', no.status === 200 && JSON.stringify(no.data) === JSON.stringify(si.data), JSON.stringify(no.data));
+  check('la respuesta no lleva el enlace', !/[0-9a-f]{64}/.test(JSON.stringify(si.data)));
+  let t = await tokens();
+  check('se guarda un enlace, solo su SHA-256', t.length === 1 && /^[0-9a-f]{64}$/.test(t[0].token_hash));
+  check('caduca a las 24 horas (A-18)', new Date(t[0].caduca_en) - new Date(t[0].emitido_en) === 24 * 3600e3);
+  check('sin correo no pasa nada', (await call(null, 'POST', '/api/auth/forgot', {})).status === 200);
+  check('correo absurdo', (await call(null, 'POST', '/api/auth/forgot', { email: 'x'.repeat(5000) })).status === 200);
+  await call(null, 'POST', '/api/auth/forgot', { email: 'recupera@turbine.local' });
+  await call(null, 'POST', '/api/auth/forgot', { email: 'recupera@turbine.local' });
+  await call(null, 'POST', '/api/auth/forgot', { email: 'recupera@turbine.local' });
+  check('como mucho 3 enlaces por hora', (await tokens()).length === 3, (await tokens()).length);
+  await new Promise((r) => setTimeout(r, 300));
+  check('la petición queda auditada', (await q(`SELECT count(*)::int n FROM registro_auditoria WHERE usuario_id=$1 AND accion='SOLICITAR_RECUPERACION'`, [u.id]))[0].n === 3);
+  check('y el límite también', (await q(`SELECT count(*)::int n FROM registro_auditoria WHERE usuario_id=$1 AND accion='RECUPERACION_LIMITADA'`, [u.id]))[0].n === 1);
+
+  // Paso 3: fijar la contraseña nueva.
+  const bueno = await enlace(u.id);
+  check('enlace inventado', (await call(null, 'POST', '/api/auth/reset', { token: 'a'.repeat(64), password: 'NuevaClave1' })).status === 400);
+  check('enlace con formato raro', (await call(null, 'POST', '/api/auth/reset', { token: "1' OR '1'='1", password: 'NuevaClave1' })).status === 400);
+  check('sin enlace', (await call(null, 'POST', '/api/auth/reset', { password: 'NuevaClave1' })).status === 400);
+  check('contraseña corta', (await call(null, 'POST', '/api/auth/reset', { token: bueno, password: 'corta' })).status === 422);
+  check('contraseña enorme', (await call(null, 'POST', '/api/auth/reset', { token: bueno, password: 'x'.repeat(5000) })).status === 422);
+  check('un error de validación no gasta el enlace', (await q('SELECT usado_en FROM token_recuperacion WHERE token_hash=$1', [sha(bueno)]))[0].usado_en === null);
+  const caducado = await enlace(u.id, { horasAtras: 25 });
+  check('enlace caducado', (await call(null, 'POST', '/api/auth/reset', { token: caducado, password: 'NuevaClave1' })).status === 400);
+  // Cuenta bloqueada por fuerza bruta y una sesión abierta antes del cambio.
+  const sesionVieja = await http.entrar('recupera@turbine.local');
+  for (let i = 0; i < 5; i++) await entra('recupera@turbine.local', 'mal');
+  check('la cuenta queda bloqueada', (await entra('recupera@turbine.local', 'demo')) === 423);
+  // Cinco peticiones a la vez con el mismo enlace: solo una cambia la contraseña.
+  const a_la_vez = await Promise.all(Array.from({ length: 5 }, (_, i) => call(null, 'POST', '/api/auth/reset', { token: bueno, password: `NuevaClave${i}` })));
+  const ganadoras = a_la_vez.filter((r) => r.status === 200);
+  check('el enlace sirve una sola vez aunque se use a la vez', ganadoras.length === 1 && a_la_vez.every((r) => r.status === 200 || r.status === 400), a_la_vez.map((r) => r.status).join(','));
+  const clave = `NuevaClave${a_la_vez.findIndex((r) => r.status === 200)}`;
+  check('reutilizar el enlace', (await call(null, 'POST', '/api/auth/reset', { token: bueno, password: 'OtraClave99' })).status === 400);
+  check('la contraseña anterior ya no sirve', (await entra('recupera@turbine.local', 'demo')) === 401);
+  check('la nueva sí (y la cuenta se desbloquea)', (await entra('recupera@turbine.local', clave)) === 200);
+  check('las sesiones abiertas se cierran', (await call(sesionVieja, 'GET', '/api/auth/me')).status === 401);
+  t = await tokens();
+  check('los demás enlaces pendientes quedan anulados', t.filter((x) => x.usado_en === null && new Date(x.caduca_en) > new Date()).length === 0, JSON.stringify(t.map((x) => x.usado_en)));
+  check('el cambio queda auditado', (await q(`SELECT count(*)::int n FROM registro_auditoria WHERE usuario_id=$1 AND accion='RESTABLECER_CONTRASENA'`, [u.id]))[0].n === 1);
+  check('la auditoría no guarda la contraseña', !(await q(`SELECT valor_nuevo FROM registro_auditoria WHERE usuario_id=$1`, [u.id])).some((r) => String(r.valor_nuevo).includes(clave)));
+
+  // Una cuenta desactivada no recibe enlace ni puede usar uno anterior.
+  const pendiente = await enlace(u.id);
+  await call(A, 'POST', `/api/users/${u.id}/deactivate`, {});
+  const antes = (await tokens()).length;
+  await call(null, 'POST', '/api/auth/forgot', { email: 'recupera@turbine.local' });
+  check('cuenta desactivada: no se crea enlace', (await tokens()).length === antes);
+  check('cuenta desactivada: el enlace no sirve', (await call(null, 'POST', '/api/auth/reset', { token: pendiente, password: 'NuevaClave1' })).status === 400);
+}));
+
 test('Datos de demostración', () => seccion(async () => {
   check('restablecer: solo superadministración', (await call(A, 'POST', '/api/demo/reset', {})).status === 403);
   const r = await call(S, 'POST', '/api/demo/reset', {});
   check('restablecer los datos', r.status === 200 && r.data.ok === true);
+  check('no quedan enlaces de recuperación', (await q('SELECT count(*)::int n FROM token_recuperacion'))[0].n === 0);
+  check('las contraseñas vuelven a ser las de la demo', (await call(null, 'POST', '/api/auth/login', { email: 'laura@turbine.local', password: 'demo' })).status === 200);
   check('vuelven los 50 clientes', (await q('SELECT count(*)::int n FROM cliente'))[0].n === 50);
   check('el Superadministrador sigue siendo Ana', (await q("SELECT email FROM usuario WHERE rol='SUPERADMINISTRADOR'"))[0].email === 'ana@turbine.local');
 }));

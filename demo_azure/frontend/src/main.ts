@@ -1123,13 +1123,15 @@ function showLoginModal(message='',presetEmail=''){
   const modal=document.querySelector('#modal') as HTMLElement;
   modal.hidden=false;
   const email=presetEmail||demoUsers[activeUserId]?.email||'ana@turbine.local';
-  modal.innerHTML=`<div class="modal-card login-card">${sessionToken?'':'<img class="login-mascot" src="mascota.png" alt="Turbine Billing">'}<div class="modal-head"><div><p class="eyebrow">Acceso</p><h2>${presetEmail?'Cambiar de cuenta':'Iniciar sesión'}</h2></div>${sessionToken?'<button class="icon-btn" data-close>×</button>':''}</div>
+  modal.innerHTML=`<div class="modal-card login-card">${sessionToken?'':'<img class="login-mascot" src="mascota.png" alt="Turbine Billing">'}<div class="modal-head"><div><p class="eyebrow">Acceso</p><h2>${presetEmail&&sessionToken?'Cambiar de cuenta':'Iniciar sesión'}</h2></div>${sessionToken?'<button class="icon-btn" data-close>×</button>':''}</div>
     <form id="loginForm" class="form-grid"><label class="span-2">Correo<input name="email" type="email" value="${email}" autocomplete="username" required></label><label class="span-2">Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="span-2 forgot-row"><button type="button" class="link-button" id="forgotLink">¿Olvidaste la contraseña?</button></p>
     <p class="span-2 login-error" role="alert" ${message?'':'hidden'}>${message}</p>
     <p class="span-2"><small>Demostración: cuentas de <em>@turbine.local</em> con la contraseña <strong>demo</strong>. La cuenta se bloquea 15 minutos tras 5 intentos fallidos.</small></p>
     <div class="form-actions span-2"><button type="submit">Entrar</button></div></form></div>`;
   modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modal.hidden=true));
   (modal.querySelector('input[name="password"]') as HTMLInputElement|null)?.focus();
+  modal.querySelector('#forgotLink')?.addEventListener('click',()=>showForgotModal(String((modal.querySelector('input[name="email"]') as HTMLInputElement).value||'').trim()));
   modal.querySelector('#loginForm')?.addEventListener('submit',async event=>{
     event.preventDefault();
     const data=new FormData(event.target as HTMLFormElement);
@@ -1142,6 +1144,57 @@ function showLoginModal(message='',presetEmail=''){
       errorBox.textContent=(error as Error).message;errorBox.hidden=false;
       (modal.querySelector('input[name="password"]') as HTMLInputElement).value='';
     }
+  });
+}
+
+// UI-01 ¿Olvidaste la contraseña? (CU-48 FA-1): pide el correo y siempre responde lo mismo, exista o no la cuenta.
+function showForgotModal(email=''){
+  const modal=document.querySelector('#modal') as HTMLElement;
+  modal.hidden=false;
+  modal.innerHTML=`<div class="modal-card login-card"><div class="modal-head"><div><p class="eyebrow">Acceso</p><h2>Recuperar la contraseña</h2></div></div>
+    <form id="forgotForm" class="form-grid"><p class="span-2 muted">Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva. El enlace caduca a las 24 horas.</p>
+    <label class="span-2">Correo<input name="email" type="email" autocomplete="username" required></label>
+    <p class="span-2 login-error" role="alert" hidden></p><p class="span-2 forgot-sent" role="status" hidden></p>
+    <div class="form-actions span-2"><button type="button" class="secondary" data-back>Volver</button><button type="submit">Enviar enlace</button></div></form></div>`;
+  const input=modal.querySelector('input[name="email"]') as HTMLInputElement;input.value=email;input.focus();
+  modal.querySelector('[data-back]')?.addEventListener('click',()=>showLoginModal('',input.value.trim()));
+  modal.querySelector('#forgotForm')?.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const submit=modal.querySelector('button[type="submit"]') as HTMLButtonElement;const errorBox=modal.querySelector('.login-error') as HTMLElement;const sent=modal.querySelector('.forgot-sent') as HTMLElement;
+    submit.disabled=true;errorBox.hidden=true;
+    try{
+      const result=await api('/api/auth/forgot',{method:'POST',body:JSON.stringify({email:input.value.trim().toLowerCase()})}) as JsonRecord;
+      sent.textContent=textoPlano(result.mensaje);sent.hidden=false;submit.textContent='Enviar otro enlace';
+    }catch(error){errorBox.textContent=(error as Error).message;errorBox.hidden=false}
+    finally{submit.disabled=false}
+  });
+}
+
+// Enlace del correo (#recuperar=…): pide la contraseña nueva. Al guardarla se vuelve al inicio de sesión (CU-48 FA-1, paso 3).
+function showResetModal(token:string){
+  const modal=document.querySelector('#modal') as HTMLElement;
+  modal.hidden=false;
+  modal.innerHTML=`<div class="modal-card login-card"><div class="modal-head"><div><p class="eyebrow">Acceso</p><h2>Nueva contraseña</h2></div>${sessionToken?'<button class="icon-btn" data-close aria-label="Cerrar">×</button>':''}</div>
+    <form id="resetForm" class="form-grid"><p class="span-2 muted">Elige una contraseña de al menos 8 caracteres. Al guardarla se cerrarán las sesiones abiertas de tu cuenta.</p>
+    <label class="span-2">Contraseña nueva<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="span-2">Repite la contraseña<input name="repeat" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="span-2 login-error" role="alert" hidden></p>
+    <div class="form-actions span-2"><button type="button" class="secondary" data-forgot>Pedir otro enlace</button><button type="submit">Guardar contraseña</button></div></form></div>`;
+  (modal.querySelector('input[name="password"]') as HTMLInputElement).focus();
+  modal.querySelector('[data-forgot]')?.addEventListener('click',()=>showForgotModal());
+  modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modal.hidden=true));
+  modal.querySelector('#resetForm')?.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const data=new FormData(event.target as HTMLFormElement);const errorBox=modal.querySelector('.login-error') as HTMLElement;
+    const password=String(data.get('password'));
+    if(password!==String(data.get('repeat'))){errorBox.textContent='Las dos contraseñas no coinciden';errorBox.hidden=false;return}
+    try{
+      const result=await api('/api/auth/reset',{method:'POST',body:JSON.stringify({token,password})}) as JsonRecord;
+      storeToken('');
+      showLoginModal('',textoPlano(result.email));
+      const ok=document.querySelector('#modal .login-error') as HTMLElement|null;
+      if(ok){ok.textContent='Contraseña cambiada. Ya puedes iniciar sesión con la nueva.';ok.classList.add('login-ok');ok.hidden=false}
+    }catch(error){errorBox.textContent=(error as Error).message;errorBox.hidden=false}
   });
 }
 
@@ -1185,7 +1238,18 @@ fetch('/api/health').then(r=>r.json()).then((health:JsonRecord)=>{
 }).catch(()=>{/* sin aviso si el servidor no responde */});
 
 // Al cargar: si hay una sesión guardada se valida con el servidor; si no, se pide el inicio de sesión.
+// Enlace de recuperación: al cargar la página o si se pega en una pestaña que ya tenía la demo abierta.
+function abrirEnlaceRecuperacion(){
+  const recuperar=/^#recuperar=([0-9a-f]{64})$/.exec(location.hash);
+  if(!recuperar) return false;
+  // El token se quita de la barra de direcciones para que no quede en el historial ni se comparta sin querer.
+  history.replaceState(null,'',location.pathname+location.search);
+  showResetModal(recuperar[1]);
+  return true;
+}
+window.addEventListener('hashchange',abrirEnlaceRecuperacion);
 (async()=>{
+  if(abrirEnlaceRecuperacion()) return;
   if(!sessionToken){showLoginModal();return}
   try{
     const result=await api('/api/auth/me') as JsonRecord;

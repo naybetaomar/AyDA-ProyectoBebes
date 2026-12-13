@@ -27,7 +27,14 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 
 ![Inicio de sesión](capturas_manual/escritorio/01_inicio_sesion.png)
 
-**Si olvidas la contraseña:** pulsa «¿Olvidaste la contraseña?», escribe tu correo y sigue el enlace que recibirás. El enlace caduca a las 24 horas; si ha caducado, pide otro.
+**Si olvidas la contraseña:**
+
+1. En el inicio de sesión, pulsa «¿Olvidaste la contraseña?», escribe tu correo y pulsa «Enviar enlace». La respuesta es siempre la misma, exista o no la cuenta, para no revelar qué correos están dados de alta.
+2. Abre el enlace del correo que recibirás. Caduca a las 24 horas y solo sirve una vez; si ha caducado, pide otro.
+3. Escribe la contraseña nueva dos veces (al menos 8 caracteres) y pulsa «Guardar contraseña». Se cierran las sesiones que tuvieras abiertas y la cuenta se desbloquea si estaba bloqueada.
+4. Vuelve al inicio de sesión y entra con la contraseña nueva.
+
+![Recuperar la contraseña](capturas_manual/escritorio/01b_recuperar_contrasena.png)
 
 **Buenas prácticas de seguridad:**
 - Tras **5 intentos fallidos** la cuenta se bloquea **15 minutos**. Espera y vuelve a intentarlo, o recupera la contraseña.

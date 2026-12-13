@@ -531,6 +531,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 |---|---|---|---|
 | CU-48 | UI-01 / Entrar | `ServicioAcceso.autenticar()`; bloqueo con `Usuario.registrarIntentoFallido()` | FR-36, FR-38, A-07 |
 | CU-48 | Cualquier pantalla / sesión caducada | `ServicioAcceso.validarSesion()` | A-06 |
+| CU-48 FA-1 | UI-01 / ¿Olvidaste la contraseña? | `ServicioAcceso.solicitarRecuperacion()` y `restablecerCredencial()`; crea un `TokenRecuperacion` | FR-81, NFR-49, A-18 |
 | CU-37, CU-42 | UI-02 / cargar el panel | `ServicioNotificaciones.obtenerPantallaTrabajo()`; `ServicioInformes.generarDashboardFinanciero()` | FR-28, FR-31 |
 | CU-01 | UI-03 / Nuevo cliente | `ServicioClientes.registrarCliente()` | FR-01 |
 | CU-02 | UI-04 / abrir ficha | `ServicioClientes.consultarFicha()`; `ServicioCobros.consultarSaldo()` | FR-01, FR-57 |

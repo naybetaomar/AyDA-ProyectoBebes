@@ -1,7 +1,8 @@
 // Seguridad de Turbine: implementa las clases del área 9 del diseño de la Entrega 2
 // (diagramas area9_2_patron_proxy_permisos y area9_4_acceso_y_copias).
 //
-//   ServicioAcceso   -> inicio de sesión, bloqueo A-07 (5 fallos = 15 min) y sesiones (A-06: 30 min sin actividad)
+//   ServicioAcceso   -> inicio de sesión, bloqueo A-07 (5 fallos = 15 min), sesiones (A-06: 30 min sin actividad)
+//                       y recuperación de la contraseña (CU-48 FA-1, enlace de 24 h: A-18)
 //   ContextoSeguridad-> quién hace la petición (request.solicitante); nunca se fía de cabeceras del navegador
 //   ControlAcceso    -> decide si un rol puede ejecutar una OperacionProtegida
 //   ProxyPermisos    -> punto único de control: se ejecuta antes de TODAS las rutas /api,
@@ -15,6 +16,9 @@ const AHORA = "(now() AT TIME ZONE 'UTC')"; // el script guarda TIMESTAMP en UTC
 export const MAX_INTENTOS = 5;            // A-07
 export const MINUTOS_BLOQUEO = 15;        // A-07
 export const MINUTOS_INACTIVIDAD = 30;    // A-06
+export const HORAS_ENLACE = 24;           // A-18 / NFR-49: el enlace de recuperación caduca a las 24 horas
+export const MAX_ENLACES_HORA = 3;        // más peticiones en una hora no envían nada (evita llenar el buzón)
+export const LONGITUD_MINIMA_CLAVE = 8;
 export const CLAVE_DEMO = 'demo';         // contraseña de las cuentas de demostración
 
 const OP = 'operativo', AD = 'administrador', SA = 'superadministrador';
@@ -136,7 +140,8 @@ export const OPERACIONES = {
 };
 
 // Rutas que no pasan por el proxy: todavía no hay solicitante (igual que en el diseño, el login va antes).
-const RUTAS_PUBLICAS = new Set(['GET /api/health', 'POST /api/auth/login']);
+// Recuperar la contraseña (CU-48 FA-1) es público por fuerza: quien la ha olvidado no tiene sesión.
+const RUTAS_PUBLICAS = new Set(['GET /api/health', 'POST /api/auth/login', 'POST /api/auth/forgot', 'POST /api/auth/reset']);
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -151,6 +156,15 @@ async function verificarCredencial(clave, almacenada) {
   if (!salHex || !hashHex) return false;
   const derivada = await scrypt(clave, Buffer.from(salHex, 'hex'), 32);
   return crypto.timingSafeEqual(derivada, Buffer.from(hashHex, 'hex'));
+}
+
+// Dirección de la demo para el enlace del correo: URL_PUBLICA (la ponen los docker-compose; en el servidor,
+// https://DOMINIO). Sin ella, la del propio navegador: solo pasa al lanzar la API a mano, como en las pruebas.
+function urlPublica(request) {
+  if (process.env.URL_PUBLICA) return process.env.URL_PUBLICA;
+  const protocolo = String(request.headers['x-forwarded-proto'] || request.protocol || 'http').split(',')[0].trim();
+  const host = String(request.headers['x-forwarded-host'] || request.headers.host || 'localhost').split(',')[0].trim();
+  return `${protocolo === 'https' ? 'https' : 'http'}://${host.replace(/[^A-Za-z0-9.:\-\[\]]/g, '')}`;
 }
 
 class AccesoDenegado extends Error {
@@ -215,6 +229,69 @@ export class ServicioAcceso {
   async cerrarSesion(sesionId) {
     await this.pool.query(`UPDATE sesion SET cerrada_en=${AHORA} WHERE id=$1 AND cerrada_en IS NULL`, [sesionId]);
   }
+
+  // CU-48 FA-1, paso 2: el sistema envía un enlace temporal. La respuesta es siempre la misma,
+  // exista o no el correo, para no revelar qué cuentas hay. Solo se guarda el SHA-256 del enlace.
+  async solicitarRecuperacion(email, urlBase, correo) {
+    const respuesta = { ok: true, mensaje: 'Si el correo existe, recibirás un enlace para elegir una contraseña nueva. Caduca a las 24 horas.' };
+    const direccion = String(email || '').trim().toLowerCase();
+    if (!direccion || direccion.length > 254) return respuesta;
+    const usuario = (await this.pool.query('SELECT id, nombre, email FROM usuario WHERE lower(email)=$1 AND activo=true', [direccion])).rows[0];
+    if (!usuario) return respuesta;
+    const recientes = (await this.pool.query(`SELECT count(*)::int AS n FROM token_recuperacion
+      WHERE usuario_id=$1 AND emitido_en > ${AHORA} - INTERVAL '1 hour'`, [usuario.id])).rows[0].n;
+    if (recientes >= MAX_ENLACES_HORA) {
+      await this.auditar(usuario.id, 'RECUPERACION_LIMITADA', 'usuario', null, { enlaces_ultima_hora: recientes });
+      return respuesta;
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    await this.pool.query(`INSERT INTO token_recuperacion(usuario_id, token_hash, emitido_en, caduca_en)
+      VALUES ($1, $2, date_trunc('second', ${AHORA}), date_trunc('second', ${AHORA}) + make_interval(hours => $3))`, [usuario.id, hashToken(token), HORAS_ENLACE]);
+    // El token va tras «#»: el navegador no lo envía al servidor ni lo deja en registros ni en el Referer.
+    const enlace = `${String(urlBase).replace(/\/+$/, '')}/#recuperar=${token}`;
+    // El envío no se espera: así la respuesta tarda lo mismo exista o no la cuenta.
+    correo.enviar({
+      para: usuario.email, nombre: usuario.nombre, asunto: 'Recuperar la contraseña de Turbine Billing',
+      texto: `Hola, ${usuario.nombre}:\n\nHemos recibido una petición para cambiar la contraseña de tu cuenta. Para elegir una nueva, abre este enlace:\n\n${enlace}\n\nEl enlace caduca en ${HORAS_ENLACE} horas y solo se puede usar una vez. Si no lo has pedido tú, ignora este correo: tu contraseña no cambia.`
+    }).catch((error) => ({ ok: false, motivo: error.message })).then(async (envio) => {
+      // Sin SendGrid (en local) el enlace solo aparece en el registro del servidor, que no ve nadie de fuera.
+      if (!envio.real) console.log(`[Recuperación de contraseña] ${usuario.email}: ${enlace}`);
+      await this.auditar(usuario.id, 'SOLICITAR_RECUPERACION', 'usuario', null, { enviado: Boolean(envio.ok), real: Boolean(envio.real), motivo: envio.motivo || undefined });
+    }).catch(() => { /* la auditoría no debe tumbar el servidor */ });
+    return respuesta;
+  }
+
+  // CU-48 FA-1, paso 3: el usuario fija una contraseña nueva. El enlace sirve una sola vez y, al usarlo,
+  // se anulan los demás enlaces pendientes, se cierran sus sesiones abiertas y se desbloquea la cuenta.
+  // Después vuelve al paso 1: inicia sesión con la contraseña nueva.
+  async restablecerCredencial(token, clave) {
+    const nueva = String(clave ?? '');
+    if (nueva.length < LONGITUD_MINIMA_CLAVE) throw new AccesoDenegado(`La contraseña debe tener al menos ${LONGITUD_MINIMA_CLAVE} caracteres`, 422);
+    if (nueva.length > 200) throw new AccesoDenegado('La contraseña no puede tener más de 200 caracteres', 422);
+    const invalido = new AccesoDenegado('El enlace no es válido o ha caducado; solicita otro desde «¿Olvidaste la contraseña?».', 400);
+    if (!/^[0-9a-f]{64}$/.test(String(token || ''))) throw invalido;
+    const hash = await hashCredencial(nueva);
+    const cliente = await this.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+      // FOR UPDATE: dos peticiones a la vez con el mismo enlace no pueden usarlo las dos.
+      const fila = (await cliente.query(`SELECT t.id, t.usuario_id, u.email FROM token_recuperacion t JOIN usuario u ON u.id=t.usuario_id
+        WHERE t.token_hash=$1 AND t.usado_en IS NULL AND t.caduca_en > ${AHORA} AND u.activo=true FOR UPDATE OF t`, [hashToken(token)])).rows[0];
+      if (!fila) { await cliente.query('ROLLBACK'); throw invalido; }
+      await cliente.query(`UPDATE token_recuperacion SET usado_en=GREATEST(emitido_en, ${AHORA})
+        WHERE usuario_id=$1 AND usado_en IS NULL AND caduca_en > ${AHORA}`, [fila.usuario_id]);
+      await cliente.query('UPDATE usuario SET credencial_hash=$2, intentos_fallidos=0, bloqueado_hasta=NULL WHERE id=$1', [fila.usuario_id, hash]);
+      const cerradas = (await cliente.query(`UPDATE sesion SET cerrada_en=${AHORA} WHERE usuario_id=$1 AND cerrada_en IS NULL`, [fila.usuario_id])).rowCount;
+      await cliente.query('COMMIT');
+      await this.auditar(fila.usuario_id, 'RESTABLECER_CONTRASENA', 'usuario', null, { sesiones_cerradas: cerradas });
+      return { ok: true, mensaje: 'Contraseña cambiada. Ya puedes iniciar sesión con la nueva.', email: fila.email };
+    } catch (error) {
+      if (error !== invalido) await cliente.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
 }
 
 export class ControlAcceso {
@@ -230,8 +307,8 @@ export class ControlAcceso {
 }
 
 export class ProxyPermisos {
-  constructor(fastify, servicioAcceso, controlAcceso, auditar) {
-    this.fastify = fastify; this.servicioAcceso = servicioAcceso; this.controlAcceso = controlAcceso; this.auditar = auditar;
+  constructor(fastify, servicioAcceso, controlAcceso, auditar, correo = () => ({ enviar: async () => ({ ok: true, real: false }) })) {
+    this.fastify = fastify; this.servicioAcceso = servicioAcceso; this.controlAcceso = controlAcceso; this.auditar = auditar; this.correo = correo;
   }
 
   instalar() {
@@ -270,6 +347,8 @@ export class ProxyPermisos {
     });
 
     fastify.post('/api/auth/login', async (request) => this.servicioAcceso.iniciarSesion(request.body?.email, request.body?.password));
+    fastify.post('/api/auth/forgot', async (request) => this.servicioAcceso.solicitarRecuperacion(request.body?.email, urlPublica(request), this.correo()));
+    fastify.post('/api/auth/reset', async (request) => this.servicioAcceso.restablecerCredencial(request.body?.token, request.body?.password));
     fastify.get('/api/auth/me', async (request) => ({ usuario: { id: request.solicitante.id, nombre: request.solicitante.nombre, email: request.solicitante.email, rol: request.solicitante.rol } }));
     fastify.post('/api/auth/logout', async (request) => {
       await this.servicioAcceso.cerrarSesion(request.solicitante.sesion_id);

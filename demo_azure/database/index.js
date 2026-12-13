@@ -29,7 +29,7 @@ await fastify.register(cors, { origin: true });
 
 // Seguridad (área 9 del diseño): todas las rutas /api pasan por el ProxyPermisos.
 const servicioAcceso = new ServicioAcceso(pool, (...args) => audit(...args));
-new ProxyPermisos(fastify, servicioAcceso, new ControlAcceso(), (...args) => audit(...args)).instalar();
+new ProxyPermisos(fastify, servicioAcceso, new ControlAcceso(), (...args) => audit(...args), canalCorreo).instalar();
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 // ---------------------------------------------------------------- esquema

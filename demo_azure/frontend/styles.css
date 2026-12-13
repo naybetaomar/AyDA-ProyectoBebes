@@ -715,3 +715,8 @@ body button{min-height:38px;padding:0 16px;font-size:14px;line-height:1.2}
 .check-row input{width:auto}
 /* Una celda de tabla con display:flex deja de ser celda y descuadra las líneas de la fila */
 @media(min-width:651px){td.actions{display:table-cell;vertical-align:middle}td.actions>*{margin:2px 5px 2px 0}td.actions>*:last-child{margin-right:0}}
+.forgot-row{margin:-6px 0 0;text-align:right}
+.forgot-row .link-button{padding:2px 0;font-size:13px;font-weight:600}
+.forgot-sent{margin:0;padding:8px 10px;border-radius:6px;background:#e5f3ea;color:#1e6943;border:1px solid #bfe0cb;font-size:14px}
+.forgot-sent[hidden]{display:none}
+.login-error.login-ok{background:#e5f3ea;color:#1e6943;border-color:#bfe0cb}

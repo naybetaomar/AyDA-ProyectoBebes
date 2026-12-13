@@ -40,7 +40,7 @@ Al arrancar, si el volumen todavía tiene la base antigua de la demo, se borra y
 | Emisiones programadas, acciones masivas, anonimización | — | No crean `ejecucion_proceso` porque el script no tiene ese tipo; quedan en auditoría (las acciones masivas, como `tarea`) | Fidelidad al script. |
 | Paquete contable | `ruta_zip` | Es un CSV con su hash; se genera por mes contable | Basta para la demo. |
 | Envíos, cobros, copias de seguridad | Integraciones externas | Simulados: se registran como si hubieran ocurrido | Sin servicios externos en la demo. |
-| Tablas sin uso en la demo | API externa, calendario laboral, tipos de cambio, informes programados, recuperación de contraseña | Existen, pero están vacías | Fuera del alcance de la demo. |
+| Tablas sin uso en la demo | API externa, calendario laboral, tipos de cambio, informes programados | Existen, pero están vacías | Fuera del alcance de la demo. |
 
 ## Pruebas realizadas
 

@@ -12,6 +12,7 @@ services:
       DATABASE_URL: postgres://turbine:${POSTGRES_PASSWORD}@postgres:5432/turbine_billing
       DEMO_PUBLICA: "1"
       DEMO_REINICIO_DIARIO: ${DEMO_REINICIO_DIARIO:-04:00}
+      URL_PUBLICA: https://${DOMINIO}   # enlace del correo de recuperación de la contraseña
       # Correo real con SendGrid (Q-05). Sin SENDGRID_API_KEY, los envíos se simulan.
       SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}

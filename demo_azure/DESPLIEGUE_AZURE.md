@@ -110,6 +110,7 @@ Notas:
 - Para enseñarlo: crea un cliente cuyo contacto de facturación sea un correo de la lista, emítele una factura y pulsa **Enviar por correo**; el aviso dice a qué dirección salió.
 - La carga de datos (`npm run seed`) y el reinicio diario nunca envían correos.
 - Al superar `CORREO_LIMITE_DIARIO`, los envíos vuelven a ser simulados hasta el día siguiente (la prueba gratuita permite 100 al día).
+- **¿Olvidaste la contraseña?** usa el mismo canal: el correo con el enlace llega a `CORREO_DESTINO_DEMO` (las cuentas de `@turbine.local` son ficticias), y el enlace apunta a `https://<DOMINIO>`. Sin SendGrid, el enlace se escribe en el registro de la API: `turbine logs database | grep Recuperación`.
 - Si SendGrid rechaza el envío (clave mal copiada, remitente sin verificar…), la factura queda en «fallo de envío» con el motivo y se abre una incidencia (CU-28).
 - Sin dominio propio, los primeros correos pueden llegar a la carpeta de spam: márcalos como «no es spam».
 - Si la cuenta tiene residencia de datos en la UE, añade `SENDGRID_API_URL=https://api.eu.sendgrid.com`.

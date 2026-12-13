@@ -25,6 +25,8 @@ services:
       DATABASE_URL: postgres://turbine:turbine@postgres:5432/turbine_billing
       PDF_DIR: /app/pdfs
       PORT: 3003
+      # Dirección del enlace de «¿Olvidaste la contraseña?» (en el servidor la pone docker-compose.prod.yml)
+      URL_PUBLICA: ${URL_PUBLICA:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy

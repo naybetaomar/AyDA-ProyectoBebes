@@ -45,7 +45,7 @@ cd demo_azure
 make build up       # construye y levanta los contenedores
 make seed           # carga los datos de demostración
 # web en http://localhost:8080
-docker compose exec -T database npm test   # 103 pruebas
+docker compose exec -T database npm test   # 104 pruebas
 ```
 
 **Cuentas de prueba** (contraseña `demo`, datos ficticios): `ana@turbine.local` (Superadministradora), `carlos@turbine.local` (Administrador), `laura@`, `miguel@` y `elena@turbine.local` (Usuarios operativos).
@@ -69,7 +69,7 @@ docker compose exec -T database npm test   # 103 pruebas
 
 ## 4. Coherencia y validación
 
-Evidencias: las **103 pruebas automáticas** de `demo_azure` (todas correctas en local y en el servidor de Azure el 13/12/2026, incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo) y los recorridos en el navegador. Las pruebas son de cinco tipos: unitarias (58), de integración (10), de casos (7), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+Evidencias: las **104 pruebas automáticas** de `demo_azure` (todas correctas en local; las 103 anteriores a la recuperación de la contraseña, también en el servidor de Azure el 13/12/2026; incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo) y los recorridos en el navegador. Las pruebas son de cinco tipos: unitarias (58), de integración (10), de casos (8), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
 
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
@@ -96,7 +96,7 @@ Evidencias: las **103 pruebas automáticas** de `demo_azure` (todas correctas en
 | CU-34 Cobro de la pasarela | Locas «25 pagos con la misma clave…» y «20 pagos distintos…» | Correcto | Pasarela simulada. |
 | CU-35 Conciliar cobros | Unitarias «deshacer una conciliación»; «Devoluciones» (4); locas «10 devoluciones simultáneas…» | Correcto | Devolución simulada (identificador `re_demo_N`). |
 | CU-37 Pantalla de trabajo y avisos | Integración «Informes, objetivos, paquetes, configuración» (panel y tareas), «Facturas» (mensajes) y «Lo que promete el manual» (avisos) | Correcto | — |
-| CU-48 Acceder al sistema | Locas: sesión que caduca (A-06), bloqueo por fuerza bruta (A-07), tokens falsos | Correcto | Sin recuperación de contraseña. |
+| CU-48 Acceder al sistema | Locas: sesión que caduca (A-06), bloqueo por fuerza bruta (A-07), tokens falsos. Casos: «Recuperar la contraseña (CU-48 FA-1)» | Correcto | Recuperación de la contraseña con enlace de 24 horas y un solo uso (FR-81, NFR-49, A-18), añadida el 13/12. |
 | CU-49 Gestionar usuarios | Unitarias «Usuarios: cambio de rol, cesión…» (8); locas «5 cesiones simultáneas…» | Correcto | La invitación no envía correo. |
 | CU-50 Asignar y delegar | Unitarias «Asignaciones» y reasignación; integración «Asignaciones y delegaciones»; locas «10 aprobaciones simultáneas…» | Correcto | — |
 | CU-52 Auditoría | Unitarias «la auditoría no se modifica…»; permisos «los accesos denegados quedan en la auditoría» | Correcto | — |
@@ -144,6 +144,7 @@ El 13/12/2026 se adaptaron también las ventanas de devolver excedente, ceder la
 
 | Apartado del manual | Qué se añadió a la demo |
 |---|---|
+| 2 Primer acceso | «¿Olvidaste la contraseña?» (CU-48 FA-1): enlace por correo que caduca a las 24 horas y sirve una vez; al usarlo se cierran las sesiones abiertas. En Azure el correo llega al buzón del equipo, como el resto de correos de la demo, porque las cuentas de `@turbine.local` son ficticias |
 | 2 Primer acceso | Autoguardado de «Nueva factura»: lo escrito se guarda en el navegador y se recupera al volver a abrirla, con opción de descartarlo |
 | 4.1 Trabajo pendiente | Cada elemento de la bandeja abre su factura o su cliente (las incidencias y aprobaciones abren su pantalla). Panel «Avisos» con las notificaciones del usuario, que se marcan como leídas o resueltas |
 | 4.2 Alta de cliente | Al guardar, un resumen de lo que falta para poder facturar (dirección, contacto de facturación, relación comercial) con acceso a la ficha. El aviso de duplicado dice «Posible duplicado» |
