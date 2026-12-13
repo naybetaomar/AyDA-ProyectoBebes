@@ -301,6 +301,7 @@ async function loadClients() {
 async function showClientDetail(client:JsonRecord,users:JsonRecord[]=[],assignments:JsonRecord[]=[]) {
   const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
   const assigned=assignments.filter(a=>String(a.cliente_id)==String(client.id));
+  const estadoCli=String(client.estado_cliente||'').toLowerCase();
   let commercial:JsonRecord[]=[];
   try{commercial=await api(`/api/clients/${client.id}/commercial`) as JsonRecord[];}catch(error){toast((error as Error).message)}
   let contacts:JsonRecord[]=[];
@@ -312,7 +313,7 @@ async function showClientDetail(client:JsonRecord,users:JsonRecord[]=[],assignme
     ${commercial.length?`<div class="detail-list"><div><dt>Plan comercial</dt><dd>${commercial[0].plan} · ${Number(commercial[0].tarifa_mensual).toFixed(2)} EUR/mes</dd></div><div><dt>Inicio / pago</dt><dd>${new Date(commercial[0].fecha_inicio).toLocaleDateString('es-ES')} · ${commercial[0].condiciones_pago}</dd></div><div><dt>Responsable</dt><dd>${commercial[0].responsable_nombre||'Sin responsable'}</dd></div></div>`:''}
     ${role==='administrador'||role==='superadministrador'||role==='operativo'?`<div class="form-actions"><button id="manageCommercial">Gestionar relación</button></div>`:''}
     ${role==='administrador'||role==='superadministrador'?`<div class="form-actions"><button id="assignClient">Gestionar asignación</button></div>`:''}
-    <div class="client-subscription-actions"><button id="pauseSubscription" class="secondary">Pausar suscripción</button><button id="reactivateSubscription" class="secondary">Reactivar</button><button id="cancelClient" class="danger">Solicitar baja</button></div>
+    <div class="client-subscription-actions"><button id="pauseSubscription" class="secondary"${estadoCli==='activo'?'':` disabled title="${estadoCli==='pausado'?'La suscripción ya está pausada':'Solo se puede pausar una suscripción activa'}"`}>Pausar suscripción</button><button id="reactivateSubscription" class="secondary"${estadoCli==='pausado'?'':` disabled title="${estadoCli==='activo'?'La suscripción ya está activa':'Solo se puede reactivar una suscripción pausada'}"`}>Reactivar</button><button id="cancelClient" class="danger"${estadoCli.startsWith('baja')||estadoCli==='sin_relacion'?` disabled title="${estadoCli.startsWith('baja')?'La baja ya está solicitada':'El cliente no tiene relación comercial'}"`:''}>Solicitar baja</button></div>
     <div class="form-actions"><button id="manageContacts">Gestionar contactos</button><button id="manageTags" class="secondary">Etiquetas</button><button id="clientComments" class="secondary">Comentarios</button>${role==='administrador'||role==='superadministrador'?'<button id="annualReview" class="secondary">Revisión anual</button><button id="anonymizeClient" class="danger secondary">Simular anonimización</button>':''}</div></div>`;
   modal.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modal.hidden=true));
   document.querySelector('#assignClient')?.addEventListener('click',()=>showAssignmentModal(client,users,assignments));

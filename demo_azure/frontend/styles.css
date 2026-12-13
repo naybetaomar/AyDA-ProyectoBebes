@@ -669,3 +669,4 @@ body button{min-height:38px;padding:0 16px;font-size:14px;line-height:1.2}
 /* Las ventanas y los avisos quedan por encima del aviso de demostración, que es pegajoso (z-index 60) */
 .modal{z-index:70}
 .toast{z-index:80}
+.client-subscription-actions button:disabled{opacity:.45;cursor:not-allowed}

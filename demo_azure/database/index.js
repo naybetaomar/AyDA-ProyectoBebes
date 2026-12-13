@@ -222,6 +222,7 @@ fastify.post('/api/clients/:id/pause', async (request) => {
   const reason = String(request.body?.reason || '').trim();
   if (!reason) throw { statusCode: 422, message: 'El motivo de la pausa es obligatorio' };
   const relation = await relacionOError(id);
+  if ((await pool.query('SELECT 1 FROM pausa WHERE relacion_comercial_id=$1 AND fecha_reactivacion IS NULL', [relation.id])).rowCount) throw { statusCode: 409, message: 'La suscripción ya está pausada' };
   const start = esFecha(request.body?.start) ? request.body.start : null;
   const expected = esFecha(request.body?.expected) ? request.body.expected : null;
   await enTransaccion(pool, async (db) => {
