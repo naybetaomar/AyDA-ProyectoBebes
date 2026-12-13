@@ -666,3 +666,6 @@ body button{min-height:38px;padding:0 16px;font-size:14px;line-height:1.2}
 .account-logout{border-top:1px solid #e2eaf4;margin-top:14px;padding-top:6px;text-align:center}
 .account-logout .danger-link{color:#b42318}
 @media(max-width:760px){.account-pass button{flex:1 1 100%;min-height:46px}.modal[data-layout=sheet] .account-card .modal-head .icon-btn{display:none}}
+/* Las ventanas y los avisos quedan por encima del aviso de demostración, que es pegajoso (z-index 60) */
+.modal{z-index:70}
+.toast{z-index:80}
