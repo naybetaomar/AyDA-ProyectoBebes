@@ -613,6 +613,25 @@ fastify.put('/api/contacts/:id', async (request) => {
   });
 });
 
+// CU-03: eliminar un contacto. No se elimina el contacto de facturación (FE-1, RB-27): antes hay que marcar otro.
+// Tampoco uno al que ya se le han enviado facturas o recordatorios: el mensaje lo referencia y se conserva
+// para el historial (se puede editar o, si lo pide el cliente, anonimizar).
+fastify.delete('/api/contacts/:id', async (request) => {
+  const id = Number(request.params.id);
+  const existing = (await pool.query(`${CONTACTO_SQL} WHERE co.id=$1`, [id])).rows[0];
+  if (!existing) throw { statusCode: 404, message: 'Contacto no encontrado' };
+  await requireAssignedClient(request, existing.cliente_id);
+  if (existing.es_facturacion) throw { statusCode: 409, message: 'Es el contacto de facturación: marca antes otro contacto como de facturación (RB-27)' };
+  return await enTransaccion(pool, async (db) => {
+    await db.query('SELECT id FROM contacto WHERE id=$1 FOR UPDATE', [id]);
+    const mensajes = (await db.query('SELECT count(*)::int n FROM mensaje WHERE contacto_id=$1', [id])).rows[0].n;
+    if (mensajes > 0) throw { statusCode: 409, message: `No se puede eliminar: tiene ${mensajes} ${mensajes === 1 ? 'comunicación enviada' : 'comunicaciones enviadas'} y se conserva para el historial. Puedes editarlo.` };
+    await db.query('DELETE FROM contacto WHERE id=$1', [id]);
+    await audit(userId(request), 'ELIMINAR_CONTACTO', 'contacto', existing, { cliente_id: existing.cliente_id, nombre: existing.nombre, eliminado: true }, db);
+    return { ok: true };
+  });
+});
+
 // ---------------------------------------------------------------- relación comercial y rangos (área 2)
 fastify.get('/api/tariff-ranges', async () => (await pool.query(`SELECT rt.id, rt.facturacion_desde, rt.facturacion_hasta, rt.precio_mensual,
     ${ETIQUETA_RANGO_SQL('rt')} AS nombre FROM rango_tarifa rt ORDER BY rt.facturacion_desde`)).rows);
@@ -642,11 +661,11 @@ fastify.get('/api/clients/:id/history', async (request) => {
         FROM asignacion_cliente ac JOIN usuario ua ON ua.id=ac.usuario_id LEFT JOIN usuario u ON u.id=ac.modificado_por
         WHERE ac.cliente_id=$1 AND ac.hasta IS NOT NULL
       UNION ALL SELECT a.fecha, false, 'cambio',
-          CASE a.accion WHEN 'CREAR_CONTACTO' THEN 'Contacto añadido: ' WHEN 'ACTUALIZAR_CONTACTO' THEN 'Contacto modificado: '
+          CASE a.accion WHEN 'CREAR_CONTACTO' THEN 'Contacto añadido: ' WHEN 'ACTUALIZAR_CONTACTO' THEN 'Contacto modificado: ' WHEN 'ELIMINAR_CONTACTO' THEN 'Contacto eliminado: '
             WHEN 'ACTUALIZAR_RELACION_COMERCIAL' THEN 'Relación comercial modificada' WHEN 'ACTUALIZAR_ETIQUETAS_CLIENTE' THEN 'Etiquetas actualizadas'
             ELSE 'Anonimización simulada' END || COALESCE(${audJson}->>'nombre', ''), u.nombre
         FROM registro_auditoria a LEFT JOIN usuario u ON u.id=a.usuario_id
-        WHERE a.accion IN ('CREAR_CONTACTO','ACTUALIZAR_CONTACTO','ACTUALIZAR_RELACION_COMERCIAL','ACTUALIZAR_ETIQUETAS_CLIENTE','SIMULAR_ANONIMIZACION')
+        WHERE a.accion IN ('CREAR_CONTACTO','ACTUALIZAR_CONTACTO','ELIMINAR_CONTACTO','ACTUALIZAR_RELACION_COMERCIAL','ACTUALIZAR_ETIQUETAS_CLIENTE','SIMULAR_ANONIMIZACION')
           AND ${audJson}->>'cliente_id' = $1::text
       UNION ALL SELECT f.creado_en, false, 'factura', 'Borrador de factura creado · ' || translate(to_char(f.total, 'FM999G999G990D00'), ',.', '.,') || ' ' || f.moneda, u.nombre
         FROM factura f LEFT JOIN usuario u ON u.id=f.creado_por WHERE f.cliente_id=$1

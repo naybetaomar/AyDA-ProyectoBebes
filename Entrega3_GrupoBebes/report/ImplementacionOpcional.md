@@ -45,7 +45,7 @@ cd demo_azure
 make build up       # construye y levanta los contenedores
 make seed           # carga los datos de demostración
 # web en http://localhost:8080
-docker compose exec -T database npm test   # 104 pruebas
+docker compose exec -T database npm test   # 105 pruebas
 ```
 
 **Cuentas de prueba** (contraseña `demo`, datos ficticios): `ana@turbine.local` (Superadministradora), `carlos@turbine.local` (Administrador), `laura@`, `miguel@` y `elena@turbine.local` (Usuarios operativos).
@@ -69,13 +69,13 @@ docker compose exec -T database npm test   # 104 pruebas
 
 ## 4. Coherencia y validación
 
-Evidencias: las **104 pruebas automáticas** de `demo_azure` (todas correctas en local; las 103 anteriores a la recuperación de la contraseña, también en el servidor de Azure el 13/12/2026; incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo) y los recorridos en el navegador. Las pruebas son de cinco tipos: unitarias (58), de integración (10), de casos (8), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+Evidencias: las **105 pruebas automáticas** de `demo_azure` (todas correctas en local; las 103 anteriores a la recuperación de la contraseña, también en el servidor de Azure el 13/12/2026; incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo) y los recorridos en el navegador. Las pruebas son de cinco tipos: unitarias (58), de integración (10), de casos (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
 
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
 | CU-01 Registrar cliente | Integración «Clientes»; locas «textos enormes, emojis…» | Correcto | — |
 | CU-02 Consultar cliente e historial | Integración «Clientes» (ficha e historial); permisos «un operativo no ve clientes… fuera de su cartera» | Correcto | Favoritos y recientes guardados en el navegador (ver apartado 5). |
-| CU-03 Contactos y preferencias | Integración «Clientes» | Correcto | — |
+| CU-03 Contactos y preferencias | Integración «Clientes». Casos: «Varios contactos por cliente y eliminar contactos (CU-03)» | Correcto | Eliminar contacto (FE-1, RB-27) añadido el 13/12. |
 | CU-09 Privacidad de datos | Botón «Simular anonimización» (Planificador) | Simulado | No modifica datos; RB-45 no está implementada. |
 | CU-10 Relación comercial | Integración «Clientes» (relación, pausas) | Correcto | Una pausa a mitad de mes no se prorratea (apartado 5). |
 | CU-12 Dar de baja a un cliente | Integración «Usuarios, etiquetas, revisión anual, búsqueda, auditoría» (solicitud de baja) y «Lo que promete el manual» (baja con fecha) | Correcto | — |
@@ -149,6 +149,7 @@ El 13/12/2026 se adaptaron también las ventanas de devolver excedente, ceder la
 | 4.1 Trabajo pendiente | Cada elemento de la bandeja abre su factura o su cliente (las incidencias y aprobaciones abren su pantalla). Panel «Avisos» con las notificaciones del usuario, que se marcan como leídas o resueltas |
 | 4.2 Alta de cliente | Al guardar, un resumen de lo que falta para poder facturar (dirección, contacto de facturación, relación comercial) con acceso a la ficha. El aviso de duplicado dice «Posible duplicado» |
 | 4.3 Consultar un cliente | Facturas en la ficha, historial para administración (FR-57), favoritos y consultados recientemente (FR-71) |
+| 4.4 Contactos | La ficha muestra todos los contactos, no solo el de facturación. «Eliminar» contacto: no se permite con el de facturación (RB-27) ni con uno al que ya se enviaron comunicaciones, que se conserva para el historial. Al guardar se vuelve a la lista de contactos |
 | 4.6 Crear y emitir | Confirmación al emitir y aviso de importe atípico: con al menos 2 facturas emitidas del cliente, si el total es más del doble o menos de la mitad de su media. No impide emitir |
 | 4.6 y 4.9 | «Nueva factura» y «Nueva incidencia» desde la ficha del cliente, y «Nueva incidencia» desde la factura |
 | 4.8 Seguir el cobro | «Enviar recordatorio» en una factura emitida con importe pendiente; no se permite si está en disputa o con los recordatorios pausados |

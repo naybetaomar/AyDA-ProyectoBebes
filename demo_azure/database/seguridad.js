@@ -41,6 +41,7 @@ export const OPERACIONES = {
   'GET /api/clients/:id/contacts': ['CONSULTAR_CONTACTOS', TODOS],
   'POST /api/clients/:id/contacts': ['CREAR_CONTACTO', TODOS],
   'PUT /api/contacts/:id': ['ACTUALIZAR_CONTACTO', TODOS],
+  'DELETE /api/contacts/:id': ['ELIMINAR_CONTACTO', TODOS],
   'GET /api/clients/:id/commercial': ['CONSULTAR_RELACION_COMERCIAL', TODOS],
   'GET /api/clients/:id/history': ['CONSULTAR_HISTORIAL_CLIENTE', ADMIN],
   'POST /api/clients/:id/commercial': ['ACTUALIZAR_RELACION_COMERCIAL', TODOS],

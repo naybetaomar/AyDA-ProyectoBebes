@@ -138,6 +138,37 @@ test('Clientes, contactos y suscripción: casos límite', () => seccion(async ()
   check('estado baja solicitada', (await call(O, 'GET', '/api/clients')).data.find((c) => c.id == cli)?.estado_cliente.startsWith('baja'));
 }));
 
+test('Varios contactos por cliente y eliminar contactos (CU-03)', () => seccion(async () => {
+  const cli = (await call(O, 'POST', '/api/clients', { razon_social: 'Muchos Contactos SL', identificador_fiscal: 'B77777777', direccion: 'Calle 2', contacto_email: 'fact@muchos.example' })).data.id;
+  for (const n of ['Compras', 'Dirección', 'Soporte']) await call(O, 'POST', `/api/clients/${cli}/contacts`, { name: n, email: `${n.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}@muchos.example` });
+  let lista = (await call(O, 'GET', `/api/clients/${cli}/contacts`)).data;
+  check('un cliente puede tener varios contactos', lista.length === 4, lista.length);
+  check('el de facturación sale primero', lista[0].es_facturacion === true && lista.filter((c) => c.es_facturacion).length === 1);
+  const fact = lista[0], soporte = lista.find((c) => c.nombre === 'Soporte');
+  check('no se elimina el contacto de facturación (FE-1, RB-27)', (await call(O, 'DELETE', `/api/contacts/${fact.id}`)).status === 409);
+  check('quitar la marca de facturación no la quita', (await call(O, 'PUT', `/api/contacts/${fact.id}`, { es_facturacion: false })).data.es_facturacion === true);
+  check('eliminar otro contacto', (await call(O, 'DELETE', `/api/contacts/${soporte.id}`)).status === 200);
+  lista = (await call(O, 'GET', `/api/clients/${cli}/contacts`)).data;
+  check('ya no aparece', lista.length === 3 && !lista.some((c) => c.id === soporte.id));
+  check('sus consentimientos se borran con él', (await q('SELECT count(*)::int n FROM consentimiento_canal WHERE contacto_id=$1', [soporte.id]))[0].n === 0);
+  check('eliminar dos veces', (await call(O, 'DELETE', `/api/contacts/${soporte.id}`)).status === 404);
+  const hist = (await call(A, 'GET', `/api/clients/${cli}/history`)).data;
+  check('queda en el historial', hist.some((h) => h.texto === 'Contacto eliminado: Soporte'), JSON.stringify(hist.map((h) => h.texto)));
+  // Cambiar el de facturación y entonces sí se puede eliminar el anterior.
+  const compras = lista.find((c) => c.nombre === 'Compras');
+  await call(O, 'PUT', `/api/contacts/${compras.id}`, { es_facturacion: true });
+  check('después de marcar otro, el anterior se elimina', (await call(O, 'DELETE', `/api/contacts/${fact.id}`)).status === 200);
+  check('sigue habiendo un contacto de facturación', (await call(O, 'GET', `/api/clients/${cli}/contacts`)).data.filter((c) => c.es_facturacion).length === 1);
+  // Un contacto al que ya se le escribió se conserva para el historial.
+  const usado = (await q(`SELECT m.contacto_id, co.cliente_id FROM mensaje m JOIN contacto co ON co.id=m.contacto_id LIMIT 1`))[0];
+  const otro = (await call(S, 'POST', `/api/clients/${usado.cliente_id}/contacts`, { name: 'Nuevo de facturación', email: 'nuevo@demo.example', es_facturacion: true })).data;
+  const r = await call(S, 'DELETE', `/api/contacts/${usado.contacto_id}`);
+  check('con comunicaciones enviadas no se elimina', r.status === 409 && /historial/.test(r.data.error || ''), JSON.stringify(r.data));
+  check('el nuevo, que ahora es el de facturación, tampoco', (await call(S, 'DELETE', `/api/contacts/${otro.id}`)).status === 409);
+  check('contacto de un cliente ajeno', (await call(O, 'DELETE', `/api/contacts/${(await q('SELECT id FROM contacto WHERE cliente_id=$1 LIMIT 1', [ajeno]))[0].id}`)).status === 403);
+  check('contacto que no existe', (await call(O, 'DELETE', '/api/contacts/999999')).status === 404);
+}));
+
 test('Historial del cliente con todos sus tipos', () => seccion(async () => {
   const f = (await q(`SELECT f.id, f.cliente_id, f.total FROM factura f WHERE f.estado_documental='EMITIDA' AND f.estado_cobro='PENDIENTE' ORDER BY f.id LIMIT 1`))[0];
   await call(S, 'POST', `/api/invoices/${f.id}/send`, {});

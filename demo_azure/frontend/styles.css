@@ -720,3 +720,6 @@ body button{min-height:38px;padding:0 16px;font-size:14px;line-height:1.2}
 .forgot-sent{margin:0;padding:8px 10px;border-radius:6px;background:#e5f3ea;color:#1e6943;border:1px solid #bfe0cb;font-size:14px}
 .forgot-sent[hidden]{display:none}
 .login-error.login-ok{background:#e5f3ea;color:#1e6943;border-color:#bfe0cb}
+.contact-actions{display:flex;gap:6px;flex-wrap:wrap}
+.contact-list strong .status{margin-left:6px;vertical-align:middle}
+.detail-list dd small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin:1px 0 4px}

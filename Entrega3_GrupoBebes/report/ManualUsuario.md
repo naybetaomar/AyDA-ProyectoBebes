@@ -130,13 +130,15 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 **Quién puede realizarla:** quien tenga acceso al cliente.
 
 **Pasos:**
-1. En la ficha del cliente, abre **Contactos** y elige **Nuevo** o edita uno existente.
+1. En la ficha del cliente, pulsa **Gestionar contactos**. Un cliente puede tener varios contactos; la ficha los muestra todos. Elige **Nuevo contacto**, o **Editar** o **Eliminar** en uno existente.
 2. Indica nombre, correo, teléfono, idioma y canal preferido (correo o WhatsApp).
 3. Marca por separado el **consentimiento** de cada canal. Sin consentimiento de WhatsApp, los envíos van por correo.
 4. Marca **Contacto de facturación** en el contacto que debe recibir las facturas.
 5. Guarda.
 
 **Resultado esperado:** las facturas y recordatorios irán a ese contacto, en su idioma y por su canal.
+
+**Si algo falla:** el contacto de facturación no se puede eliminar; marca antes otro como de facturación. Tampoco se elimina un contacto al que ya se le han enviado facturas o recordatorios, porque se conserva para el historial; puedes editarlo.
 
 **Si algo sale mal:** no se puede eliminar el único contacto de facturación; designa antes otro.
 
