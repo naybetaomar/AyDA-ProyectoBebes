@@ -713,3 +713,5 @@ body button{min-height:38px;padding:0 16px;font-size:14px;line-height:1.2}
 .fav-toggle.on{background:#fff4d6;border-color:#ecd28c;color:#6b3a00}
 .check-row{flex-direction:row!important;align-items:center;gap:8px}
 .check-row input{width:auto}
+/* Una celda de tabla con display:flex deja de ser celda y descuadra las líneas de la fila */
+@media(min-width:651px){td.actions{display:table-cell;vertical-align:middle}td.actions>*{margin:2px 5px 2px 0}td.actions>*:last-child{margin-right:0}}

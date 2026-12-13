@@ -1,6 +1,6 @@
 # Pruebas automáticas
 
-103 pruebas en 5 ficheros, sin dependencias nuevas: usan el ejecutor de pruebas que trae Node (`node:test`). Cada fichero crea su **propia base de datos de prueba** (`turbine_test_…`) en el mismo PostgreSQL y la borra al terminar, así que **no tocan los datos de la demo**. Tardan algo más de un minuto.
+103 pruebas en 5 ficheros, sin dependencias nuevas: usan el ejecutor de pruebas que trae Node (`node:test`). Cada fichero crea su **propia base de datos de prueba** (`turbine_test_…`) en el mismo PostgreSQL y la borra al terminar, así que **no tocan los datos de la demo**. Tardan unos 30 segundos.
 
 ## Cómo lanzarlas
 
