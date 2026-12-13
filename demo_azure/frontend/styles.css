@@ -638,3 +638,8 @@ body button{min-height:38px;padding:0 16px;font-size:14px;line-height:1.2}
   .dialog-summary .summary-extra{display:none}
   .dialog-summary{gap:6px;padding:10px 12px}
 }
+/* Configuración con pliegues (13/12/2026): mismo espacio entre todos los paneles; los paneles de las herramientas, sin marco doble */
+.config-grid>.demo-tools{margin:0}
+.config-grid>.audit-panel{margin-top:0}
+.demo-fold .panel-grid{margin-top:4px}
+.demo-fold .panel-grid>.panel{box-shadow:none;background:#f7f9fc}

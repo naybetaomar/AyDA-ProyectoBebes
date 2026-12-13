@@ -773,6 +773,16 @@ async function loadMessages() {
 
 // Herramientas de demostración (Planificador y datos ficticios): en Configuración, como en los bocetos v2,
 // para que el Dashboard quede para el trabajo diario.
+// Configuración con pliegues (13/12/2026): los parámetros generales abiertos y el resto plegado.
+// Se recuerda qué está abierto para que no se cierre al guardar y volver a pintar la página.
+const configFoldsOpen=new Set<string>(['global','alertas']);
+function bindConfigFolds(){
+  document.querySelectorAll<HTMLDetailsElement>('#config details[data-fold]').forEach(fold=>{
+    const key=fold.dataset.fold||'';fold.open=configFoldsOpen.has(key);
+    fold.addEventListener('toggle',()=>{if(fold.open)configFoldsOpen.add(key);else configFoldsOpen.delete(key)});
+  });
+}
+
 async function renderDemoTools() {
   const slot=document.querySelector('#demoToolsSlot'); if(!slot) return;
   const role=(document.querySelector('#roleSelect') as HTMLSelectElement)?.value;
@@ -780,7 +790,7 @@ async function renderDemoTools() {
   const recurring=data.procesos?.find((process:JsonRecord)=>process.tipo==='facturacion_recurrente');
   const backup=data.procesos?.find((process:JsonRecord)=>process.tipo==='copia_seguridad'||process.tipo==='carga_datos_demo');
   const recentProcesses=(data.procesos||[]).slice(0,8);
-  slot.innerHTML=`<div class="section-head"><div><p class="eyebrow">Solo superadministración</p><h2>Herramientas de demostración</h2></div></div>
+  slot.innerHTML=`<details class="panel fold-panel demo-fold" data-fold="demo"><summary><span><p class="eyebrow">Solo superadministración</p><h2>Herramientas de demostración</h2><small>Planificador y datos ficticios</small></span></summary>
     <div class="panel-grid">
       <article class="panel"><div class="panel-head"><div><p class="eyebrow">Planificador</p><h2>Estado de tareas</h2></div></div>
         <div class="task-list"><div><span>Última generación recurrente</span><strong>${recurring?new Date(recurring.fecha).toLocaleString('es-ES'):'Pendiente'}</strong></div><div><span>Último backup</span><strong>${backup?new Date(backup.fecha).toLocaleString('es-ES'):'Pendiente'}</strong></div></div><div class="planner-history">${recentProcesses.map((process:JsonRecord)=>`<div><span><strong>${process.tipo}</strong><small>${process.mensaje||''}</small></span><time>${new Date(process.fecha).toLocaleString('es-ES')}</time></div>`).join('')||'<p class="muted">Sin ejecuciones registradas.</p>'}</div>
@@ -789,7 +799,8 @@ async function renderDemoTools() {
       ${role!=='operativo'?`<article class="panel"><div class="panel-head"><div><p class="eyebrow">Demostración</p><h2>Datos ficticios</h2></div><div class="section-actions"><button class="secondary" id="downloadCsv">Descargar CSV</button><button id="importCsv">Importar CSV</button></div></div>
         <p class="muted">Carga 30 clientes con facturas pagadas, vencidas, parciales, borradores y pendientes de aprobación.</p>
         <button class="secondary" id="resetDemo">Restaurar datos base</button></article>`:''}
-    </div>`;
+    </div></details>`;
+  bindConfigFolds();
   document.querySelectorAll('[data-planner]').forEach(button=>button.addEventListener('click',async()=>{
     const task=button.getAttribute('data-planner');
     let body:JsonRecord={};
@@ -826,14 +837,15 @@ async function loadConfig() {
   const ordinary=series.find(s=>s.tipo==='ordinaria')||{id:0,prefijo:'TB',siguiente_numero:1001,activa:true};
   let visibleAudit=audit;
   const auditRows=(rows:JsonRecord[])=>rows.map((entry,index)=>`<tr><td data-label="Fecha">${new Date(entry.fecha).toLocaleString('es-ES')}</td><td data-label="Usuario">${entry.usuario_nombre||'Sistema'}</td><td data-label="Acción"><span class="status ${statusTone(entry.accion)}">${entry.accion}</span></td><td data-label="Entidad">${entry.entidad_afectada}</td><td data-label="Detalle"><button class="icon-action" data-audit-detail="${index}">Ver</button></td></tr>`).join('');
-  document.querySelector('#config')!.innerHTML=`<div class="config-grid"><article class="panel"><div class="panel-head"><div><p class="eyebrow">Global</p><h2>Umbral y numeración</h2></div></div>
+  document.querySelector('#config')!.innerHTML=`<div class="config-grid"><details class="panel fold-panel" data-fold="global"><summary><span><p class="eyebrow">Global</p><h2>Umbral y numeración</h2><small>Umbral de aprobación y serie de las facturas</small></span></summary>
     <form id="configForm" class="form-grid"><label class="span-2">Importe (€)<input name="value" type="number" value="${config.find(c=>c.clave==='umbral_aprobacion')?.valor||5000}" required></label><div class="form-actions span-2"><button type="submit">Guardar umbral</button></div></form>
-    <form id="seriesForm" class="form-grid"><label>Prefijo<input name="prefijo" value="${ordinary.prefijo}" maxlength="20" required></label><label>Próximo número<input name="siguiente_numero" type="number" min="1" value="${ordinary.siguiente_numero}" required></label><label class="span-2"><span>Serie activa</span><input name="activa" type="checkbox" ${ordinary.activa?'checked':''}></label><div class="form-actions span-2"><button type="submit">Guardar serie</button></div></form></article>
-    <article class="panel"><div class="panel-head"><div><p class="eyebrow">Alertas</p><h2>Umbrales operativos</h2></div></div><form id="alertConfigForm" class="form-grid"><label>Días vencida<input name="overdueDays" type="number" min="1" value="${alerts.alerta_dias_vencido||30}" required></label><label>Deuda máxima (€)<input name="debtLimit" type="number" min="1" value="${alerts.alerta_limite_deuda||10000}" required></label><label>Fallos de envío<input name="failedSends" type="number" min="1" value="${alerts.alerta_envios_fallidos||3}" required></label><label>Revisión sin atender (días)<input name="reviewDays" type="number" min="1" value="${alerts.alerta_revision_dias||7}" required></label><div class="form-actions span-2"><button type="submit">Guardar umbrales</button></div></form></article>
-    <article class="panel"><div class="panel-head"><div><p class="eyebrow">Contabilidad</p><h2>Cierre mensual</h2></div></div><div class="form-grid"><p class="span-2">Periodo: ${String(month).padStart(2,'0')}/${year}</p><div class="form-actions span-2"><button id="closePeriod" type="button">Cerrar periodo</button></div></div><div class="assignment-list">${periods.map((p:JsonRecord)=>`<div><span>${p.tipo} · ${p.inicio} a ${p.fin}<small>${p.estado}${p.motivo_reapertura?' · '+p.motivo_reapertura:''}</small></span>${p.estado==='cerrado'?`<button class="secondary" data-reopen-period="${p.id}">Reabrir</button>`:''}</div>`).join('')}</div></article>
-    <article class="panel audit-panel"><div class="panel-head"><div><p class="eyebrow">Trazabilidad</p><h2>Registro de auditoría</h2></div><button id="exportAudit" class="secondary">Exportar CSV</button></div>
+    <form id="seriesForm" class="form-grid"><label>Prefijo<input name="prefijo" value="${ordinary.prefijo}" maxlength="20" required></label><label>Próximo número<input name="siguiente_numero" type="number" min="1" value="${ordinary.siguiente_numero}" required></label><label class="span-2"><span>Serie activa</span><input name="activa" type="checkbox" ${ordinary.activa?'checked':''}></label><div class="form-actions span-2"><button type="submit">Guardar serie</button></div></form></details>
+    <details class="panel fold-panel" data-fold="alertas"><summary><span><p class="eyebrow">Alertas</p><h2>Umbrales operativos</h2><small>Cuándo avisar por vencimientos, deuda, envíos fallidos y revisiones</small></span></summary><form id="alertConfigForm" class="form-grid"><label>Días vencida<input name="overdueDays" type="number" min="1" value="${alerts.alerta_dias_vencido||30}" required></label><label>Deuda máxima (€)<input name="debtLimit" type="number" min="1" value="${alerts.alerta_limite_deuda||10000}" required></label><label>Fallos de envío<input name="failedSends" type="number" min="1" value="${alerts.alerta_envios_fallidos||3}" required></label><label>Revisión sin atender (días)<input name="reviewDays" type="number" min="1" value="${alerts.alerta_revision_dias||7}" required></label><div class="form-actions span-2"><button type="submit">Guardar umbrales</button></div></form></details>
+    <details class="panel fold-panel" data-fold="cierre"><summary><span><p class="eyebrow">Contabilidad</p><h2>Cierre mensual</h2><small>Periodo actual ${String(month).padStart(2,'0')}/${year} · ${periods.filter((p:JsonRecord)=>p.estado==='cerrado').length} cerrado${periods.filter((p:JsonRecord)=>p.estado==='cerrado').length===1?'':'s'}</small></span></summary><div class="form-grid"><p class="span-2">Periodo: ${String(month).padStart(2,'0')}/${year}</p><div class="form-actions span-2"><button id="closePeriod" type="button">Cerrar periodo</button></div></div><div class="assignment-list">${periods.map((p:JsonRecord)=>`<div><span>${p.tipo} · ${p.inicio} a ${p.fin}<small>${p.estado}${p.motivo_reapertura?' · '+p.motivo_reapertura:''}</small></span>${p.estado==='cerrado'?`<button class="secondary" data-reopen-period="${p.id}">Reabrir</button>`:''}</div>`).join('')}</div></details>
+    <details class="panel fold-panel audit-panel" data-fold="auditoria"><summary><span><p class="eyebrow">Trazabilidad</p><h2>Registro de auditoría</h2><small>${audit.length} registro${audit.length===1?'':'s'}</small></span></summary><div class="section-actions fold-actions"><button id="exportAudit" class="secondary">Exportar CSV</button></div>
     <form id="auditFilter" class="form-grid audit-filter"><label>Texto<input id="auditQuery" type="search" placeholder="Texto libre"></label><label>Usuario<input id="auditUser" type="search" placeholder="Nombre o ID"></label><label>Acción<input id="auditAction" type="text" placeholder="Ej. EMITIR_FACTURA"></label><label>Entidad<input id="auditEntity" type="search" placeholder="Ej. factura"></label><label>Desde<input id="auditFrom" type="date"></label><label>Hasta<input id="auditTo" type="date"></label><div class="form-actions span-2"><button type="submit">Filtrar auditoría</button></div></form>
-    <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr></thead><tbody>${auditRows(visibleAudit)}</tbody></table></div></article></div>`;
+    <div class="table-wrap"><table class="mobile-table"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr></thead><tbody>${auditRows(visibleAudit)}</tbody></table></div></details></div>`;
+  bindConfigFolds();
   const auditCriteria=()=>{
     const params=new URLSearchParams();
     const values:Record<string,string>={
