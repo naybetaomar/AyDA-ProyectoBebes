@@ -1,7 +1,7 @@
 # Diseño de la interfaz gráfica
 **Equipo:** Bebés · **Versión:** borrador 0.2 (10/12/2026)
 
-> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen ya el comportamiento acordado con el cliente el 09/12; lo que los bocetos de Figma aún no recogen está marcado como **(pendiente en el boceto)** y resumido en el apartado 7. UI-17, UI-18 y UI-19 ya tienen boceto (13/12/2026). Cuando el grupo actualice los demás bocetos, solo habrá que revisar las imágenes y los nombres de los botones.
+> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen ya el comportamiento acordado con el cliente el 09/12; lo que los bocetos de Figma aún no recogen está marcado como **(pendiente en el boceto)** y resumido en el apartado 7. UI-17, UI-18 y UI-19 ya tienen boceto, y UI-03 y UI-10 a UI-13 están en su versión definitiva (13/12/2026). Cuando el grupo actualice los demás bocetos, solo habrá que revisar las imágenes y los nombres de los botones.
 
 ## 1. Contexto de uso
 
@@ -124,7 +124,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 
 | Elemento de interfaz | Datos mostrados/introducidos | Acción o comportamiento | Validación / feedback |
 |---|---|---|---|
-| Grupos por situación **(pendiente en el boceto)** | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
+| Grupos por situación | Con deuda · Al corriente · Pausados · Pendientes de activación (incluye los que aún no tienen relación comercial) · De baja. Un cliente con saldo pendiente va siempre a «Con deuda», aunque esté pausado o de baja | Plegar / desplegar; «Con deuda» empieza abierto; «Ver más» dentro de cada grupo | Cada cabecera muestra el total real del grupo |
 | Tabla de clientes (dentro de cada grupo) | Empresa (país y moneda), NIF, contacto, estado, saldo pendiente | Pulsar una fila abre UI-04 | Estado como etiqueta con texto |
 | Filtros | Estado, país, responsable, con saldo | Filtra la tabla; los filtros activos se ven como etiquetas que se pueden quitar **(pendiente en el boceto)** | — |
 | Nuevo cliente | País, NIF, moneda, razón social, dirección, contacto | Abre el formulario de alta (CU-01) | Errores por campo; aviso de posible duplicado (A-10); resumen de lo que falta para facturar |
@@ -320,7 +320,7 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 |---|---|---|---|
 | Solicitudes pendientes | Tipo, cliente, importe, umbral, motivo, solicitante | Aprobar / Rechazar; ver factura (UI-08) | Rechazar exige comentario |
 | Selección + Aprobar seleccionadas | Varias solicitudes | Aprueba en lote | Excluye las propias |
-| Reasignaciones **(pendiente en el boceto)** | Clientes, de quién a quién, motivo, solicitante | Aprobar / Rechazar | Quien la pidió ve «Esperando a otro Administrador» en lugar de los botones |
+| Reasignaciones | Clientes, de quién a quién, motivo, solicitante | Aprobar / Rechazar | Quien la pidió ve «Esperando a otro Administrador» en lugar de los botones |
 | Mis solicitudes | Tipo, importe, estado, comentario del aprobador | Reenviar una rechazada | — |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
@@ -362,8 +362,8 @@ Una ficha por pantalla del catálogo. Los bocetos son los actuales de Figma (esc
 | Tabla de movimientos | Movimiento, origen (pasarela o banco), importe, factura, cliente, estado | Ver factura (UI-08) | Estado con texto |
 | Conciliar | Factura | Asocia el movimiento | Solo se aplica hasta el saldo; el resto queda sin aplicar |
 | Deshacer | — | Deshace la conciliación | Pide confirmación |
-| Importe sin aplicar **(pendiente en el boceto)** | Lo que sobra del cobro | — | Señalado como «cobro excesivo» |
-| Devolver **(pendiente en el boceto)** | — | Abre UI-17 | Solo si hay importe sin aplicar |
+| Importe sin aplicar | Lo que sobra del cobro | — | Señalado como «cobro excesivo» |
+| Devolver | — | Abre UI-17 | Solo si hay importe sin aplicar |
 | Devoluciones del movimiento **(pendiente en el boceto)** | Importe, estado, referencia | — | «Devuelto … · referencia» o «Devolución fallida» |
 
 | Situación | Respuesta de la interfaz | Destino o recuperación |
@@ -573,7 +573,7 @@ Todas las acciones pasan por el proxy de permisos del servicio (PD-04): la inter
 | La reasignación solo se puede pedir desde la ficha | Selección de filas y «Reasignar» en Clientes | UI-03 |
 | Cobros no muestra lo que queda sin aplicar ni las devoluciones | Importe sin aplicar, botón «Devolver» y devoluciones de cada movimiento | UI-13 |
 
-**Bocetos de UI-17, UI-18 y UI-19 (13/12/2026).** Recogen las tres ventanas nuevas. Al revisarlos se corrigieron tres cosas antes de darlos por buenos: los botones de opción se habían exportado como texto; en UI-19 la identidad de arriba era la Superadministradora, que no pide aprobación, y pasó a ser un Administrador; y el texto junto al botón decía que solo aprueba el Superadministrador, cuando según RB-41 la aprueba otro Administrador o el Superadministrador. La demo se ajustó a estos bocetos. Los botones «Ceder mi rol» (UI-10) y «Devolver» (UI-13) ya están en la versión 2 de esas pantallas; sus marcas se quitarán cuando se incorpore la versión definitiva de UI-10 y UI-13.
+**Bocetos de UI-17, UI-18 y UI-19 (13/12/2026).** Recogen las tres ventanas nuevas. Al revisarlos se corrigieron tres cosas antes de darlos por buenos: los botones de opción se habían exportado como texto; en UI-19 la identidad de arriba era la Superadministradora, que no pide aprobación, y pasó a ser un Administrador; y el texto junto al botón decía que solo aprueba el Superadministrador, cuando según RB-41 la aprueba otro Administrador o el Superadministrador. La demo se ajustó a estos bocetos. El mismo día se incorporó la versión definitiva de UI-03 y de UI-10 a UI-13: Clientes ya tiene los grupos por situación, Aprobaciones tiene el apartado de reasignaciones y Cobros muestra el importe sin aplicar y el botón «Devolver», así que se quitaron esas marcas. El contador de Aprobaciones del menú pasó a 3 en todas las pantallas, porque ahora incluye la reasignación pendiente.
 
 **Revisión informal con personas ajenas al proyecto.** Se enseñaron los bocetos a varias personas ajenas al proyecto. Señalaron que el listado de facturas sobrecarga visualmente porque muestra todas a la vez, y sugirieron poder plegarlas y filtrarlas, además de un índice para saltar entre secciones. Decisiones del equipo:
 

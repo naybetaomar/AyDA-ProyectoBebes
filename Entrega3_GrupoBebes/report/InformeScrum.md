@@ -43,16 +43,16 @@ Herramientas: repositorio Git con la estructura de la plantilla, tablero Trello,
   - patrones PD-01 a PD-08;
   - diseño de la interfaz (catálogo, navegación, fichas de pantalla y usabilidad);
   - manual de usuario;
-  - demo con las decisiones del cliente, correo real y la nueva interfaz.
+  - demo con las decisiones del cliente, correo real y la nueva interfaz;
+  - bocetos de las tres pantallas nuevas (UI-17, UI-18 y UI-19) y versión definitiva de 03 y 10 a 13.
 - **En curso al cierre de este borrador:**
-  - versión definitiva de los bocetos con las decisiones del 09/12;
-  - las tres pantallas nuevas (UI-17, UI-18 y UI-19);
+  - versión definitiva de los bocetos que faltan (01, 02, 04 a 09, 14, 15 y 16);
   - este informe.
 
-![Lista «Quinto Sprint» del tablero (12/12/2026)](evidencias/sprint5_tablero.png)
+![Lista «Quinto Sprint» del tablero (13/12/2026)](evidencias/sprint5_tablero.png)
 
 ## 4. Información de las tareas
-Las tareas están en el tablero con responsable, milestone «Entrega 3», prioridad y etiqueta de tipo. Resumen:
+El tablero recoge cada tarea con su fecha límite. El responsable, el milestone, la prioridad, la etiqueta de tipo y el estado de cada una se detallan en esta tabla:
 
 | Tarea | Responsable | Milestone | Prioridad | Etiqueta de tipo | Descripción si necesaria | Estado |
 |---|---|---|---|---|---|---|
@@ -62,9 +62,9 @@ Las tareas están en el tablero con responsable, milestone «Entrega 3», priori
 | Bocetos 01 Inicio de sesión y 02 Panel principal | Naybet | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
 | Bocetos 04 Ficha del cliente, 05 Relación comercial y 06 Facturas | Imad | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
 | Bocetos 07 Nueva factura y 08 Detalle de factura | Luca | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
-| Bocetos 09 Incidencias y 10 Usuarios | Ana | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
-| Bocetos 03 Clientes, 11 Aprobaciones y 12 Mensajes | Guillermo | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
-| Bocetos 13 Cobros y 14 Configuración | Loraine | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; pendiente la versión definitiva |
+| Bocetos 09 Incidencias y 10 Usuarios | Ana | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; 10 en versión definitiva (13/12), 09 pendiente |
+| Bocetos 03 Clientes, 11 Aprobaciones y 12 Mensajes | Guillermo | Entrega 3 | Alta | Interfaz | Escritorio y móvil; versión definitiva con los grupos de clientes y las reasignaciones | Completado |
+| Bocetos 13 Cobros y 14 Configuración | Loraine | Entrega 3 | Alta | Interfaz | Escritorio y móvil | Completado; 13 en versión definitiva (13/12), 14 pendiente |
 | Bocetos 15 Cambiar de cuenta y 16 Mi cartera | Cristóbal | Entrega 3 | Alta | Interfaz | Escritorio y móvil; en un archivo propio (ver apartado 5) | En curso |
 | Bocetos UI-17, UI-18 y UI-19 | Naybet | Entrega 3 | Alta | Interfaz | Devolver excedente, ceder el rol (con su confirmación) y pedir reasignación, en escritorio y móvil; la demo se adaptó a ellos | Completado |
 | Diseño de interfaz (`DisenoInterfaz.md`) | Naybet | Entrega 3 | Alta | Documentación | — | Completado; se actualiza con los bocetos definitivos |
@@ -74,7 +74,7 @@ Las tareas están en el tablero con responsable, milestone «Entrega 3», priori
 | Testeo de funciones básicas de la demo | Todo el grupo | Entrega 3 | Media | Pruebas | Recorridos a mano por las funciones principales, también con personas ajenas a la asignatura sin conocimientos de informática | Completado |
 | Documentar la implementación opcional | Naybet | Entrega 3 | Media | Documentación | Pendiente de que el grupo confirme el apartado 3 | En curso |
 | Informe Scrum | Naybet | Entrega 3 | Alta | Documentación | Markdown y PDF | En curso |
-| Terminar presentación | Todo el grupo | Defensa (16/12) | Alta | Presentación | Diapositivas para la defensa de la Entrega 3 | En curso |
+| Terminar presentación | Todo el grupo | Defensa (16/12) | Alta | Presentación | Diapositivas para la defensa de la Entrega 3; deben estar terminadas el 15/12, el día antes de la sesión | En curso |
 
 ## 5. Problemas y riesgos
 | Sprint | Problema o riesgo | Impacto | Solución aplicada | Estado |
@@ -82,7 +82,7 @@ Las tareas están en el tablero con responsable, milestone «Entrega 3», priori
 | 5 | La fecha de entrega se movió del 11/12 al 14/12 | Hubo que replanificar el sprint | Se ajustó el plan a la nueva fecha | Cerrado |
 | 5 | Doce cuestiones del cliente seguían abiertas al empezar el sprint | Bloqueaban parte del diseño y de los bocetos | Se cerraron en la reunión del 09/12 y se aplicaron enseguida a los artefactos | Cerrado |
 | 5 | Cristóbal no puede editar el archivo de Figma: su verificación de estudiante lleva días sin confirmarse | Retrasa sus pantallas | Diseña en un archivo propio con el tablero exportado como referencia, y se incorporan sus SVG al tablero común | En curso |
-| 5 | Los bocetos aún no recogen las decisiones del 09/12 y las tres pantallas nuevas (UI-17 a UI-19) no tenían boceto | Diferencias entre los documentos y los bocetos | UI-17 a UI-19 se dibujaron el 13/12. Lo demás está marcado en `DisenoInterfaz.md` como «pendiente en el boceto» y listado por pantalla (apartado 7) | En curso |
+| 5 | Los bocetos aún no recogen las decisiones del 09/12 y las tres pantallas nuevas (UI-17 a UI-19) no tenían boceto | Diferencias entre los documentos y los bocetos | UI-17 a UI-19 se dibujaron el 13/12, y ese mismo día se incorporaron las versiones definitivas de UI-03 y UI-10 a UI-13. Lo demás está marcado en `DisenoInterfaz.md` como «pendiente en el boceto» y listado por pantalla (apartado 7) | En curso |
 | 5 | Al actualizar el esquema, la demo publicada en Azure se quedó sin datos de demostración | La demo estuvo vacía unos minutos | Se recargaron los datos y se corrigió el arranque para que los recargue solo | Cerrado |
 | 5 | La demo y los bocetos difieren en algunas pantallas | Confusión al compararlos | Se adaptó la demo a la versión 2 de los bocetos y las diferencias que quedan están documentadas en `ImplementacionOpcional.md` | Cerrado |
 
