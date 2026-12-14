@@ -67,7 +67,7 @@ docker compose exec -T database npm test   # 105 pruebas
 
 ## 4. Coherencia y validación
 
-Evidencias: las **105 pruebas automáticas** de `demo_azure` (todas correctas en local; las 103 anteriores a la recuperación de la contraseña, también en el servidor de Azure el 13/12/2026; incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo) y los recorridos en el navegador. Las pruebas son de cinco tipos: unitarias (58), de integración (10), de casos (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
+Evidencias: las **105 pruebas automáticas** de `demo_azure` (todas correctas en local y en el servidor de Azure el 14/12/2026, en varias ejecuciones seguidas; incluidas las de `casos.test.js`, que prueban todos los casos de cada operación y el alcance del Usuario operativo) y los recorridos en el navegador. Las pruebas son de cinco tipos: unitarias (58), de integración (10), de casos (9), de permisos (5) y «locas» (23), con concurrencia, ataques y entradas absurdas.
 
 | Caso de uso | Evidencia de ejecución o prueba | Resultado | Limitaciones |
 |---|---|---|---|
