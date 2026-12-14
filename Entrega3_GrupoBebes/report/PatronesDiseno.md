@@ -3,7 +3,7 @@
 
 Este documento reúne los patrones que usa el diseño de Turbine. Los cinco primeros (PD-01 a PD-05) ya estaban en la Entrega 2 y aquí se documentan con el formato de ficha. Los tres últimos (PD-06 a PD-08) se añaden en esta entrega. Todos responden a un problema concreto del sistema: se han elegido por necesidad, no por cantidad, y el apartado 3 explica los que se consideraron y se descartaron.
 
-Las rutas de los modelos son relativas a esta carpeta (`report/`). Los diagramas de la Entrega 2 que han cambiado están en `../entrega2_updated/`. Los que no han cambiado siguen en `../../Entrega2_GrupoBebes/entrega2/`.
+Las rutas de los modelos son relativas a esta carpeta (`report/`). Los diagramas de la Entrega 2 que han cambiado están en `../entrega2_updated/`. Los que no han cambiado son los de la Entrega 2 entregada (`entrega2.pdf`); en el repositorio del grupo están en `Entrega2_GrupoBebes/entrega2/`.
 
 ## 1. Resumen
 
@@ -156,11 +156,13 @@ Fuente: `../entrega2_updated/entrega2/diagramas/clases/area09/area9_2_patron_pro
 
 ![PD-05 Facade de la API](../diagrams/pd05_facade_api_clases.png)
 
-Fuente: `../../Entrega2_GrupoBebes/entrega2/diagramas/clases/area11/area11_api_externa.puml`.
+Fuente: `area11_api_externa.puml`, sin cambios desde la Entrega 2 (en el repositorio, `Entrega2_GrupoBebes/entrega2/diagramas/clases/area11/`).
 
 **Comportamiento:** secuencias `cu57_consultar_datos_api` y `cu58_enviar_solicitud_api`. Esta última no duplica la solicitud si el sistema externo repite la petición.
 
 **Consecuencias:** se oculta la estructura interna y se centraliza el control de la API. El coste es que la fachada crece con cada operación nueva que se publique. Cambio futuro que facilita: versionar la API (por ejemplo, una v2 con más datos) sin cambiar los servicios.
+
+**Alcance en la demo:** la demo no publica la API externa; sus tablas (`consumidor_api`, `llamada_api` y `solicitud_externa`) existen en el script, pero están vacías (ver `ImplementacionOpcional.md`). El patrón responde a un requisito del cliente (FR-87, CU-57 y CU-58), no a la demo. Es necesario y no solo un nombre porque la fachada hace trabajo propio que ningún servicio interno hace: autenticar al consumidor con su clave, aplicar su límite de llamadas, registrar cada llamada y no duplicar una solicitud repetida. Sin ella, cada integrador tendría que conocer y llamar en orden a los proxies de cuatro áreas.
 
 **Integración:** sin cambios respecto a la Entrega 2.
 
@@ -237,6 +239,7 @@ Fuente: `../sources/pd07_state_secuencia.puml`.
 - **Persistencia sin cambios:** los objetos estado no tienen datos, así que hay uno por estado compartido por todas las facturas, y en la base de datos se sigue guardando solo el enumerado. La tabla `factura` no cambia, y el disparador del script que impide editar líneas fuera de borrador sigue siendo la última barrera.
 - **Alcance:** el estado de cobro y el de envío siguen siendo enumerados. Sus cambios los deciden otras áreas (cobros y envío), no dependen de qué operaciones admite la factura, y aplicarles el patrón añadiría clases sin resolver ningún problema.
 - **Cambio futuro que facilita:** un estado «anulada antes de enviar» sería una subclase más.
+- **Por qué no basta el enumerado con disparadores:** los disparadores de la base de datos impiden tocar una factura emitida, pero actúan al final, cuando la operación ya ha llegado a guardarse, y solo cubren algunas reglas. El State hace explícito en el código del dominio qué operaciones admite cada estado: la interfaz puede preguntar qué ofrecer, el error es de negocio y con un mensaje claro, y las reglas se prueban sin base de datos. Los disparadores siguen como última defensa, por si algo se salta la aplicación.
 
 **Integración:** `area3_1_modelo_facturacion` añade `Factura.estado()` y la dependencia con `EstadoFactura`. El diagrama nuevo `area3_3_patron_state` está en `../entrega2_updated/entrega2/diagramas/clases/area03/`.
 
@@ -296,4 +299,4 @@ Fuente: `../sources/pd08_command_clases.puml`.
 | `area9_2_patron_proxy_permisos` | Operaciones protegidas nuevas | PD-04 (decisiones Q-10, Q-13) | `../entrega2_updated/entrega2/diagramas/clases/area09/` |
 | `documentacion/diagrama_clases.md` y `diagramas_secuencia.md` | Apartado de patrones, tabla de eventos y significado de la flecha verde | PD-06, PD-07, PD-08 | `../entrega2_updated/entrega2/documentacion/` |
 
-La comprobación automática de contratos (`Entrega2_GrupoBebes/entrega2/trabajo_interno/revision_contratos.py`), ejecutada sobre los diagramas actualizados, revisa 218 mensajes de 22 secuencias y no encuentra discrepancias.
+La comprobación automática de contratos (`revision_contratos.py`, en el repositorio del grupo: `Entrega2_GrupoBebes/entrega2/trabajo_interno/`), ejecutada sobre los diagramas actualizados, revisa 218 mensajes de 22 secuencias y no encuentra discrepancias.

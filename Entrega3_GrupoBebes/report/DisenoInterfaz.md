@@ -1,7 +1,7 @@
 # Diseño de la interfaz gráfica
-**Equipo:** Bebés · **Versión:** borrador 0.2 (10/12/2026)
+**Equipo:** Bebés · **Versión:** 1.0 (14/12/2026)
 
-> **Estado del borrador.** Todos los apartados tienen contenido. Las fichas del apartado 4 describen el comportamiento acordado con el cliente el 09/12 y los bocetos de Figma lo recogen (13/12/2026): las mejoras pendientes se incorporaron en todas las pantallas, en escritorio y en móvil. La única excepción es el historial del cliente en UI-04 (FR-57), que se añadió a la ficha después, al repasar el manual contra la demo, y está marcado como pendiente en el boceto. Los valores que se ven en los bocetos salen de los datos de la demo; el porcentaje máximo de descuento (20 %) y el tiempo entre reintentos (30 min) son valores de ejemplo configurables, porque Q-01 y Q-03 no fijan una cifra.
+> **Estado.** Las fichas del apartado 4 describen el comportamiento acordado con el cliente el 09/12 y los bocetos de Figma lo recogen (13/12/2026): las mejoras pendientes se incorporaron en todas las pantallas, en escritorio y en móvil. La única excepción es el historial del cliente en UI-04 (FR-57), que se añadió a la ficha después, al repasar el manual contra la demo, y está marcado como pendiente en el boceto. Los valores que se ven en los bocetos salen de los datos de la demo; el porcentaje máximo de descuento (20 %) y el tiempo entre reintentos (30 min) son valores de ejemplo configurables, porque Q-01 y Q-03 no fijan una cifra.
 
 ## 1. Contexto de uso
 

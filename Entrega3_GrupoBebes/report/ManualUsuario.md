@@ -1,7 +1,7 @@
 # Manual de usuario
-**Aplicación:** Turbine · **Equipo:** Bebés · **Versión:** borrador 0.2 (13/12/2026)
+**Aplicación:** Turbine · **Equipo:** Bebés · **Versión:** 1.0 (14/12/2026)
 
-> **Estado del borrador.** El texto sigue los casos de uso, las decisiones del cliente del 09/12 y el catálogo de pantallas de [DisenoInterfaz.md](DisenoInterfaz.md). Las imágenes son **capturas de la demo** (13/12/2026, con datos ficticios), en `capturas_manual/`: escritorio a 1440 × 900 y, donde aporta, móvil a 390 × 844. Los bocetos del diseño están en DisenoInterfaz. Si un botón se llama distinto en la demo que en el texto, manda el texto, que describe la aplicación tal como está diseñada; las diferencias están en [ImplementacionOpcional.md](ImplementacionOpcional.md).
+> **Cómo leer este manual.** El texto sigue los casos de uso, las decisiones del cliente del 09/12 y el catálogo de pantallas de [DisenoInterfaz.md](DisenoInterfaz.md). Las imágenes son **capturas de la demo** (13/12/2026, con datos ficticios), en `capturas_manual/`: escritorio a 1440 × 900 y, donde aporta, móvil a 390 × 844. Los bocetos del diseño están en DisenoInterfaz. Si un botón se llama distinto en la demo que en el texto, manda el texto, que describe la aplicación tal como está diseñada; las diferencias están en [ImplementacionOpcional.md](ImplementacionOpcional.md).
 
 ## 1. Introducción
 

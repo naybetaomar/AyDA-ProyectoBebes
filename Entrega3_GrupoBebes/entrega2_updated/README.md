@@ -13,7 +13,7 @@ Esta carpeta contiene las versiones modificadas de los artefactos de la Entrega 
   - nadie aprueba su propia petición de reasignación;
   - una devolución no puede superar lo que queda sin aplicar del cobro, ni ir en otra moneda;
   - una devolución ejecutada exige su identificador externo.
-- **Contratos:** el script `Entrega2_GrupoBebes/entrega2/trabajo_interno/revision_contratos.py`, ejecutado sobre los diagramas actualizados, revisa 218 mensajes de 22 secuencias y no encuentra discrepancias (también tras añadir los patrones de la Entrega 3).
+- **Contratos:** el script `revision_contratos.py` (en el repositorio, `Entrega2_GrupoBebes/entrega2/trabajo_interno/`), ejecutado sobre los diagramas actualizados, revisa 218 mensajes de 22 secuencias y no encuentra discrepancias (también tras añadir los patrones de la Entrega 3).
 - **Diagramas:** todos se han vuelto a generar en PNG.
 
 ## Decisiones del cliente

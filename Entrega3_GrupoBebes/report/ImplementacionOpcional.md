@@ -1,13 +1,11 @@
 # Implementación opcional con IA
-**Equipo:** Bebés · **Versión:** borrador 0.1 (10/12/2026)
-
-> **Estado del borrador.** Los apartados 1, 2, 4 y 5 salen del código y de las pruebas de la demo. El apartado 3 tiene que revisarlo el grupo: describe cómo hemos trabajado y solo nosotros podemos confirmarlo (los puntos marcados con **[confirmar]**).
+**Equipo:** Bebés · **Versión:** 1.0 (14/12/2026)
 
 Es una implementación de apoyo: **no sustituye** a los artefactos obligatorios de la Entrega 3 ni a los de entregas anteriores. Sirve para comprobar que el diseño se puede llevar a código y que sus reglas se sostienen.
 
 ## 1. Alcance
 
-La implementación es la demo web **`demo_azure`**: una aplicación con interfaz, API y base de datos que funciona sobre el **script físico actualizado** (`Entrega3_GrupoBebes/entrega2_updated/`, 67 tablas, con las decisiones del cliente del 09/12). Se apoya en la demo inicial de Cristóbal (`demo`), que se conserva sin cambios.
+La implementación es la demo web **`demo_azure`**: una aplicación con interfaz, API y base de datos que funciona sobre el **script físico actualizado** (`Entrega3_GrupoBebes/entrega2_updated/`, 67 tablas, con las decisiones del cliente del 09/12). Aprovecha la estructura de contenedores de la demo inicial (`demo`), que se conserva como histórico y no se usa.
 
 **Casos de uso del núcleo (29).** Los 29 tienen implementación; en 4 parte del flujo es simulada (detalle en el apartado 4):
 
@@ -29,7 +27,7 @@ La implementación es la demo web **`demo_azure`**: una aplicación con interfaz
 
 **Fuera del alcance:**
 - Integraciones reales: WhatsApp, pasarela de pago, banco y copias de seguridad se **simulan** (se registran como si hubieran ocurrido). El correo puede salir de verdad por Twilio SendGrid (Q-05) si se configura la clave; si no, también se simula.
-- API para sistemas externos (PD-05), calendario laboral, tipos de cambio, informes programados y recuperación de contraseña: las tablas existen, pero la demo no las usa.
+- API para sistemas externos (PD-05), calendario laboral, tipos de cambio e informes programados: las tablas existen, pero la demo no las usa.
 - Reintento automático de envíos (RB-43) y plazos de conservación (RB-45).
 
 ## 2. Código e instrucciones de ejecución
@@ -56,15 +54,15 @@ docker compose exec -T database npm test   # 105 pruebas
 
 | Parte | Herramienta | Qué se le pidió | Qué decidió y revisó el equipo |
 |---|---|---|---|
-| Demo inicial (`demo`) | **[confirmar]** | Base de la aplicación: contenedores, API, interfaz y datos de ejemplo. Su README avisa de que gran parte del código está generado con IA y viene de otro proyecto. | Cristóbal la adaptó a Turbine y la usamos en el póster. **[confirmar]** |
-| Paso al script de la E2 y despliegue (`demo_azure`) | Claude (Anthropic) | Reescribir la API sobre el script físico, inicio de sesión real con el proxy de permisos, despliegue en Azure y pruebas automáticas. | Naybet decidió hacerla independiente de `demo`, revisó cada cambio, hizo los commits y el despliegue, y comprobó la demo en el navegador. |
+| Demo inicial (`demo`) | Gemini (Google) | Base de la aplicación: contenedores, API, interfaz y datos de ejemplo. | Era un primer montaje de la demo con Docker, pero estaba incompleto y daba fallos. Se decidió descartarlo y aprovechar su base para `demo_azure`. |
+| Paso al script de la E2 y despliegue (`demo_azure`) | Claude (Anthropic) | Reescribir la API sobre el script físico, inicio de sesión real con el proxy de permisos, despliegue en Azure y pruebas automáticas. | Se decidió hacerla independiente de `demo`, se revisó cada cambio, se hicieron los commits y el despliegue, y se comprobó la demo en el navegador. |
 | Decisiones del cliente (E3) | Claude (Anthropic) | Llevar a la base de datos, la API, la interfaz y las pruebas la devolución, la reasignación con aprobación y la cesión. | Las respuestas del cliente las obtuvo el equipo en la defensa del póster y en la sesión del 09/12. El equipo fijó el criterio de que la demo siga lo que dice el diseño («tenemos que ser coherentes con lo que tenemos»). El diseño se actualizó primero (`entrega2_updated/`) y el código después. |
-| Documentación de apoyo | Claude (Anthropic) | Borradores de los README de la demo, de este documento y de las fichas de patrones. | Revisión y aprobación del equipo antes de cada entrega. **[confirmar]** |
+| Borradores | Claude (Anthropic) | Generar los primeros borradores a partir de los requisitos, los casos de uso, el diseño de la Entrega 2 y los bocetos. | El equipo revisó y editó cada documento, comprobó su contenido contra los bocetos, la demo y los modelos, y decidió qué se incluía y qué no. |
 
 **Cómo controlamos lo que hacía la IA:**
 - Las reglas de negocio no se inventan en el código: cada una sale de un requisito, un caso de uso o una respuesta del cliente (RB-xx, CU-xx, Q-xx), y el código lo indica en un comentario.
 - Las reglas importantes también las comprueba la base de datos (triggers y restricciones del script). Así, un error en la API no deja datos incoherentes.
-- Las pruebas automáticas, incluidas las de concurrencia y ataques, encontraron 4 fallos reales del código generado, que se corrigieron (tabla en [`PRUEBAS.md`](../../demo_azure/PRUEBAS.md)).
+- Las pruebas automáticas, incluidas las de concurrencia y ataques, y su preparación encontraron 5 fallos reales del código generado, que se corrigieron (tabla en [`PRUEBAS.md`](../../demo_azure/PRUEBAS.md)).
 - Nada se publica sin que un miembro del equipo lo revise: los commits y el despliegue los hace una persona.
 
 ## 4. Coherencia y validación

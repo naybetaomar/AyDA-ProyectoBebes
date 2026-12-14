@@ -88,7 +88,7 @@ La tabla anterior dice **cómo** se consigue cada atributo. Esta concreta **cuá
 La columna **Estado** distingue dos niveles:
 
 - **Diseñado:** está en los modelos (secuencias, clases, E-R o restricciones del script), pero no se ha ejecutado.
-- **Comprobado:** además hay una prueba automática que lo ejecuta sobre la demo (`demo_azure`, con el mismo script SQL de esta entrega) y pasa. Se indica el nombre de la prueba (fichero `database/tests/…`). Las 73 pruebas pasan.
+- **Comprobado:** además hay una prueba automática que lo ejecuta sobre la demo (`demo_azure`, con el mismo script SQL de esta entrega) y pasa. Se indica el nombre de la prueba (fichero `database/tests/…`). Las 105 pruebas pasan (14/12/2026).
 
 ### Disponibilidad y recuperación
 
