@@ -118,7 +118,7 @@ Evidencias: las **105 pruebas automáticas** de `demo_azure` (todas correctas en
 | Destinatario del correo | El contacto de facturación del cliente | Con SendGrid, solo reciben directamente las direcciones de `CORREO_DESTINOS_PERMITIDOS` (los correos del equipo); el resto se desvía a la dirección de pruebas (`CORREO_DESTINO_DEMO`) indicando a qué contacto iba | Los clientes de la demo son ficticios y la demo es pública: así no se puede usar para escribir a terceros. |
 | Cesión con destino «dejar la aplicación» | La cuenta se desactiva | Además queda con rol Administrador | Así solo hay un Superadministrador registrado, activo o no. |
 
-**Respecto a los bocetos de la interfaz.** El 12/12/2026 la demo se adaptó a la versión 2 de los bocetos de Figma: colores, logo, cabecera, menú lateral, colores de estado, facturas agrupadas por estado, barra inferior en el móvil y herramientas de demostración en Configuración. Las diferencias que quedan son de estructura:
+**Respecto a los bocetos de la interfaz.** El 12/12/2026 la demo se adaptó a la versión 2 de los bocetos de Figma: colores, logo, cabecera, menú lateral, colores de estado, facturas agrupadas por estado, barra inferior en el móvil y herramientas de demostración en Configuración. El 14/12/2026 la ficha del cliente (UI-04) pasó también a la estructura del boceto definitivo: cabecera con estado y responsable, tarjetas de datos, contactos, relación comercial y facturas, y a la derecha el saldo, la lista de acciones y la zona de riesgo (en el móvil, una sola columna). Las diferencias que quedan son de estructura:
 
 | Pantalla | En los bocetos | En la demo |
 |---|---|---|

@@ -235,7 +235,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 **Quién puede realizarla:** quien tenga acceso al cliente.
 
 **Pasos:**
-1. En la ficha del cliente, pulsa **Solicitar baja**.
+1. En la ficha del cliente, pulsa **Solicitar baja**, en la **Zona de riesgo**.
 2. Indica el motivo y la fecha, y confirma.
 
 **Resultado esperado:** dejan de generarse sus facturas recurrentes. Sus deudas anteriores se siguen reclamando y sus datos se conservan el tiempo que exige la ley (6 años para facturas y cobros).
