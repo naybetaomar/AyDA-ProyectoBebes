@@ -49,7 +49,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 
 <img src="capturas_manual/movil/02_panel_principal.png" alt="Panel principal (móvil)" width="260">
 
-- **Menú lateral** (a la izquierda; en el móvil, la barra inferior con Inicio, Clientes, Facturas, Incidencias y **Más**, que abre el resto de opciones). Solo muestra lo que tu perfil puede usar:
+- **Menú lateral** (a la izquierda; en el móvil, la barra inferior con Inicio, Clientes, Facturas, Bandeja y **Más**, que abre el resto de opciones). Solo muestra lo que tu perfil puede usar:
 
 | Opción | Pantalla | Usuario operativo | Administrador | Superadministrador |
 |---|---|:-:|:-:|:-:|
@@ -139,8 +139,6 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 **Resultado esperado:** las facturas y recordatorios irán a ese contacto, en su idioma y por su canal.
 
 **Si algo falla:** el contacto de facturación no se puede eliminar; marca antes otro como de facturación. Tampoco se elimina un contacto al que ya se le han enviado facturas o recordatorios, porque se conserva para el historial; puedes editarlo.
-
-**Si algo sale mal:** no se puede eliminar el único contacto de facturación; designa antes otro.
 
 ### 4.5. Configurar la relación comercial
 **Quién puede realizarla:** quien tenga acceso al cliente. La facturación recurrente la configura un Administrador.
@@ -298,7 +296,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 
 **Pasos para reasignar** (el cliente ya tiene responsable; ventana UI-19):
 1. En la ficha del cliente, abre la **asignación** y pulsa **Solicitar reasignación**. Para pasar toda la cartera de un usuario, también puedes usar **Reasignar cartera** en Usuarios.
-2. En **Clientes**, elige *los elegidos* o *toda la cartera* del responsable actual; después, el nuevo responsable y el **motivo**.
+2. En la ventana, elige qué clientes pasan: **Los elegidos** (los que has seleccionado) o **Toda la cartera** del responsable actual. Después, elige el nuevo responsable y escribe el **motivo**.
 3. Pulsa **Pedir aprobación**. La petición queda pendiente en **Aprobaciones**: la aprueba **otro** Administrador o el Superadministrador.
 4. Al aprobarse, los clientes pasan al nuevo responsable con sus tareas e incidencias abiertas, y se avisa al nuevo responsable, al anterior y a quien la pidió.
 

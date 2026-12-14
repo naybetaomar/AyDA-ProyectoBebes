@@ -5,22 +5,24 @@ Análisis y Diseño de Aplicaciones · Grupo A · 2026–2027 · Turbine
 **Fecha de entrega:** 14/12/2026 (23:59) · **Defensa:** 16/12/2026
 
 ## Organización
-- `report/`: documentos Markdown y el PDF del informe Scrum (obligatorio, §4.6 de la guía).
+- `report/`: documentos Markdown y sus versiones PDF finales (el PDF del informe Scrum es obligatorio, §4.6 de la guía).
+  - `capturas_manual/`: capturas de la demo (13–14/12) que ilustran el manual de usuario, en escritorio y móvil.
+  - `evidencias/`: captura del tablero de Trello con las tareas del sprint completadas (14/12).
 - `diagrams/`: diagramas exportados (SVG o PNG).
 - `sources/`: fuentes PlantUML (.puml).
 - `prototipos/`: bocetos de la interfaz.
   - `boceto_figma/`: bocetos definitivos (19 pantallas, escritorio y móvil) exportados a SVG, y su fuente editable `Bocetos definitivos.fig`.
   - `boceto_html/`: primera versión de los bocetos en HTML (10/12), conservada como histórico.
-  - `capturas_demo/`: capturas de la demo actual, punto de partida de los bocetos.
+  - `capturas_demo/`: capturas de la demo del 03/12, punto de partida de los bocetos (histórico).
 - `entrega2_updated/`: artefactos de la Entrega 2 modificados por las decisiones del cliente y las correcciones al diseño (con el historial Git conservado).
 - `implementacion/`: implementación opcional con IA (la demo `demo_azure`, publicada en Azure).
 
 ## Documentos
-- [Informe Scrum](report/InformeScrum.md)
-- [Diseño de interfaz](report/DisenoInterfaz.md)
-- [Patrones de diseño](report/PatronesDiseno.md)
-- [Manual de usuario](report/ManualUsuario.md)
-- [Implementación opcional](report/ImplementacionOpcional.md)
+- Informe Scrum: [Markdown](report/InformeScrum.md) · [PDF](report/InformeScrum.pdf)
+- Diseño de interfaz: [Markdown](report/DisenoInterfaz.md) · [PDF](report/DisenoInterfaz.pdf)
+- Patrones de diseño: [Markdown](report/PatronesDiseno.md) · [PDF](report/PatronesDiseno.pdf)
+- Manual de usuario: [Markdown](report/ManualUsuario.md) · [PDF](report/ManualUsuario.pdf)
+- Implementación opcional: [Markdown](report/ImplementacionOpcional.md) · [PDF](report/ImplementacionOpcional.pdf)
 
 El método de las bolas se gestiona por separado mediante el procedimiento establecido.
 

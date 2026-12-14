@@ -34,7 +34,7 @@ La implementación es la demo web **`demo_azure`**: una aplicación con interfaz
 
 - **Código:** carpeta [`demo_azure`](../../demo_azure) del repositorio (`https://github.com/naybetaomar/AyDA-ProyectoBebes`).
 - **Demo publicada:** `https://turbine-bebes.spaincentral.cloudapp.azure.com`. Aviso de demostración visible y datos restablecidos cada noche.
-- **Tecnología:** Node.js 22 con Fastify (API), PostgreSQL 17 (base de datos), TypeScript sin framework (interfaz), pdfkit (PDF de las facturas), Nginx y Docker Compose. En Azure, Caddy delante para el HTTPS.
+- **Tecnología:** Node.js 22 con Fastify (API), PostgreSQL 17 (base de datos; el script de la Entrega 2 está escrito para PostgreSQL 16, y las pruebas pasan con las dos versiones), TypeScript sin framework (interfaz), pdfkit (PDF de las facturas), Nginx y Docker Compose. En Azure, Caddy delante para el HTTPS.
 
 **Ejecutar en local** (Linux o WSL con Docker, Docker Compose, Node.js 22 y Make):
 

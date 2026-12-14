@@ -1,5 +1,5 @@
 # Patrones de diseño
-**Equipo:** Bebés · **Versión:** 1.0 (10/12/2026)
+**Equipo:** Bebés · **Versión:** 1.0 (14/12/2026)
 
 Este documento reúne los patrones que usa el diseño de Turbine. Los cinco primeros (PD-01 a PD-05) ya estaban en la Entrega 2 y aquí se documentan con el formato de ficha. Los tres últimos (PD-06 a PD-08) se añaden en esta entrega. Todos responden a un problema concreto del sistema: se han elegido por necesidad, no por cantidad, y el apartado 3 explica los que se consideraron y se descartaron.
 
