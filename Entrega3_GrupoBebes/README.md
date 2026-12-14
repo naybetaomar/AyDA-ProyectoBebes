@@ -11,7 +11,7 @@ Análisis y Diseño de Aplicaciones · Grupo A · 2026–2027 · Turbine
 - `diagrams/`: diagramas exportados (SVG o PNG).
 - `sources/`: fuentes PlantUML (.puml).
 - `prototipos/`: bocetos de la interfaz.
-  - `boceto_figma/`: bocetos definitivos (19 pantallas, escritorio y móvil) exportados a SVG, y su fuente editable `Bocetos definitivos.fig`.
+  - `boceto_figma/`: bocetos definitivos (19 pantallas, escritorio y móvil) exportados a SVG, y su fuente editable `Bocetos definitivos.fig` (la definitiva). `Prototipos-15-16.fig` es el archivo provisional de UI-15 y UI-16, que se conserva como histórico (ver `prototipos/README.md`).
   - `boceto_html/`: primera versión de los bocetos en HTML (10/12), conservada como histórico.
   - `capturas_demo/`: capturas de la demo del 03/12, punto de partida de los bocetos (histórico).
 - `entrega2_updated/`: artefactos de la Entrega 2 modificados por las decisiones del cliente y las correcciones al diseño (con el historial Git conservado).
