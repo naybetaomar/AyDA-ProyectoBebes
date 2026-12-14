@@ -76,7 +76,7 @@ El tablero recoge cada tarea con su fecha límite. El responsable, el milestone,
 | Testeo de funciones básicas de la demo | Todo el grupo | Entrega 3 | Media | Pruebas | Recorridos a mano por las funciones principales, también con personas ajenas a la asignatura sin conocimientos de informática | Completado |
 | Documentar la implementación opcional | Naybet | Entrega 3 | Media | Documentación | El apartado 3 (uso de la IA) se completó con la información del grupo | Completado |
 | Informe Scrum | Naybet | Entrega 3 | Alta | Documentación | Markdown y PDF | Completado |
-| Terminar presentación | Loraine | Defensa (16/12) | Alta | Presentación | Diapositivas para la defensa de la Entrega 3; debían estar terminadas el 15/12, el día antes de la sesión | Completado |
+| Terminar presentación | Loraine | Defensa (16/12) | Alta | Presentación | Diapositivas para la defensa de la Entrega 3; terminadas el 14/12, antes del plazo del 15/12 (el día antes de la sesión) | Completado |
 
 ## 5. Problemas y riesgos
 | Sprint | Problema o riesgo | Impacto | Solución aplicada | Estado |

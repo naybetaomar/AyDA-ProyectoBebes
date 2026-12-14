@@ -114,7 +114,7 @@ Este manual describe la aplicación **tal como está diseñada**. Existe además
 
 **Pasos:**
 1. En **Clientes**, busca o filtra el cliente y ábrelo.
-2. La **ficha del cliente** (UI-04) muestra sus datos, su relación comercial, sus facturas, su saldo y sus contactos. Pulsa una factura para ver sus acciones.
+2. La **ficha del cliente** (UI-04) muestra sus datos, su relación comercial, sus facturas, su saldo y sus contactos. Pulsa una factura para ver sus acciones. En el móvil, las secciones de la ficha están plegadas, salvo Facturas: pulsa el título de una sección para abrirla o cerrarla.
 3. *(Administrador)* Pulsa **Historial** para ver todo lo ocurrido con el cliente en orden cronológico: cambios, facturas, cobros, comunicaciones e incidencias. Puedes filtrar por tipo.
 4. Si quieres tenerlo a mano, márcalo como **favorito** (☆ en la ficha). Tus favoritos y los últimos clientes que has consultado aparecen arriba en **Clientes**.
 
