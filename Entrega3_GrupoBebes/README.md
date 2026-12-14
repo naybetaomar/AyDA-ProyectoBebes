@@ -24,6 +24,8 @@ Análisis y Diseño de Aplicaciones · Grupo A · 2026–2027 · Turbine
 - Manual de usuario: [Markdown](report/ManualUsuario.md) · [PDF](report/ManualUsuario.pdf)
 - Implementación opcional: [Markdown](report/ImplementacionOpcional.md) · [PDF](report/ImplementacionOpcional.pdf)
 
+Los cinco reunidos en un solo PDF, con portada, índice y marcadores: [`report/Entrega3_GrupoBebes.pdf`](report/Entrega3_GrupoBebes.pdf).
+
 El método de las bolas se gestiona por separado mediante el procedimiento establecido.
 
 ## Comprobación antes de entregar
