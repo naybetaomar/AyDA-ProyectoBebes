@@ -64,7 +64,9 @@ export async function esquemaE2(url, { demo = false } = {}) {
 export async function arrancarApi(url, puerto, extraEnv = {}) {
   const pdfDir = await fs.mkdtemp(path.join(os.tmpdir(), 'turbine-pdf-'));
   const hijo = spawn(process.execPath, [path.join(raiz, 'database', 'index.js')], {
-    env: { ...process.env, DATABASE_URL: url, PORT: String(puerto), PDF_DIR: pdfDir, DEMO_PUBLICA: '', DEMO_REINICIO_DIARIO: '', ...extraEnv },
+    env: { ...process.env, DATABASE_URL: url, PORT: String(puerto), PDF_DIR: pdfDir, DEMO_PUBLICA: '', DEMO_REINICIO_DIARIO: '',
+      // Las pruebas nunca envían correos reales, aunque el servidor tenga SendGrid configurado en su .env.
+      SENDGRID_API_KEY: '', ...extraEnv },
     stdio: ['ignore', 'ignore', 'pipe']
   });
   let errores = '';

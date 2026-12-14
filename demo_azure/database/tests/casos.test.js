@@ -263,8 +263,10 @@ test('Recuperar la contraseña (CU-48 FA-1)', () => seccion(async () => {
   await call(null, 'POST', '/api/auth/forgot', { email: 'recupera@turbine.local' });
   await call(null, 'POST', '/api/auth/forgot', { email: 'recupera@turbine.local' });
   check('como mucho 3 enlaces por hora', (await tokens()).length === 3, (await tokens()).length);
-  await new Promise((r) => setTimeout(r, 300));
-  check('la petición queda auditada', (await q(`SELECT count(*)::int n FROM registro_auditoria WHERE usuario_id=$1 AND accion='SOLICITAR_RECUPERACION'`, [u.id]))[0].n === 3);
+  // El correo se envía sin esperar a la respuesta, y la auditoría se escribe al terminar el envío: se espera hasta 10 s.
+  const auditadas = async () => (await q(`SELECT count(*)::int n FROM registro_auditoria WHERE usuario_id=$1 AND accion='SOLICITAR_RECUPERACION'`, [u.id]))[0].n;
+  for (let i = 0; i < 100 && (await auditadas()) < 3; i++) await new Promise((r) => setTimeout(r, 100));
+  check('la petición queda auditada', (await auditadas()) === 3);
   check('y el límite también', (await q(`SELECT count(*)::int n FROM registro_auditoria WHERE usuario_id=$1 AND accion='RECUPERACION_LIMITADA'`, [u.id]))[0].n === 1);
 
   // Paso 3: fijar la contraseña nueva.
