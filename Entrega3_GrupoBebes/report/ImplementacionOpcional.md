@@ -118,7 +118,7 @@ Evidencias: las **105 pruebas automáticas** de `demo_azure` (todas correctas en
 | Destinatario del correo | El contacto de facturación del cliente | Con SendGrid, solo reciben directamente las direcciones de `CORREO_DESTINOS_PERMITIDOS` (los correos del equipo); el resto se desvía a la dirección de pruebas (`CORREO_DESTINO_DEMO`) indicando a qué contacto iba | Los clientes de la demo son ficticios y la demo es pública: así no se puede usar para escribir a terceros. |
 | Cesión con destino «dejar la aplicación» | La cuenta se desactiva | Además queda con rol Administrador | Así solo hay un Superadministrador registrado, activo o no. |
 
-**Respecto a los bocetos de la interfaz.** El 12/12/2026 la demo se adaptó a la versión 2 de los bocetos de Figma: colores, logo, cabecera, menú lateral, colores de estado, facturas agrupadas por estado, barra inferior en el móvil y herramientas de demostración en Configuración. El 14/12/2026 la ficha del cliente (UI-04) pasó también a la estructura del boceto definitivo: cabecera con estado y responsable, tarjetas de datos, contactos, relación comercial y facturas, y a la derecha el saldo, la lista de acciones y la zona de riesgo (en el móvil, una sola columna). Las diferencias que quedan son de estructura:
+**Respecto a los bocetos de la interfaz.** El 12/12/2026 la demo se adaptó a la versión 2 de los bocetos de Figma: colores, logo, cabecera, menú lateral, colores de estado, facturas agrupadas por estado, barra inferior en el móvil y herramientas de demostración en Configuración. El 14/12/2026 la ficha del cliente (UI-04) pasó también a la estructura del boceto definitivo: cabecera con estado y responsable, tarjetas de datos, contactos, relación comercial y facturas, y a la derecha el saldo, la lista de acciones y la zona de riesgo. En el móvil sigue el boceto móvil: cabecera azul, saldo, «Gestionar relación» y «Nueva factura», y secciones plegables con «Facturas» abierta. Las diferencias que quedan son de estructura:
 
 | Pantalla | En los bocetos | En la demo |
 |---|---|---|
@@ -128,7 +128,6 @@ Evidencias: las **105 pruebas automáticas** de `demo_azure` (todas correctas en
 | UI-04 y UI-08 Fichas de cliente y de factura | Índice «Ir a» para saltar entre secciones | Sin índice: la ficha se recorre con el scroll |
 | UI-06 Facturas | Desplegables de documento y cobro, y además «Filtros» (cliente, fechas, importe…) como etiquetas | Solo los desplegables de documento y cobro |
 | UI-07 Nueva factura | Aviso con los dos límites de aprobación (importe y porcentaje de descuento) | Sin aviso previo: los límites se comprueban al crear la factura. La demo usa el umbral de importe y pide aprobación para cualquier descuento, porque no tiene porcentaje máximo |
-| UI-04 Ficha del cliente (móvil) | Secciones plegables | Ficha completa |
 | UI-09, UI-12, UI-13 | Pestañas (Abiertas / Cerradas, Todos / Fallidos, Por conciliar / Conciliados) | Una sola lista con el estado de cada fila |
 | UI-10 Usuarios | «Desactivar» dentro del menú «···» de la fila | Botones visibles en la fila |
 | UI-14 Configuración | Subapartados (General, Cierre mensual, Auditoría, Herramientas) | Las mismas secciones, plegables en una sola página: los parámetros generales abiertos y el resto plegado |
